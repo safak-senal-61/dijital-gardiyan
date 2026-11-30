@@ -61,6 +61,19 @@ npx wrangler deploy --config workers/api/wrangler.toml
 echo "EXPO_PUBLIC_API_URL=https://dijital-gardiyan-api.<hesap>.workers.dev" >> .env
 ```
 
+### Token ile (tarayıcı açmadan)
+
+`CLOUDFLARE_API_TOKEN` bir hesap API token'ıdır (Account → Workers Scripts:Edit,
+D1:Edit, Account Settings:Read izinleriyle). Token ortamda varsa:
+
+```bash
+CLOUDFLARE_API_TOKEN=... ./scripts/cf-deploy.sh <ACCOUNT_ID>
+```
+
+Bu betik D1'i bulur/oluşturur, şemayı uygular, Worker'ı paketleyip yükler ve
+`AUTH_SECRET` üretip secret olarak yazar. `ACCOUNT_ID` Cloudflare panosunda
+sağ üstteki hesap menüsünde görünür.
+
 Yerel geliştirme (hesap gerekmez):
 
 ```bash
