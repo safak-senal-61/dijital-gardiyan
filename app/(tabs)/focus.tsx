@@ -196,7 +196,7 @@ export default function FocusScreen() {
             </SketchCard>
           ) : (
             <EmptyState
-              art="state-focus"
+              aiArt="ai-focus"
               title={t('usage.empty')}
               body={t('focus.blockedHint')}
             />

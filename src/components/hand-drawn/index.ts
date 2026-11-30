@@ -6,6 +6,7 @@ export { SketchCard } from './SketchCard';
 export { SketchChart } from './SketchChart';
 export { SketchCheckbox } from './SketchCheckbox';
 export { Illustration, type IllustrationName, type IllustrationProps } from './Illustration';
+export { AiArt } from './AiArt';
 export { SketchFrame } from './SketchFrame';
 export { SketchIcon, iconNames, type SketchIconName } from './SketchIcon';
 export { SketchInput } from './SketchInput';

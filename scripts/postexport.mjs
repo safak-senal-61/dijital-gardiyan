@@ -1,16 +1,18 @@
-// Web export'u göreli yollara çevirir: önizleme proxy'si siteyi bir alt dizin
-// altında servis ettiği için "/assets/..." ve "/_expo/..." mutlak yollar 404 verir.
+// Web export'unu göreli yollara çevirir ve el yazısı fontlarını gömer.
+//
+// 1) Önizleme proxy'si siteyi bir alt dizin altında servis ettiği için
+//    "/assets/..." ve "/_expo/..." mutlak yollar 404 verir → göreli yapılır.
+// 2) Kısıtlı (CSP `sandbox`) ortamlarda font dosyaları ağdan yüklenemiyor;
+//    bu yüzden woff2'lere alt küme alınmış el yazısı fontları CSS'e data URI
+//    olarak gömülür. Native tarafta değişiklik yoktur (orada ttf kullanılır).
 import { readFile, writeFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const dir = process.argv[2] ?? 'dist-web';
 
 const htmlPath = path.join(dir, 'index.html');
 const html = await readFile(htmlPath, 'utf8');
-await writeFile(
-  htmlPath,
-  html.replaceAll('src="/_expo/', 'src="./_expo/').replaceAll('href="/favicon.ico"', 'href="./favicon.ico"'),
-);
 
 const jsDir = path.join(dir, '_expo/static/js/web');
 let patched = 0;
@@ -24,4 +26,32 @@ for (const file of await readdir(jsDir)) {
   await writeFile(full, next);
 }
 
-console.log(`postexport: index.html göreli, ${patched} varlık yolu düzeltildi`);
+async function fontCss() {
+  const fontDir = path.join(process.cwd(), 'src/assets/fonts/web');
+  const manifestPath = path.join(fontDir, 'fonts.json');
+  if (!existsSync(manifestPath)) return '';
+  const faces = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const rules = [];
+  for (const face of faces) {
+    const file = path.join(fontDir, face.file);
+    if (!existsSync(file)) continue;
+    const base64 = (await readFile(file)).toString('base64');
+    const family = face.file.replace(/\.woff2$/, '') + '-hd';
+    rules.push(
+      `@font-face{font-family:'${family}';font-style:${face.style};font-weight:${face.weight};` +
+        `font-display:swap;src:url(data:font/woff2;base64,${base64}) format('woff2');}`,
+    );
+  }
+  return rules.join('\n');
+}
+
+const css = await fontCss();
+const finalHtml = html
+  .replaceAll('src="/_expo/', 'src="./_expo/')
+  .replaceAll('href="/favicon.ico"', 'href="./favicon.ico"')
+  .replace('</head>', `<style id="hand-fonts">\n${css}\n</style></head>`);
+
+await writeFile(htmlPath, finalHtml);
+console.log(
+  `postexport: gövde göreli, ${patched} varlık yolu düzeltildi, ${css ? 'el yazısı fontları gömüldü' : 'font gömülmedi'}`,
+);

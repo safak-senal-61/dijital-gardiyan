@@ -1,0 +1,52 @@
+[
+  {
+    "file": "Caveat_400Regular.woff2",
+    "weight": 400,
+    "style": "normal"
+  },
+  {
+    "file": "Caveat_600SemiBold.woff2",
+    "weight": 600,
+    "style": "normal"
+  },
+  {
+    "file": "Caveat_700Bold.woff2",
+    "weight": 700,
+    "style": "normal"
+  },
+  {
+    "file": "Kalam_300Light.woff2",
+    "weight": 300,
+    "style": "normal"
+  },
+  {
+    "file": "Kalam_400Regular.woff2",
+    "weight": 400,
+    "style": "normal"
+  },
+  {
+    "file": "Kalam_700Bold.woff2",
+    "weight": 700,
+    "style": "normal"
+  },
+  {
+    "file": "PatrickHand_400Regular.woff2",
+    "weight": 400,
+    "style": "normal"
+  },
+  {
+    "file": "ComicNeue_400Regular.woff2",
+    "weight": 400,
+    "style": "normal"
+  },
+  {
+    "file": "ComicNeue_400Regular_Italic.woff2",
+    "weight": 400,
+    "style": "italic"
+  },
+  {
+    "file": "ComicNeue_700Bold.woff2",
+    "weight": 700,
+    "style": "normal"
+  }
+]

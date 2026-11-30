@@ -13,7 +13,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
+import type { AiArtName } from '@/assets/illustrations/ai';
+
 import {
+  AiArt,
   Illustration,
   SketchBackground,
   SketchButton,
@@ -33,7 +36,9 @@ type Slide = {
   body: string;
   icon: SketchIconName;
   accent: SketchIconName;
-  art: IllustrationName;
+  art?: IllustrationName;
+  /** Yapay zekâ ile üretilmiş büyük sahne görseli (varsa `art` yerine kullanılır). */
+  aiArt?: AiArtName;
   tone: 'lavender' | 'mint' | 'butter' | 'blush' | 'sky';
   rotate: number;
 };
@@ -46,10 +51,10 @@ export default function WelcomeScreen() {
   const listRef = useRef<FlatList<Slide>>(null);
 
   const slides: Slide[] = [
-    { key: 's1', title: t('onboarding.s1Title'), body: t('onboarding.s1Body'), icon: 'shield', accent: 'lock', art: 'onboarding-shield', tone: 'lavender', rotate: -1 },
+    { key: 's1', title: t('onboarding.s1Title'), body: t('onboarding.s1Body'), icon: 'shield', accent: 'lock', aiArt: 'ai-guardian', tone: 'lavender', rotate: -1 },
     { key: 's2', title: t('onboarding.s2Title'), body: t('onboarding.s2Body'), icon: 'chart', accent: 'clock', art: 'onboarding-time', tone: 'mint', rotate: 0.8 },
     { key: 's3', title: t('onboarding.s3Title'), body: t('onboarding.s3Body'), icon: 'target', accent: 'check', art: 'onboarding-goal', tone: 'butter', rotate: -0.7 },
-    { key: 's4', title: t('onboarding.s4Title'), body: t('onboarding.s4Body'), icon: 'trophy', accent: 'users', art: 'onboarding-trophy', tone: 'blush', rotate: 0.9 },
+    { key: 's4', title: t('onboarding.s4Title'), body: t('onboarding.s4Body'), icon: 'trophy', accent: 'users', aiArt: 'ai-challenge', tone: 'blush', rotate: 0.9 },
     { key: 's5', title: t('onboarding.s5Title'), body: t('onboarding.s5Body'), icon: 'sparkle', accent: 'sun', art: 'mascot-guardian', tone: 'sky', rotate: -0.6 },
   ];
 
@@ -106,7 +111,11 @@ export default function WelcomeScreen() {
               <Animated.View entering={FadeInDown.duration(320)}>
                 <SketchCard tone={item.tone} padding={22} radius={24} seed={12 + slideIndex * 5} rotate={item.rotate} hatch>
                   <View style={styles.art}>
-                    <Illustration name={item.art} size={172} />
+                    {item.aiArt ? (
+                      <AiArt name={item.aiArt} size={196} />
+                    ) : item.art ? (
+                      <Illustration name={item.art} size={172} />
+                    ) : null}
                     <View style={[styles.accentBubble, { backgroundColor: design.colors.card }]}>
                       <SketchIcon name={item.accent} size={24} color={design.colors.ink} strokeWidth={1.8} />
                     </View>

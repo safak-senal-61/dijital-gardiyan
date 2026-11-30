@@ -38,8 +38,14 @@ function SketchModalImpl({ visible, onClose, title, children, footer, seed = 71 
                 <Text style={[design.type.title, { color: design.colors.ink, fontSize: 28, flex: 1 }]}>
                   {title ?? ''}
                 </Text>
-                <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kapat">
-                  <SketchIcon name="close" size={20} color={design.colors.inkSoft} />
+                <Pressable
+                  onPress={onClose}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel="Kapat"
+                  style={styles.closeHit}
+                >
+                  <SketchIcon name="close" size={22} color={design.colors.inkSoft} />
                 </Pressable>
               </View>
               <View style={styles.body}>{children}</View>
@@ -53,6 +59,7 @@ function SketchModalImpl({ visible, onClose, title, children, footer, seed = 71 
 }
 
 const styles = StyleSheet.create({
+  closeHit: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
   root: { flex: 1, justifyContent: 'center' },
   center: { paddingHorizontal: 20 },
   cardWrap: { width: '100%' },

@@ -182,7 +182,7 @@ export default function LimitsScreen() {
                 seed={40 + index}
                 style={styles.minuteChip}
               >
-                <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15, lineHeight: 38, textAlign: 'center' }]}>
+                <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15, lineHeight: 44, textAlign: 'center', minHeight: 44, paddingVertical: 4 }]}>
                   {value}′
                 </Text>
               </SketchCard>
@@ -221,7 +221,7 @@ export default function LimitsScreen() {
                 seed={90 + index}
                 style={styles.weekChip}
               >
-                <Text style={[design.type.label, { color: design.colors.ink, fontSize: 9, textAlign: 'center', lineHeight: 32 }]}>
+                <Text style={[design.type.label, { color: design.colors.ink, fontSize: 9, textAlign: 'center', lineHeight: 32, minHeight: 44, paddingVertical: 6, textAlignVertical: 'center' }]}>
                   {t(`common.weekdaysShort.${key}`)}
                 </Text>
               </SketchCard>
@@ -267,5 +267,5 @@ const styles = StyleSheet.create({
   minuteChip: { width: 56 },
   timeRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   weekRow: { flexDirection: 'row', gap: 5 },
-  weekChip: { flex: 1 },
+  weekChip: { flex: 1, minWidth: 44, minHeight: 44, justifyContent: 'center' },
 });

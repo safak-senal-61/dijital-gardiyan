@@ -27,7 +27,8 @@ export type SketchButtonProps = {
   accessibilityHint?: string;
 };
 
-const heights: Record<SketchButtonSize, number> = { sm: 40, md: 52, lg: 60 };
+// Dokunma hedefi 44 pt'nin altına inmez.
+const heights: Record<SketchButtonSize, number> = { sm: 44, md: 52, lg: 60 };
 
 /**
  * El çizimi buton. Basıldığında kalemin kâğıda bastırması gibi hafifçe

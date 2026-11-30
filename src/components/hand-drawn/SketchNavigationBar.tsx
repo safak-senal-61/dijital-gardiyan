@@ -75,7 +75,7 @@ function SketchNavigationBarImpl({ title, subtitle, onBack, right, divider = tru
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  back: { width: 40, height: 40, alignItems: 'flex-start', justifyContent: 'center' },
+  back: { width: 44, height: 44, alignItems: 'flex-start', justifyContent: 'center' },
   titleWrap: { flex: 1 },
   right: { minWidth: 40, alignItems: 'flex-end' },
   divider: { marginTop: 6, marginLeft: -8 },

@@ -70,7 +70,7 @@ export default function ChallengesScreen() {
 
       <SectionTitle>{t('challenges.friends')}</SectionTitle>
       <EmptyState
-        art="state-trophy"
+        aiArt="ai-challenge"
         title={t('challenges.empty')}
         body={t('challenges.emptyBody')}
         action={

@@ -2,7 +2,8 @@ import React, { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Illustration, SketchBadge, SketchCard, SketchIcon, SketchProgressBar, type IllustrationName, type SketchIconName } from '@/components/hand-drawn';
+import type { AiArtName } from '@/assets/illustrations/ai';
+import { AiArt, Illustration, SketchBadge, SketchCard, SketchIcon, SketchProgressBar, type IllustrationName, type SketchIconName } from '@/components/hand-drawn';
 import { sketchCircle } from '@/design-system/pencil';
 import { useDesign } from '@/design-system/theme';
 
@@ -22,7 +23,7 @@ export function IconButton({
 }) {
   const design = useDesign();
   const fill = tone === 'plain' ? design.colors.card : design.colors[tone];
-  const size = 42;
+  const size = 44;
   const circle = sketchCircle(size / 2, size / 2, size / 2 - 2, 47, 0.9, 0.99);
 
   return (
@@ -133,6 +134,7 @@ export function AppUsageRow({
 export function EmptyState({
   icon = 'sparkle',
   art,
+  aiArt,
   title,
   body,
   action,
@@ -140,6 +142,8 @@ export function EmptyState({
   icon?: SketchIconName;
   /** Varsa ikon yerine elle çizilmiş sahne gösterilir. */
   art?: IllustrationName;
+  /** Yapay zekâ ile üretilmiş büyük sahne; verilirse `art` yerine geçer. */
+  aiArt?: AiArtName;
   title: string;
   body?: string;
   action?: ReactNode;
@@ -148,7 +152,9 @@ export function EmptyState({
   return (
     <SketchCard tone="plain" padding={20} seed={101} hatch>
       <View style={styles.emptyInner}>
-        {art ? (
+        {aiArt ? (
+          <AiArt name={aiArt} size={172} style={{ marginBottom: -6 }} />
+        ) : art ? (
           <Illustration name={art} size={148} style={{ marginBottom: -4 }} />
         ) : (
           <View style={[styles.emptyIcon, { backgroundColor: design.colors.butter }]}>

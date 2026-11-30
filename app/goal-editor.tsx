@@ -28,7 +28,7 @@ export default function GoalEditorScreen() {
 
       <SketchCard tone="butter" padding={18} seed={221} rotate={-0.6} style={{ marginTop: 12, alignItems: 'center' }} hatch>
         <Illustration name="onboarding-goal" size={124} style={{ marginBottom: -10 }} />
-        <Text style={[design.type.numberHero, { color: design.colors.ink, fontSize: 58, lineHeight: 60 }]}>
+        <Text style={[design.type.numberHero, { color: design.colors.ink, fontSize: 58, lineHeight: 76 }]}>
           {formatDuration(minutes * 60, locale)}
         </Text>
         <SketchBadge label={t('profile.goal')} tone="lavender" icon="target" />
