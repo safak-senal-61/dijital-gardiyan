@@ -1,48 +1,146 @@
 # Yol Haritası ve Özellik Durumu
 
-Bu dosya, hangi özelliğin gerçekten çalıştığını, hangisinin kısmi olduğunu ve
-hangisinin henüz başlamadığını açıkça gösterir. Her satır ilgili GitHub issue'suna
-bağlanır; durum etiketleri depoda `durum: tamamlandi`, `durum: kismi`,
-`durum: bekliyor` olarak tanımlıdır.
+Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 
-> Kural: Çalışmayan bir özellik arayüzde tamamlanmış gibi gösterilmez. Platform
-> kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
+**İşaretler**
 
-## Tamamlandı
+| İşaret | Anlamı |
+| --- | --- |
+| ✓ | Tamamlandı ve kodda çalışıyor |
+| ◐ | Kısmi: kod var, uçtan uca doğrulanmadı veya bir parçası eksik |
+| ✗ | Henüz yok |
 
-| Özellik | Nerede | Issue |
-| --- | --- | --- |
-| El çizimi tasarım sistemi + zorunlu 14 bileşen | `src/design-system/`, `src/components/hand-drawn/` | [#1](https://github.com/safak-senal-61/dijital-gardiyan/issues/1) |
-| Görsel hattı: 11 SVG illüstrasyon, 6 karalama, doku, 3 AI sahne | `scripts/make-art.mjs`, `src/assets/` | [#2](https://github.com/safak-senal-61/dijital-gardiyan/issues/2) |
-| El yazısı fontlar (web'de gömülü, CSP güvenli) | `src/design-system/fonts.ts`, `scripts/postexport.mjs` | [#3](https://github.com/safak-senal-61/dijital-gardiyan/issues/3) |
-| TR/EN i18n, kâğıt teması | `src/i18n/` | [#4](https://github.com/safak-senal-61/dijital-gardiyan/issues/4) |
-| Erişilebilirlik ve 44 pt dokunma hedefleri | tüm bileşenler | [#13](https://github.com/safak-senal-61/dijital-gardiyan/issues/13) |
+> Kural: Çalışmayan bir özellik arayüzde tamamlanmış gibi gösterilmez.
+> Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
+> Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-## Kısmi (kod var, uçtan uca doğrulanmadı)
+**Özet:** 45 ✓ · 6 ◐ · 34 ✗
 
-| Özellik | Eksik olan | Issue |
-| --- | --- | --- |
-| Supabase kimlik doğrulama | Gerçek proje bağlantısı, e-posta doğrulama, parola sıfırlama | [#5](https://github.com/safak-senal-61/dijital-gardiyan/issues/5) |
-| Ekran süresi ölçümü | Cihazda derleme, Android arka plan servisi, iOS veri sınırı | [#6](https://github.com/safak-senal-61/dijital-gardiyan/issues/6) |
-| Raporlar | CSV hazır; PDF dışa aktarma ve gerçek veriyle içgörü eksik | [#11](https://github.com/safak-senal-61/dijital-gardiyan/issues/11) |
-| Sıralama / yarışma | Sunucu fonksiyonu (`weekly_leaderboard`) ve arayüz hazır; canlı veri için Supabase bağlantısı ve arkadaşlık verisi gerekli | [#9](https://github.com/safak-senal-61/dijital-gardiyan/issues/9) |
-| Test altyapısı | 17 birim testi var; bileşen testleri, GitHub Actions, E2E eksik | [#12](https://github.com/safak-senal-61/dijital-gardiyan/issues/12) |
+---
 
-## Bekliyor (henüz yok)
+## 1. Tasarım sistemi ve görseller — [#1](https://github.com/safak-senal-61/dijital-gardiyan/issues/1), [#2](https://github.com/safak-senal-61/dijital-gardiyan/issues/2), [#3](https://github.com/safak-senal-61/dijital-gardiyan/issues/3)
 
-| Özellik | Not | Issue |
-| --- | --- | --- |
-| Uygulama kilitleme | Android AccessibilityService, iOS ManagedSettings; engel aktif değilse oturum başarılı sayılmaz | [#7](https://github.com/safak-senal-61/dijital-gardiyan/issues/7) |
-| XP ve seviye | Yalnızca sunucu hesaplar (`award_xp`), istemci değer gönderemez | [#8](https://github.com/safak-senal-61/dijital-gardiyan/issues/8) |
-| Premium | StoreKit 2 / Play Billing + sunucu tarafı abonelik kaydı | [#10](https://github.com/safak-senal-61/dijital-gardiyan/issues/10) |
+- ✓ Marka paleti ve tasarım token'ları (`src/design-system/tokens.ts`)
+- ✓ El çizimi çizgi üreteci (`pencil.ts`, tohumlu/tutarlı titreme)
+- ✓ Zorunlu 14 bileşen: SketchButton, SketchCard, SketchInput, SketchToggle, SketchSlider, SketchProgress, SketchBadge, SketchModal, SketchTabBar, SketchHeader, SketchList, SketchAvatar, SketchChart, SketchDivider
+- ✓ Ek çizim bileşenleri: SketchFrame (kontura uyan gölge), SketchRing, SketchSkeleton, StatList, DemoTag
+- ✓ React Native + SVG + Skia birlikte kullanımı (her şey Skia ile çizilmiyor)
+- ✓ 11 SVG illüstrasyon + 6 karalama + 1 doku (`scripts/make-art.mjs`, `npm run art`)
+- ✓ 3 yapay zekâ sahnesi (`AiArt`)
+- ✓ Boş durumlar ve hata durumları için görsel kullanımı
+- ✓ Karanlık kâğıt/mürekkep teması, tüm ekranlarda tutarlı
+- ✗ Karanlık–aydınlık tema geçişi (yalnızca koyu tema var)
+- ✗ Tablet/geniş ekran düzeni (tek kolon)
 
-## Sıradaki adım önerisi
+## 2. Tipografi ve yerelleştirme — [#3](https://github.com/safak-senal-61/dijital-gardiyan/issues/3), [#4](https://github.com/safak-senal-61/dijital-gardiyan/issues/4)
 
-0. **Tasarım onarımı** — kart gölgesi artık kartın kendi eğri konturunu izliyor (dikdörtgen gölge köşelerde taşımıyor), raporlardaki üçlü istatistik satırı dikey listeye çevrildi, grafik etiketleri kırpılmıyor, alt sekme çubuğu raporlar ekranında da görünüyor.
-1. **#7 kilitleme** — ürünün asıl vaadi; Android'de AccessibilityService ile başlanabilir.
-2. **#8 XP** — kilitleme tamamlanınca sunucu doğrulaması anlamlı olur.
-3. **#5 Supabase** — XP, sıralama ve premium'un ön koşulu.
-4. **#6 gerçek cihaz ölçümü** — demo veriden çıkmak için.
+- ✓ Dört el yazısı fontu projede: Caveat, Kalam (başlık), Patrick Hand (metin), Comic Neue (vurgu)
+- ✓ Web çıktısında fontlar data-URI olarak gömülü (CSP altında da yükleniyor)
+- ✓ Türkçe + İngilizce sözlük (`src/i18n/locales/tr.json`, `en.json`)
+- ✓ Tüm ekran metinleri sözlükten geliyor, cihaz diline göre seçim
+- ◐ Dil değiştirme düğmesi (ayarlarda var; seçim kalıcı depolanıyor, cihaz diline dönüş sınırlı)
+- ✗ Üçüncü dil ekleme altyapısı testi
 
-Her aşamada `npx tsc --noEmit`, `npm test` ve `npm run export:web` çalıştırılır;
-hata çözülmeden sonraki adıma geçilmez.
+## 3. Kimlik doğrulama ve bulut — [#5](https://github.com/safak-senal-61/dijital-gardiyan/issues/5)
+
+- ✓ Supabase istemcisi ve ortam değişkeni okuma (`src/lib/env.ts`, `supabase.ts`)
+- ✓ Giriş / kayıt ekranları gerçek `signInWithPassword` / `signUp` çağırıyor
+- ✓ Oturum durumu (`useSession`: not_configured / loading / signed_out / signed_in)
+- ✓ Anahtar yoksa dürüst "Supabase bağlı değil" hatası (sahte giriş yok)
+- ◐ Canlı proje bağlantısı — **proje anahtarları bu ortamda yok**, kod hazır
+- ✗ Parola sıfırlama akışı (metin var, ekran ve `resetPasswordForEmail` yok)
+- ✗ E-posta doğrulama sonrası yönlendirme ekranı
+- ✗ Çıkış yap / hesabı sil arayüzü (`delete_my_account` fonksiyonu sunucuda hazır, düğme yok)
+- ✓ Hesap silme sunucu fonksiyonu (`delete_my_account`)
+- ✓ Günlük kullanımı buluta yedekleme (`syncDailyUsage`, `user_id+usage_date` upsert, demo veri göndermez)
+- ◐ Bulut yedeğinin canlı testi
+- ✗ Uygulama bazlı kullanımın (`app_usage`) ve odak oturumlarının (`focus_sessions`) senkronu
+- ✗ Çevrimdışı kuyruk / çakışma çözümü
+
+## 4. Ekran süresi ve kilitleme — [#6](https://github.com/safak-senal-61/dijital-gardiyan/issues/6), [#7](https://github.com/safak-senal-61/dijital-gardiyan/issues/7)
+
+- ✓ Kullanım ölçüm arayüzü ve sağlayıcı katmanı (`src/features/usage/`)
+- ✓ Android UsageStats + iOS DeviceActivity için Kotlin/Swift köprü iskeletleri (modüler, RN ortak iş mantığı)
+- ◐ Gerçek cihaz ölçümü — bu ortamda native derleme alınamıyor, cihazda test edilmedi
+- ✓ Veri alınamadığında sahte veri üretilmiyor; demo mod açıkça etiketli
+- ✓ Günlük hedef, uygulama limitleri ve odak oturumu arayüzü
+- ✗ Uygulama kilitleme (Android `AccessibilityService` / `DeviceAdmin`, iOS `ManagedSettings`)
+- ✗ Engel aktif değilse oturumu başarısız sayan doğrulama döngüsü
+- ✗ Arka plan servisi ve yeniden başlatma sonrası devamlılık (Android)
+- ✗ iOS Screen Time yetki akışı ve aile paylaşımı
+- ✗ Zamanlanmış (programlı) kilitleme
+
+## 5. Oyunlaştırma — [#8](https://github.com/safak-senal-61/dijital-gardiyan/issues/8)
+
+- ✓ XP defteri (`xp_ledger`) üzerinden istemci okuması (`useXp`)
+- ✓ Seviye hesabı (`levelFromXp`, 250 XP/seviye, 50 seviye tavanı) + testler
+- ✓ Sunucu tarafı XP verme fonksiyonu (`award_xp`) — istemci XP değeri gönderemez
+- ✓ Profilde sunucu XP'si ve cihaz ilerlemesi ayrı ayrı etiketli
+- ◐ XP kazanımını tetikleyen olayların uçtan uca bağlanması (hedef/odak/görev → RPC)
+- ✓ Başarımlar tablosu ve kullanıcı başarımları (şema + RLS)
+- ✗ Başarım kazanma/kutlama arayüzü ve rozet vitrini
+- ✗ Seri (streak) hesabı ve arayüzü
+- ✗ Görev (`user_tasks`) tamamlama akışının canlı doğrulaması
+
+## 6. Sıralama ve sosyal — [#9](https://github.com/safak-senal-61/dijital-gardiyan/issues/9)
+
+- ✓ `weekly_leaderboard(p_week_start)` — puan yalnızca ekran süresine bağlı değil: hedef %40, odak %30, görev %20, gelişim %10
+- ✓ Gizlilik anahtarı (`privacy_settings->>'share_usage_with_friends'`) sıralamaya uygulanıyor
+- ✓ İstemci tarafı: sunucu bağlı değilse dürüst uyarı, uydurma sıra yok
+- ✓ Arkadaş arama (`search_profiles` RPC) ve istek gönderme (tekrar istekte 23505 yakalanıyor)
+- ✓ Arkadaş ekleme modalı (canlı arama, durum mesajları)
+- ✗ Gelen istekleri listeleme / kabul etme / reddetme
+- ✗ Arkadaş listesi ve arkadaş silme
+- ✗ Haftalık yarışma (`challenges`) katılım ve puan tablosu arayüzü
+- ✗ Sıralamanın canlı veriyle testi
+
+## 7. Premium — [#10](https://github.com/safak-senal-61/dijital-gardiyan/issues/10)
+
+- ✓ Yetki sunucudan okunuyor: `has_entitlement` RPC + `subscriptions.expires_at` (`useEntitlement`)
+- ✓ Premium rozeti istemci boolean'ı ile değil, sunucu yanıtıyla çiziliyor
+- ✓ Premium ekranı: yetkiler, fiyat yerine dürüst "satın alma henüz açık değil" bilgisi
+- ✗ Satın alma (RevenueCat / StoreKit 2 / Play Billing)
+- ✗ Satın almayı sunucuya işleyen webhook / makbuz doğrulama
+- ✗ Aile planı daveti ve üye yönetimi
+- ✗ Premium'a bağlı özellik kapıları (ör. sınırsız rapor) — plan var, kod yok
+
+## 8. Raporlar ve veri — [#11](https://github.com/safak-senal-61/dijital-gardiyan/issues/11)
+
+- ✓ Günlük/haftalık grafikler (`SketchChart`), özet istatistikler (`StatList`)
+- ✓ CSV dışa aktarma (`src/features/reports/csv.ts`, `exportCsv.ts`) + 4 testi
+- ✓ Veri yoksa boş durum görseli, sıfır uydurulmuyor
+- ◐ İçgörü metinleri (kural tabanlı; gerçek veriyle cihazda doğrulanmadı)
+- ✗ PDF rapor dışa aktarma
+- ✗ Dönem seçici (yalnızca gün/hafta)
+
+## 9. Bildirim, analitik, hata izleme
+
+- ✗ Anlık bildirimler (OneSignal anahtarı `.env.example` içinde, kod yok)
+- ✗ Analitik (PostHog)
+- ✗ Hata izleme (Sentry)
+- ✗ Hatırlatma bildirimleri (hedef/odak)
+
+## 10. Kalite ve altyapı — [#12](https://github.com/safak-senal-61/dijital-gardiyan/issues/12), [#13](https://github.com/safak-senal-61/dijital-gardiyan/issues/13)
+
+- ✓ TypeScript strict + `noUncheckedIndexedAccess`
+- ✓ 22 birim testi (`npx tsx --test tests/*.test.ts`) — CSV, tarih, seviye, bulut satırları, profil eşleme
+- ✓ Her aşamada `tsc`, test ve `export:web` çalıştırılıyor
+- ✓ GitHub issue'ları ve bu yol haritası ile şeffaf durum takibi
+- ✓ Erişilebilirlik: 44 pt dokunma hedefleri, `accessibilityLabel`/`role`, kontrast
+- ✓ Supabase şeması (14 tablo), RLS politikaları, sunucu fonksiyonları
+- ✗ GitHub Actions CI
+- ✗ Bileşen/ekran testleri (React Native Testing Library)
+- ✗ Uçtan uca (E2E) testler
+- ✗ Mağaza derlemeleri (EAS Build) ve sürüm imzalama
+
+---
+
+## Sıradaki adımlar (öncelik sırası)
+
+0. **Supabase bağlantısı** — `EXPO_PUBLIC_SUPABASE_URL` ve `EXPO_PUBLIC_SUPABASE_ANON_KEY` girilip `supabase/migrations/*.sql` uygulanınca kısmi olan 9 satır canlıya döner. Adımlar: [`docs/SUPABASE-KURULUM.md`](docs/SUPABASE-KURULUM.md).
+2. **Parola sıfırlama + hesap silme arayüzü** — kimlik doğrulamayı tamamlar (küçük iş, büyük eksik).
+3. **#7 kilitleme** — ürünün asıl vaadi; Android `AccessibilityService` ile başlanır, iOS `ManagedSettings`.
+4. **XP olaylarının bağlanması** — hedef kaçırma/odak/görev olayları `award_xp` RPC'sine bağlanır; istemci XP göndermez.
+5. **Sosyal tamamlama** — gelen istekler, arkadaş listesi, haftalık yarışma ekranı.
+6. **CI + E2E** — her push'ta `tsc` ve testler.
+7. **Premium satın alma** — mağaza hesapları hazır olduğunda RevenueCat + sunucu webhook.

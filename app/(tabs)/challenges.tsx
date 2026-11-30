@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { SketchBadge, SketchButton, SketchCard, SketchIcon } from '@/components/hand-drawn';
+import { SketchBadge, SketchButton, SketchCard, SketchIcon, SketchInput, SketchModal } from '@/components/hand-drawn';
 import { EmptyState } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsage } from '@/features/usage/useUsage';
+import { searchProfiles, sendFriendRequest, type ProfileHit } from '@/features/social/friends';
 import { useLeaderboard } from '@/features/social/useLeaderboard';
 import { useDesign } from '@/design-system/theme';
 
@@ -20,6 +21,48 @@ export default function ChallengesScreen() {
   const usage = useUsage();
   const leaderboard = useLeaderboard();
   const board = leaderboard.data;
+
+  const [friendOpen, setFriendOpen] = useState(false);
+  const [friendQuery, setFriendQuery] = useState('');
+  const [friendResults, setFriendResults] = useState<ProfileHit[]>([]);
+  const [friendBusy, setFriendBusy] = useState(false);
+  const [friendMessage, setFriendMessage] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string[]>([]);
+
+  const runFriendSearch = async (value: string) => {
+    setFriendQuery(value);
+    setFriendMessage(null);
+    if (value.trim().length < 2) {
+      setFriendResults([]);
+      return;
+    }
+    setFriendBusy(true);
+    try {
+      const found = await searchProfiles(value);
+      setFriendResults(found);
+      if (found.length === 0) setFriendMessage(t('challenges.friendSearchEmpty'));
+    } catch (failure) {
+      setFriendMessage(`${t('challenges.friendRequestError')}: ${failure instanceof Error ? failure.message : ''}`.trim());
+    } finally {
+      setFriendBusy(false);
+    }
+  };
+
+  const requestFriend = async (userId: string) => {
+    const result = await sendFriendRequest(userId);
+    if (result.status === 'sent') {
+      setSentTo((prev) => [...prev, userId]);
+      setFriendMessage(t('challenges.friendRequestSent'));
+      return;
+    }
+    setFriendMessage(
+      result.status === 'signed_out'
+        ? t('challenges.friendSignedOut')
+        : result.status === 'not_configured'
+          ? t('profile.cloudNotConfigured')
+          : `${t('challenges.friendRequestError')}: ${result.message}`,
+    );
+  };
 
   return (
     <Screen tabBarSpace>
@@ -113,7 +156,7 @@ export default function ChallengesScreen() {
         title={t('challenges.empty')}
         body={t('challenges.emptyBody')}
         action={
-          <SketchButton label={t('challenges.addFriend')} icon="plus" variant="outline" size="sm" onPress={() => {}} disabled />
+          <SketchButton label={t('challenges.addFriend')} icon="plus" variant="outline" size="sm" onPress={() => setFriendOpen(true)} />
         }
       />
 
@@ -130,6 +173,49 @@ export default function ChallengesScreen() {
           </Text>
         ) : null}
       </SketchCard>
+
+      <SketchModal visible={friendOpen} onClose={() => setFriendOpen(false)} title={t('challenges.friendSearchTitle')} seed={211}>
+        <SketchInput
+          label={t('challenges.friendSearchPlaceholder')}
+          value={friendQuery}
+          onChangeText={(value) => void runFriendSearch(value)}
+          autoCapitalize="none"
+          seed={17}
+        />
+        <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 6 }]}>
+          {t('challenges.friendSearchHint')}
+        </Text>
+        {friendBusy ? (
+          <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 8 }]}>{t('common.loading')}</Text>
+        ) : null}
+        {friendMessage ? (
+          <Text style={[design.type.caption, { color: design.colors.ink, marginTop: 8 }]}>{friendMessage}</Text>
+        ) : null}
+        <View style={{ marginTop: 10, gap: 8 }}>
+          {friendResults.map((hit) => {
+            const sent = sentTo.includes(hit.userId);
+            return (
+              <View key={hit.userId} style={styles.friendRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15 }]} numberOfLines={1}>
+                    {hit.displayName}
+                  </Text>
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft }]} numberOfLines={1}>
+                    @{hit.username}
+                  </Text>
+                </View>
+                <SketchButton
+                  label={sent ? t('challenges.friendRequestSent') : t('challenges.addFriend')}
+                  size="sm"
+                  variant="outline"
+                  onPress={() => void requestFriend(hit.userId)}
+                  disabled={sent}
+                />
+              </View>
+            );
+          })}
+        </View>
+      </SketchModal>
     </Screen>
   );
 }
@@ -140,5 +226,6 @@ const styles = StyleSheet.create({
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8 },
   rankNo: { fontSize: 17, width: 22, textAlign: 'center' },
   rankRule: { height: 1, opacity: 0.12, marginHorizontal: 10 },
+  friendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   ruleRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
 });

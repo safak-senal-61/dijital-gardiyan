@@ -39,6 +39,7 @@ function RootStack() {
         <Stack.Screen name="limits" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="goal-editor" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="reports" />
+        <Stack.Screen name="premium" />
         <Stack.Screen name="permissions" />
       </Stack>
     </>

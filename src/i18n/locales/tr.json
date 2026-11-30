@@ -191,7 +191,14 @@
     "signedOutBody": "Sıralamayı görmek için giriş yapman gerekiyor.",
     "loadError": "Sıralama alınamadı",
     "emptyRank": "Bu hafta puan toplayan kimse yok",
-    "emptyRankBody": "Hedefini tut, odaklan veya görev tamamla; puanlar sunucuda işlenir."
+    "emptyRankBody": "Hedefini tut, odaklan veya görev tamamla; puanlar sunucuda işlenir.",
+    "friendSearchTitle": "Arkadaş ekle",
+    "friendSearchPlaceholder": "Kullanıcı adı (en az 2 harf)",
+    "friendSearchHint": "Arama sunucuda yapılır; yalnızca kullanıcı adı ve görünen ad döner.",
+    "friendRequestSent": "İstek gönderildi",
+    "friendRequestError": "İstek gönderilemedi",
+    "friendSearchEmpty": "Eşleşen kullanıcı yok",
+    "friendSignedOut": "Arkadaş eklemek için giriş yap"
   },
   "profile": {
     "title": "Profil",
@@ -214,7 +221,19 @@
     "guest": "Misafir kullanıcı",
     "exportUnavailable": "Henüz hazır değil",
     "deleteUnavailable": "Henüz hazır değil",
-    "notificationsUnavailable": "OneSignal entegrasyonu bekliyor"
+    "notificationsUnavailable": "OneSignal entegrasyonu bekliyor",
+    "serverXp": "Sunucu XP",
+    "deviceXp": "Cihaz içi ilerleme",
+    "cloud": "Bulut yedekleme",
+    "cloudHint": "Gerçek kullanım verini Supabase hesabına yükler.",
+    "cloudDone": "{{count}} gün yüklendi",
+    "cloudEmpty": "Yüklenecek gerçek veri yok",
+    "cloudSignedOut": "Yedeklemek için giriş yap",
+    "cloudError": "Yüklenemedi",
+    "cloudNotConfigured": "Supabase bağlı değil",
+    "premiumPro": "Premium etkin",
+    "premiumNone": "Premium değil",
+    "premiumCheckUnavailable": "Yetki sunucudan okunamadı"
   },
   "limits": {
     "title": "Uygulama kilitleri",
@@ -260,5 +279,19 @@
     "exportShared": "Paylaşım sayfası açıldı.",
     "exportEmpty": "Dışa aktarılacak gün verisi yok.",
     "exportFailed": "Bu ortamda dosya paylaşımı desteklenmiyor."
+  },
+  "premium": {
+    "title": "Premium",
+    "subtitle": "Gardiyan'ı daha çok kullan, reklamsız ve sınırsız.",
+    "current": "Mevcut plan",
+    "benefits": "Neler açılır",
+    "b1": "Sınırsız uygulama kilidi ve odak planı",
+    "b2": "Haftalık detaylı raporlar (PDF dışa aktarma yol haritasında)",
+    "b3": "Aile planı: birden fazla cihaz",
+    "b4": "Reklamsız kullanım ve öncelikli destek",
+    "unavailable": "Satın alma kapalı",
+    "unavailableBody": "Ödeme altyapısı (App Store / Play faturalandırma) bu derlemede bağlı değil. Mağaza derlemesi ve ürün kimlikleri tanımlandığında satın alma açılacak; şu an sahte bir satın alma akışı gösterilmiyor.",
+    "expires": "Bitiş: {{date}}",
+    "checking": "Yetki sunucudan okunuyor"
   }
 }

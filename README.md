@@ -28,7 +28,7 @@ Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native mod
 - 14 zorunlu el çizimi bileşeni + 2 yardımcı (`SketchFrame`, `SketchRing`, `SketchSkeleton`): `src/components/hand-drawn`. Kart/buton/giriş/onay kutusu/anahtar/ilerleme/gezinme/sekme/ikon/modal/bottom sheet/arka plan/rozet/grafik. Hepsi memoized, UI thread'de çalışan Reanimated animasyonlarıyla, Skia yalnızca gren ve gölge için kullanılır (her şey Skia değil).
 - 5 sekmeli gezinme (Ana Sayfa, Kullanım, Odaklan, Yarışmalar, Profil) + onboarding (5 slayt, hedef seçimi), izin açıklama ekranı, limitler, raporlar, hedef düzenleme.
 - TR/EN i18n; tüm metinler `src/i18n/locales/*.json` içinde, kodda gömülü string yok.
-- Analitik çekirdeği saf TypeScript: oturum birleştirme, günlük/hedef yüzdeleri, saatlik dağılım, haftalık karşılaştırma. `tests/analytics.test.ts` içinde 9 test geçiyor.
+- Analitik çekirdeği saf TypeScript: oturum birleştirme, günlük/hedef yüzdeleri, saatlik dağılım, haftalık karşılaştırma. `tests/` altında 22 test geçiyor (analitik, tarih, CSV, seviye, bulut satırları, profil eşleme).
 - Odak oturumu mağazası: duvar saati matematiği, uygulama öldürülüp açıldığında `restore()` ile kalan sürenin kurtarılması.
 - Supabase şeması: 15 tablo, RLS politikaları, XP/oturum/görev hesaplayan SECURITY DEFINER fonksiyonlar (`supabase/migrations`).
 - Native modül iskeleti (`modules/usage-stats`): Android `UsageStatsManager` + `UsageEvents` ile oturum çıkarımı, `LauncherApps` ile politikaya uygun uygulama listesi, AccessibilityService ile engelleme; iOS `FamilyControls` / `ManagedSettings` / `DeviceActivity` uzantıları.
@@ -37,13 +37,15 @@ Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native mod
 
 | Alan | Durum |
 | --- | --- |
-| Supabase projesi | Şema hazır, proje provision edilmedi. Env yoksa uygulama "yapılandırılmadı" mesajı gösterir, sahte veri üretmez. |
+| Supabase projesi | İstemci kodu tamam (oturum, XP, yetki, bulut yedeği, arkadaş arama, sıralama). **Anahtarlar bu ortamda yok**; env yoksa uygulama "bağlı değil" der, sahte giriş yapmaz. Kurulum: [docs/SUPABASE-KURULUM.md](./docs/SUPABASE-KURULUM.md). |
 | Google / Apple ile giriş | Yalnızca e-posta + şifre var. |
 | Android / iOS derlemeleri | Bu Linux ortamında Android SDK ve macOS yok; native kod derlenmedi, cihazda doğrulanmadı. |
 | Gerçek engelleme yürütmesi | Kotlin/Swift kodu yazıldı ama derlenip test edilmedi. Odak ekranı engelleme aktif değilken oturumu "başarılı" saymaz. |
 | RevenueCat / OneSignal / PostHog / Sentry | Planlandı, entegre edilmedi; paketler kurulu değil. |
 | PDF rapor dışa aktarma | Yok. |
-| Entegrasyon / E2E testleri | Yok, yalnızca birim testleri var. |
+| Entegrasyon / E2E testleri | Yok, yalnızca 22 birim testi var. |
+| Premium satın alma | Yetki okuma hazır; satın alma (StoreKit 2 / Play Billing) yok ve ekranda açıkça yazıyor. |
+| Parola sıfırlama / hesap silme arayüzü | Sunucu fonksiyonu var, ekran yok. |
 
 ## Klasör yapısı
 
@@ -82,8 +84,9 @@ npm run art        # 11 illüstrasyon + 6 karalama + kâğıt dokusu yeniden ür
 
 ## Özellik durumu
 
-Hangi özelliğin gerçekten çalıştığı, hangisinin kısmi olduğu ve hangisinin
-başlamadığı [ROADMAP.md](./ROADMAP.md) dosyasında issue bağlantılarıyla listelenir.
+Tüm özelliklerin ✓ / ◐ / ✗ listesi: [ROADMAP.md](./ROADMAP.md).
+Satır satır durum panosu: [issue #14](https://github.com/safak-senal-61/dijital-gardiyan/issues/14).
+Supabase kurulumu: [docs/SUPABASE-KURULUM.md](./docs/SUPABASE-KURULUM.md).
 
 ## Demo modu
 

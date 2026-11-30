@@ -15,7 +15,11 @@ import {
 } from '@/components/hand-drawn';
 import { ListRow } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
+import { useUsageSync } from '@/features/cloud/useUsageSync';
+import { useSession } from '@/features/cloud/useSession';
 import { useFocusStore } from '@/features/focus/useFocusStore';
+import { useXp } from '@/features/gamification/useXp';
+import { useEntitlement } from '@/features/premium/useEntitlement';
 import { useUsage } from '@/features/usage/useUsage';
 import { isSupabaseConfigured } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
@@ -32,6 +36,10 @@ export default function ProfileScreen() {
   const focus = useFocusStore();
   const limits = useLimitsStore((s) => s.limits);
   const usage = useUsage();
+  const session = useSession();
+  const xp = useXp();
+  const entitlement = useEntitlement();
+  const cloudSync = useUsageSync(usage.week);
   const [email, setEmail] = useState<string | null>(null);
 
   // Kullanıcı adı uydurulmaz: yalnızca oturum varsa e-posta gösterilir.
@@ -45,8 +53,22 @@ export default function ProfileScreen() {
   }, []);
 
   const totalFocusMinutes = Math.round(focus.totalFocusSeconds / 60);
-  const level = Math.min(50, Math.floor(totalFocusMinutes / 120) + 1);
-  const levelProgress = ((totalFocusMinutes % 120) / 120) * 100;
+  // Sunucu XP'si varsa seviye oradan gelir; yoksa cihaz içi ilerleme ayrı
+  // etiketle gösterilir (uydurma XP yok).
+  const serverXp = xp.state.status === 'ready' ? xp.state.level : null;
+  const deviceLevel = Math.min(50, Math.floor(totalFocusMinutes / 120) + 1);
+  const level = serverXp?.level ?? deviceLevel;
+  const levelProgress = serverXp ? serverXp.progress * 100 : ((totalFocusMinutes % 120) / 120) * 100;
+  const levelCaption = serverXp ? t('profile.serverXp') : t('profile.deviceXp');
+
+  const premiumLabel =
+    entitlement.state.status === 'ready'
+      ? entitlement.state.pro || entitlement.state.family
+        ? t('profile.premiumPro')
+        : t('profile.free')
+      : entitlement.state.status === 'loading'
+        ? t('common.loading')
+        : t('profile.free');
 
   return (
     <Screen tabBarSpace>
@@ -64,8 +86,16 @@ export default function ProfileScreen() {
               {email ?? t('profile.guest')}
             </Text>
             <View style={styles.badgeRow}>
-              <SketchBadge label={t('profile.free')} tone="butter" icon="star" />
-              <SketchBadge label={`Seviye ${level}`} tone="mint" icon="sparkle" />
+              <SketchBadge
+                label={premiumLabel}
+                tone={entitlement.state.status === 'ready' && (entitlement.state.pro || entitlement.state.family) ? 'mint' : 'butter'}
+                icon="star"
+              />
+              <SketchBadge
+                label={serverXp ? `${level}. seviye · ${xp.state.status === 'ready' ? xp.state.total : 0} XP` : `Seviye ${level}`}
+                tone="mint"
+                icon="sparkle"
+              />
             </View>
           </View>
         </View>
@@ -74,8 +104,8 @@ export default function ProfileScreen() {
           <SketchProgressBar
             value={levelProgress / 100}
             tone="mint"
-            label={t('home.focusTime')}
-            valueLabel={`${totalFocusMinutes} dk`}
+            label={levelCaption}
+            valueLabel={serverXp ? `${Math.round(levelProgress)}%` : `${totalFocusMinutes} dk`}
             seed={41}
           />
         </View>
@@ -123,6 +153,13 @@ export default function ProfileScreen() {
         />
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow
+          icon="star"
+          title={t('profile.premium')}
+          subtitle={premiumLabel}
+          onPress={() => router.push('/premium')}
+        />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow
           icon="sparkle"
           title={t('profile.demoMode')}
           subtitle={t('home.demoBadge')}
@@ -132,6 +169,13 @@ export default function ProfileScreen() {
 
       <SectionTitle>{t('profile.privacy')}</SectionTitle>
       <SketchCard tone="plain" seed={171} padding={14}>
+        <ListRow
+          icon="share"
+          title={t('profile.cloud')}
+          subtitle={cloudSync.message}
+          onPress={cloudSync.run}
+        />
+        <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow icon="shield" title={t('profile.exportData')} subtitle={t('profile.exportUnavailable')} />
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow icon="trash" title={t('profile.deleteAccount')} subtitle={t('profile.deleteUnavailable')} />

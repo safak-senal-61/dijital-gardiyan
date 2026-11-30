@@ -191,7 +191,14 @@
     "signedOutBody": "Sign in to see the leaderboard.",
     "loadError": "Could not load the ranking",
     "emptyRank": "Nobody scored this week yet",
-    "emptyRankBody": "Hit your goal, focus or finish tasks; points are processed on the server."
+    "emptyRankBody": "Hit your goal, focus or finish tasks; points are processed on the server.",
+    "friendSearchTitle": "Add friend",
+    "friendSearchPlaceholder": "Username (min 2 characters)",
+    "friendSearchHint": "Search runs on the server; only username and display name are returned.",
+    "friendRequestSent": "Request sent",
+    "friendRequestError": "Could not send request",
+    "friendSearchEmpty": "No matching user",
+    "friendSignedOut": "Sign in to add friends"
   },
   "profile": {
     "title": "Profile",
@@ -214,7 +221,19 @@
     "guest": "Guest user",
     "exportUnavailable": "Not ready yet",
     "deleteUnavailable": "Not ready yet",
-    "notificationsUnavailable": "Waiting for OneSignal integration"
+    "notificationsUnavailable": "Waiting for OneSignal integration",
+    "serverXp": "Server XP",
+    "deviceXp": "On-device progress",
+    "cloud": "Cloud backup",
+    "cloudHint": "Uploads your real usage data to your Supabase account.",
+    "cloudDone": "{{count}} days uploaded",
+    "cloudEmpty": "No real data to upload",
+    "cloudSignedOut": "Sign in to back up",
+    "cloudError": "Upload failed",
+    "cloudNotConfigured": "Supabase not connected",
+    "premiumPro": "Premium active",
+    "premiumNone": "Not premium",
+    "premiumCheckUnavailable": "Could not read entitlement"
   },
   "limits": {
     "title": "App locks",
@@ -260,5 +279,19 @@
     "exportShared": "Share sheet opened.",
     "exportEmpty": "There is no day data to export.",
     "exportFailed": "File sharing is not supported in this environment."
+  },
+  "premium": {
+    "title": "Premium",
+    "subtitle": "Get more out of Gardiyan — no ads, no limits.",
+    "current": "Current plan",
+    "benefits": "What you unlock",
+    "b1": "Unlimited app locks and focus plans",
+    "b2": "Detailed weekly reports (PDF export is on the roadmap)",
+    "b3": "Family plan across multiple devices",
+    "b4": "Ad-free use and priority support",
+    "unavailable": "Purchases are closed",
+    "unavailableBody": "Store billing (App Store / Play) is not connected in this build. Purchases will open once the store build and product IDs exist; no fake checkout is shown.",
+    "expires": "Ends: {{date}}",
+    "checking": "Reading entitlement from the server"
   }
 }
