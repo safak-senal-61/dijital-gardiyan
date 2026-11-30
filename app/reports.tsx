@@ -15,6 +15,7 @@ import {
 import { AppUsageRow, DemoTag, EmptyState } from '@/components/layout/Bits';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { byCategory, totalSeconds, weeklyAverage } from '@/features/usage/analytics';
+import { buildUsageCsv, exportUsageCsv } from '@/features/usage/exportCsv';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatDuration } from '@/lib/format';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -30,6 +31,22 @@ export default function ReportsScreen() {
   const usage = useUsage();
   const goalSeconds = useSettingsStore((s) => s.dailyGoalSeconds);
   const [range, setRange] = useState<(typeof ranges)[number]>('week');
+  const [exportState, setExportState] = useState<'idle' | 'busy' | 'downloaded' | 'shared' | 'unsupported' | 'empty'>('idle');
+
+  const onExport = async () => {
+    if (usage.week.length === 0) {
+      setExportState('empty');
+      return;
+    }
+    setExportState('busy');
+    try {
+      const csv = buildUsageCsv(usage.week, goalSeconds, locale);
+      const result = await exportUsageCsv(csv);
+      setExportState(result);
+    } catch {
+      setExportState('unsupported');
+    }
+  };
 
   const weekTotal = usage.week.reduce((sum, day) => sum + totalSeconds(day), 0);
   const average = weeklyAverage(usage.week);
@@ -84,6 +101,29 @@ export default function ReportsScreen() {
             </SketchCard>
           );
         })}
+      </View>
+
+      <View style={{ marginTop: 12, gap: 6 }}>
+        <SketchButton
+          label={exportState === 'busy' ? t('reports.exporting') : t('reports.exportCsv')}
+          variant="outline"
+          icon="share"
+          onPress={onExport}
+          loading={exportState === 'busy'}
+          disabled={exportState === 'busy'}
+          fullWidth
+        />
+        {exportState !== 'idle' && exportState !== 'busy' ? (
+          <Text style={[design.type.caption, { color: design.colors.inkSoft, textAlign: 'center' }]}>
+            {exportState === 'downloaded'
+              ? t('reports.exportDownloaded')
+              : exportState === 'shared'
+                ? t('reports.exportShared')
+                : exportState === 'empty'
+                  ? t('reports.exportEmpty')
+                  : t('reports.exportFailed')}
+          </Text>
+        ) : null}
       </View>
 
       {usage.week.length === 0 ? (

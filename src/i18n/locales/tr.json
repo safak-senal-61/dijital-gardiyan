@@ -243,6 +243,12 @@
     "bestDay": "En az kullanılan gün",
     "chart": "Grafik",
     "onlyStored": "Yalnızca cihazda kayıtlı günler gösterilir.",
-    "pdfUnavailable": "PDF dışa aktarma henüz eklenmedi; raporlar ekranda ve gerçek verilerle sınırlı."
+    "pdfUnavailable": "PDF dışa aktarma henüz eklenmedi; raporlar ekranda ve gerçek verilerle sınırlı.",
+    "exportCsv": "CSV olarak indir",
+    "exporting": "Hazırlanıyor…",
+    "exportDownloaded": "Dosya indirildi. Veriler yalnızca cihazında kaldı.",
+    "exportShared": "Paylaşım sayfası açıldı.",
+    "exportEmpty": "Dışa aktarılacak gün verisi yok.",
+    "exportFailed": "Bu ortamda dosya paylaşımı desteklenmiyor."
   }
 }

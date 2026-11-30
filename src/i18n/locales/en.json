@@ -243,6 +243,12 @@
     "bestDay": "Lowest usage day",
     "chart": "Chart",
     "onlyStored": "Only days stored on device are shown.",
-    "pdfUnavailable": "PDF export is not implemented yet; reports stay on screen with real data only."
+    "pdfUnavailable": "PDF export is not implemented yet; reports stay on screen with real data only.",
+    "exportCsv": "Download as CSV",
+    "exporting": "Preparing…",
+    "exportDownloaded": "File downloaded. Your data never left the device.",
+    "exportShared": "Share sheet opened.",
+    "exportEmpty": "There is no day data to export.",
+    "exportFailed": "File sharing is not supported in this environment."
   }
 }
