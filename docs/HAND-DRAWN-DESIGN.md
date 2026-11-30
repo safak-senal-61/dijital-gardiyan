@@ -93,6 +93,7 @@ meşgulken bile basma geri bildirimi gecikmez.
 | `SketchRing` | `progress, size, thickness` | Dairesel ilerleme (rapor özeti). |
 | `SketchSkeleton` | `width, height, lines` | Yükleniyor iskeleti + `SketchDivider`. |
 | `Illustration` | `name, size, opacity` | `SvgXml` ile çizilen SVG illüstrasyon; `name` üretilen kayıt dosyasından gelir. |
+| `AiArt` | `name, size, opacity` | Yapay zekâ ile üretilmiş sahne (PNG); `ai-guardian`, `ai-focus`, `ai-challenge`. |
 
 Tümü `React.memo` ile sarılıdır; ölçüm `useMeasured()` ile `onLayout` üzerinden
 bir kez alınır, çerçeve o ölçüyle çizilir.
@@ -125,6 +126,10 @@ node scripts/make-art.mjs   # veya: npm run art
 | `src/assets/textures/` | `paper-grain` (kâğıt grenli arka plan) |
 | `src/assets/illustrations/art.ts` | Otomatik üretilen kayıt: `artSource`, `paperGrainSource`, `ArtName` |
 
+Ek olarak üç sahne yapay zekâ ile üretildi (`src/assets/illustrations/ai/`):
+720 px'e küçültülmüş, 64 renge indirgenmiş PNG (60–90 KB). Palet aynı (krem kâğıt,
+lavanta, nane, tereyağı, pudra, gök mavisi) ve `AiArt` bileşeniyle kullanılır.
+
 Script deterministiktir (sabit tohumlar), yani aynı komut aynı dosyaları üretir;
 çıktı dosyaları repoya dahildir. `Illustration` bileşeni SVG metnini `SvgXml` ile
 belleğe alınmış biçimde basar, `size` prop'u ile ölçeklenir.
@@ -133,7 +138,21 @@ Kullanım yerleri: karşılama akışının 5 slaytı, `EmptyState` (kullanım, 
 uygulamalar, odak, görevler, ana sayfa, raporlar), profil avatarı, giriş ekranı,
 izin ekranı, hedef düzenleyici ve ana sayfadaki gardiyan notu.
 
-## 9. Erişilebilirlik ve performans
+## 9. Fontların web'e gömülmesi
+
+Kısıtlı ortamlarda (CSP `sandbox`) `expo-font` dosyaları ağdan çekemiyor ve metin
+sistem fontuna düşüyordu. Çözüm iki parçalı:
+
+1. `pyftsubset` ile her yüz Latin + Türkçe karakter alt kümesine indirilip woff2
+   yazıldı: `src/assets/fonts/web/*.woff2` (10 dosya, toplam 244 KB).
+2. `scripts/postexport.mjs` bu dosyaları `index.html` içine `@font-face` + data URI
+   olarak gömüyor; aile adları web'de `-hd` ekli (`Caveat_700Bold-hd`) ki expo-font'un
+   yüklenemeyen kayıtlarıyla çakışmasın.
+
+Native tarafta değişiklik yoktur: orada `@expo-google-fonts` paketlerindeki ttf'ler
+Metro ile paketlenir.
+
+## 10. Erişilebilirlik ve performans
 
 - Her etkileşimli bileşen `accessibilityRole`, `accessibilityLabel` ve
   `accessibilityState` verir; ikonlar `accessible={false}`.

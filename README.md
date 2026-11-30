@@ -80,6 +80,11 @@ npm run art        # 11 illüstrasyon + 6 karalama + kâğıt dokusu yeniden ür
 - `src/assets/illustrations/art.ts`: otomatik kayıt; ekranlar `Illustration`
   bileşeniyle (`name="state-chart" size={148}`) kullanır.
 
+## Özellik durumu
+
+Hangi özelliğin gerçekten çalıştığı, hangisinin kısmi olduğu ve hangisinin
+başlamadığı [ROADMAP.md](./ROADMAP.md) dosyasında issue bağlantılarıyla listelenir.
+
 ## Demo modu
 
 Gerçek kullanım verisi yoksa (web, izin verilmemiş cihaz) uygulama **örnek veri** gösterebilir; bu durumda ekranda her zaman "Demo verisi" etiketi çıkar ve kaynak `src/features/usage/demo.ts` olarak işaretlenir. Etiket olmadan hiçbir sayı gösterilmez.
