@@ -181,7 +181,17 @@
     "criteria": "Points come from goal completion, focus time and improvement. Screen time alone does not decide the ranking.",
     "week": "This week",
     "unavailable": "Joining challenges arrives in Phase 6. The leaderboard stays empty until then.",
-    "noParticipants": "no participants"
+    "noParticipants": "no participants",
+    "rankGoal": "goal {{rate}}%",
+    "rankFocus": "{{minutes}} min focus",
+    "rankScreen": "{{minutes}} min screen",
+    "you": "you",
+    "offlineTitle": "The ranking comes from the server",
+    "offlineBody": "Supabase is not connected, so the real ranking cannot be shown. Once connected, points are computed on the server and listed here.",
+    "signedOutBody": "Sign in to see the leaderboard.",
+    "loadError": "Could not load the ranking",
+    "emptyRank": "Nobody scored this week yet",
+    "emptyRankBody": "Hit your goal, focus or finish tasks; points are processed on the server."
   },
   "profile": {
     "title": "Profile",

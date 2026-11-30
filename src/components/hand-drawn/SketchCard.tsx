@@ -58,10 +58,7 @@ function SketchCardImpl({
   const tilt = useMemo(() => (rotate === 0 ? 0 : rotate), [rotate]);
   const press = usePress(!interactive, tilt);
 
-  const cardStyle = [
-    styles.card,
-    shadow && shadowStyle(design.shadow.offset, design.colors.ink, design.shadow.opacity),
-  ];
+  const cardStyle = [styles.card];
 
   const body = (
     <Animated.View style={[styles.flex, interactive ? press.animatedStyle : { transform: [{ rotate: `${tilt}deg` }] }]}>
@@ -72,6 +69,7 @@ function SketchCardImpl({
           seed={seed}
           radius={radius}
           fill={fill}
+          shadow={shadow ? { dx: design.shadow.offset.x, dy: design.shadow.offset.y, opacity: design.shadow.opacity } : null}
           hatch={hatch}
           hatchColor={design.colors.ink}
           amp={design.wobble.card}
@@ -109,16 +107,6 @@ function SketchCardImpl({
       {body}
     </Pressable>
   );
-}
-
-function shadowStyle(offset: { x: number; y: number }, color: string, opacity: number): ViewStyle {
-  return {
-    shadowColor: color,
-    shadowOffset: { width: offset.x, height: offset.y },
-    shadowOpacity: opacity,
-    shadowRadius: 0,
-    elevation: 2,
-  };
 }
 
 const styles = StyleSheet.create({

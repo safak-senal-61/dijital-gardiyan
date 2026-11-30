@@ -24,8 +24,9 @@ bağlanır; durum etiketleri depoda `durum: tamamlandi`, `durum: kismi`,
 | --- | --- | --- |
 | Supabase kimlik doğrulama | Gerçek proje bağlantısı, e-posta doğrulama, parola sıfırlama | [#5](https://github.com/safak-senal-61/dijital-gardiyan/issues/5) |
 | Ekran süresi ölçümü | Cihazda derleme, Android arka plan servisi, iOS veri sınırı | [#6](https://github.com/safak-senal-61/dijital-gardiyan/issues/6) |
-| Raporlar | CSV/PDF dışa aktarma, gerçek veriyle içgörü | [#11](https://github.com/safak-senal-61/dijital-gardiyan/issues/11) |
-| Test altyapısı | Bileşen testleri, GitHub Actions, E2E | [#12](https://github.com/safak-senal-61/dijital-gardiyan/issues/12) |
+| Raporlar | CSV hazır; PDF dışa aktarma ve gerçek veriyle içgörü eksik | [#11](https://github.com/safak-senal-61/dijital-gardiyan/issues/11) |
+| Sıralama / yarışma | Sunucu fonksiyonu (`weekly_leaderboard`) ve arayüz hazır; canlı veri için Supabase bağlantısı ve arkadaşlık verisi gerekli | [#9](https://github.com/safak-senal-61/dijital-gardiyan/issues/9) |
+| Test altyapısı | 17 birim testi var; bileşen testleri, GitHub Actions, E2E eksik | [#12](https://github.com/safak-senal-61/dijital-gardiyan/issues/12) |
 
 ## Bekliyor (henüz yok)
 
@@ -33,11 +34,11 @@ bağlanır; durum etiketleri depoda `durum: tamamlandi`, `durum: kismi`,
 | --- | --- | --- |
 | Uygulama kilitleme | Android AccessibilityService, iOS ManagedSettings; engel aktif değilse oturum başarılı sayılmaz | [#7](https://github.com/safak-senal-61/dijital-gardiyan/issues/7) |
 | XP ve seviye | Yalnızca sunucu hesaplar (`award_xp`), istemci değer gönderemez | [#8](https://github.com/safak-senal-61/dijital-gardiyan/issues/8) |
-| Sıralama / yarışma | Yalnızca ekran süresine göre değil; hedef uyumu, seri ve odak puanı birlikte | [#9](https://github.com/safak-senal-61/dijital-gardiyan/issues/9) |
 | Premium | StoreKit 2 / Play Billing + sunucu tarafı abonelik kaydı | [#10](https://github.com/safak-senal-61/dijital-gardiyan/issues/10) |
 
 ## Sıradaki adım önerisi
 
+0. **Tasarım onarımı** — kart gölgesi artık kartın kendi eğri konturunu izliyor (dikdörtgen gölge köşelerde taşımıyor), raporlardaki üçlü istatistik satırı dikey listeye çevrildi, grafik etiketleri kırpılmıyor, alt sekme çubuğu raporlar ekranında da görünüyor.
 1. **#7 kilitleme** — ürünün asıl vaadi; Android'de AccessibilityService ile başlanabilir.
 2. **#8 XP** — kilitleme tamamlanınca sunucu doğrulaması anlamlı olur.
 3. **#5 Supabase** — XP, sıralama ve premium'un ön koşulu.

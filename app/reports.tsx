@@ -13,7 +13,8 @@ import {
   SketchRing,
 } from '@/components/hand-drawn';
 import { AppUsageRow, DemoTag, EmptyState } from '@/components/layout/Bits';
-import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
+import { TabBarOverlay } from '@/components/layout/TabBarOverlay';
+import { Screen, SectionTitle, StatList } from '@/components/layout/Screen';
 import { byCategory, totalSeconds, weeklyAverage } from '@/features/usage/analytics';
 import { buildUsageCsv, exportUsageCsv } from '@/features/usage/exportCsv';
 import { useUsage } from '@/features/usage/useUsage';
@@ -75,7 +76,8 @@ export default function ReportsScreen() {
   }, [usage.week]);
 
   return (
-    <Screen contentStyle={{ paddingHorizontal: 18 }}>
+    <>
+    <Screen tabBarSpace contentStyle={{ paddingHorizontal: 18 }}>
       <View style={styles.header}>
         <Text style={[design.type.display, { color: design.colors.ink, fontSize: 36 }]}>{t('home.reports')}</Text>
         <SketchButton label={t('common.close')} variant="ghost" size="sm" onPress={() => router.back()} />
@@ -152,11 +154,13 @@ export default function ReportsScreen() {
             </View>
           </SketchCard>
 
-          <View style={styles.statRow}>
-            <StatTile label={t('home.weekAvg')} value={formatDuration(average, locale)} tone="mint" rotate={-0.4} />
-            <StatTile label={t('reports.bestDay')} value={formatDuration(Math.min(...usage.week.map(totalSeconds)), locale)} tone="sky" rotate={0.3} />
-            <StatTile label={t('home.streak')} value={`${usage.streak}`} tone="lavender" rotate={-0.2} />
-          </View>
+          <StatList
+            items={[
+              { label: t('home.weekAvg'), value: formatDuration(average, locale), tone: 'mint' },
+              { label: t('reports.bestDay'), value: formatDuration(Math.min(...usage.week.map(totalSeconds)), locale), tone: 'sky' },
+              { label: t('home.streak'), value: `${usage.streak}`, tone: 'lavender' },
+            ]}
+          />
 
           <SectionTitle>{t('reports.chart')}</SectionTitle>
           <SketchCard tone="plain" padding={14} seed={241}>
@@ -218,6 +222,8 @@ export default function ReportsScreen() {
         </>
       )}
     </Screen>
+    <TabBarOverlay activeKey="usage" />
+    </>
   );
 }
 

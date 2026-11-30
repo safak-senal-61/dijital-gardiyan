@@ -77,7 +77,7 @@ function TabButton({ item, active, badge, onPress }: ItemProps) {
         numberOfLines={1}
         style={[
           design.type.label,
-          { fontSize: 9.5, letterSpacing: 0.4, color: active ? design.colors.ink : design.colors.inkSoft },
+          { fontSize: 10.5, letterSpacing: 0.3, color: active ? design.colors.ink : design.colors.inkSoft },
         ]}
       >
         {item.label}
@@ -105,7 +105,17 @@ function SketchTabBarImpl({ items, activeKey, onSelect, badges }: SketchTabBarPr
   const { size, onLayout } = useMeasured();
 
   return (
-    <View onLayout={onLayout} style={[styles.wrap, { backgroundColor: design.colors.card, paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View
+      onLayout={onLayout}
+      style={[
+        styles.wrap,
+        {
+          backgroundColor: design.colors.card,
+          paddingBottom: Math.max(insets.bottom, 8),
+          borderTopColor: design.colors.inkSoft,
+        },
+      ]}
+    >
       {size.width > 0 ? (
         <Svg width={size.width} height={10} style={styles.tear} pointerEvents="none">
           <Path d={tornEdge(size.width, 4, 77)} fill={design.colors.card} />
@@ -127,10 +137,10 @@ function SketchTabBarImpl({ items, activeKey, onSelect, badges }: SketchTabBarPr
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingTop: 6 },
+  wrap: { paddingTop: 8, borderTopWidth: 1.5, opacity: 1 },
   tear: { position: 'absolute', top: -6, left: 0 },
   row: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 4 },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 2, minHeight: 50 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, minHeight: 54 },
   tabInner: { alignItems: 'center', justifyContent: 'center', height: 28 },
   dot: { position: 'absolute', top: -1, right: 2, width: 6, height: 6, borderRadius: 3 },
   mark: { height: 7, marginTop: 1, alignItems: 'center' },

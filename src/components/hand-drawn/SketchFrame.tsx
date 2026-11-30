@@ -24,6 +24,12 @@ export type SketchFrameProps = {
   hatchSpacing?: number;
   /** İkinci kalem geçişi — çizginin "iki kere çizilmiş" görünmesi */
   doublePass?: boolean;
+  /**
+   * Kalem gölgesi: kartın kendi eğri konturunu izleyen, sağa-aşağı kaymış
+   * ikinci dolgu. Dikdörtgen box-shadow köşelerde taşıp kartı sıkıştırıyor
+   * gibi göründüğü için gölge de çizgiyle birlikte üretiliyor.
+   */
+  shadow?: { dx: number; dy: number; opacity?: number; color?: string } | null;
 };
 
 /**
@@ -47,6 +53,7 @@ function SketchFrameImpl({
   hatchOpacity = 0.16,
   hatchSpacing = 8,
   doublePass = true,
+  shadow = null,
 }: SketchFrameProps) {
   const design = useDesign();
   const color = ink ?? design.colors.ink;
@@ -83,14 +90,28 @@ function SketchFrameImpl({
 
   if (width <= 0 || height <= 0) return null;
 
+  // Çizgi uçları ve gölge kayması kutunun dışına taşabildiği için tuvali
+  // her yönden biraz büyütüyoruz; aksi halde köşelerde kesik kenar oluşuyor.
+  const bleed = Math.max(6, Math.ceil(Math.max(Math.abs(shadow?.dx ?? 0), Math.abs(shadow?.dy ?? 0), lineWidth) + 3));
+
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Svg width={width} height={height}>
+      <Svg width={width + bleed * 2} height={height + bleed * 2} style={[styles.svg, { left: -bleed, top: -bleed }]}>
+        <G transform={`translate(${bleed} ${bleed})`}>
         <Defs>
           <ClipPath id={clipId}>
             <Path d={main} />
           </ClipPath>
         </Defs>
+
+        {shadow ? (
+          <Path
+            d={main}
+            fill={shadow.color ?? color}
+            opacity={shadow.opacity ?? design.shadow.opacity}
+            transform={`translate(${shadow.dx} ${shadow.dy})`}
+          />
+        ) : null}
 
         {fill ? <Path d={main} fill={fill} /> : null}
 
@@ -127,9 +148,14 @@ function SketchFrameImpl({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        </G>
       </Svg>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  svg: { position: 'absolute' },
+});
 
 export const SketchFrame = memo(SketchFrameImpl);

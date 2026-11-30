@@ -6,6 +6,7 @@ import { SketchBadge, SketchButton, SketchCard, SketchIcon } from '@/components/
 import { EmptyState } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsage } from '@/features/usage/useUsage';
+import { useLeaderboard } from '@/features/social/useLeaderboard';
 import { useDesign } from '@/design-system/theme';
 
 /**
@@ -17,6 +18,8 @@ export default function ChallengesScreen() {
   const design = useDesign();
   const { t } = useTranslation();
   const usage = useUsage();
+  const leaderboard = useLeaderboard();
+  const board = leaderboard.data;
 
   return (
     <Screen tabBarSpace>
@@ -48,25 +51,61 @@ export default function ChallengesScreen() {
       </SketchCard>
 
       <SectionTitle>{t('challenges.leaderboard')}</SectionTitle>
-      <View style={styles.podium}>
-        {[2, 1, 3].map((rank) => (
-          <SketchCard
-            key={rank}
-            tone={rank === 1 ? 'lavender' : 'plain'}
-            padding={10}
-            radius={14}
-            seed={190 + rank}
-            rotate={rank === 1 ? -0.8 : 0.6}
-            style={[styles.podiumCard, rank === 1 ? styles.podiumFirst : null]}
-          >
-            <SketchIcon name="trophy" size={rank === 1 ? 24 : 19} color={design.colors.ink} strokeWidth={1.6} />
-            <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 22 }]}>#{rank}</Text>
-            <Text style={[design.type.label, { color: design.colors.inkSoft, fontSize: 8.5 }]} numberOfLines={1}>
-              {t('challenges.noParticipants')}
-            </Text>
-          </SketchCard>
-        ))}
-      </View>
+      {board?.status === 'ready' && board.rows.length > 0 ? (
+        <SketchCard tone="plain" padding={6} seed={191}>
+          {board.rows.map((row, index) => (
+            <View key={row.userId}>
+              <View style={styles.rankRow}>
+                <Text style={[design.type.heading, styles.rankNo, { color: row.isSelf ? design.colors.accent : design.colors.inkSoft }]}>
+                  {row.rank}
+                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15 }]} numberOfLines={1}>
+                    {row.displayName}
+                    {row.isSelf ? ` (${t('challenges.you')})` : ''}
+                  </Text>
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft }]} numberOfLines={1}>
+                    {t('challenges.rankGoal', { rate: row.goalRate })} · {t('challenges.rankFocus', { minutes: row.focusMinutes })} ·{' '}
+                    {t('challenges.rankScreen', { minutes: row.screenMinutes })}
+                  </Text>
+                </View>
+                <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 18 }]}>
+                  {t('challenges.points', { count: row.points })}
+                </Text>
+              </View>
+              {index < board.rows.length - 1 ? <View style={[styles.rankRule, { backgroundColor: design.colors.inkSoft }]} /> : null}
+            </View>
+          ))}
+        </SketchCard>
+      ) : leaderboard.isPending && leaderboard.isFetching ? (
+        <SketchCard tone="plain" padding={14} seed={192}>
+          <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 15 }]}>{t('common.loading')}</Text>
+        </SketchCard>
+      ) : board?.status === 'ready' ? (
+        <EmptyState
+          art="state-trophy"
+          title={t('challenges.emptyRank')}
+          body={t('challenges.emptyRankBody')}
+        />
+      ) : (
+        <SketchCard tone="plain" padding={14} seed={193}>
+          <View style={styles.ruleRow}>
+            <SketchIcon name="lock" size={18} color={design.colors.ink} strokeWidth={1.7} />
+            <View style={{ flex: 1 }}>
+              <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15 }]}>
+                {board?.status === 'signed_out' ? t('challenges.offlineTitle') : t('challenges.offlineTitle')}
+              </Text>
+              <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 2 }]}>
+                {board?.status === 'signed_out'
+                  ? t('challenges.signedOutBody')
+                  : board?.status === 'error'
+                    ? `${t('challenges.loadError')}: ${board.message}`
+                    : t('challenges.offlineBody')}
+              </Text>
+            </View>
+          </View>
+        </SketchCard>
+      )}
 
       <SectionTitle>{t('challenges.friends')}</SectionTitle>
       <EmptyState
@@ -98,8 +137,8 @@ export default function ChallengesScreen() {
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   buttonRow: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' },
-  podium: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
-  podiumCard: { flex: 1, alignItems: 'center', gap: 2, minHeight: 92, justifyContent: 'center' },
-  podiumFirst: { minHeight: 112 },
+  rankRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8 },
+  rankNo: { fontSize: 17, width: 22, textAlign: 'center' },
+  rankRule: { height: 1, opacity: 0.12, marginHorizontal: 10 },
   ruleRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
 });

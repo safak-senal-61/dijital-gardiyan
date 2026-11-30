@@ -181,7 +181,17 @@
     "criteria": "Puanlar hedef tamamlama, odaklanma ve gelişimden hesaplanır. Ekran süresi tek başına sıralamayı belirlemez.",
     "week": "Bu hafta",
     "unavailable": "Yarışma katılımı Faz 6'da açılacak. Şu an puan tablosu boş gösteriliyor.",
-    "noParticipants": "katılımcı yok"
+    "noParticipants": "katılımcı yok",
+    "rankGoal": "hedef %{{rate}}",
+    "rankFocus": "{{minutes}} dk odak",
+    "rankScreen": "{{minutes}} dk ekran",
+    "you": "sen",
+    "offlineTitle": "Sıralama sunucudan gelir",
+    "offlineBody": "Supabase bağlı olmadığı için gerçek sıralama gösterilemiyor. Bağlantı kurulunca puanlar sunucuda hesaplanıp burada listelenir.",
+    "signedOutBody": "Sıralamayı görmek için giriş yapman gerekiyor.",
+    "loadError": "Sıralama alınamadı",
+    "emptyRank": "Bu hafta puan toplayan kimse yok",
+    "emptyRankBody": "Hedefini tut, odaklan veya görev tamamla; puanlar sunucuda işlenir."
   },
   "profile": {
     "title": "Profil",

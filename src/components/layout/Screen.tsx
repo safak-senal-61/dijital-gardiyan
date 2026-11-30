@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { SketchBackground, SketchCard } from '@/components/hand-drawn';
 import { squiggle } from '@/design-system/pencil';
-import { useDesign } from '@/design-system/theme';
+import { pastelColor, useDesign } from '@/design-system/theme';
 
 type ScreenProps = {
   children: ReactNode;
@@ -35,7 +35,7 @@ export function Screen({ children, scroll = true, grid = false, contentStyle, ta
         contentContainerStyle={[
           {
             paddingTop: insets.top + 6,
-            paddingBottom: insets.bottom + (tabBarSpace ? 118 : 40),
+            paddingBottom: insets.bottom + (tabBarSpace ? 140 : 40),
             paddingHorizontal: 18,
           },
           contentStyle,
@@ -62,7 +62,7 @@ export function SectionTitle({ children, action, underline = true }: SectionTitl
     <View style={styles.sectionWrap}>
       <View style={styles.sectionRow}>
         <View style={{ flexShrink: 1 }}>
-          <Text style={[design.type.title, { color: design.colors.ink, fontSize: 27 }]} numberOfLines={1}>
+          <Text style={[design.type.title, { color: design.colors.ink, fontSize: 27, lineHeight: 34 }]} numberOfLines={1}>
             {children}
           </Text>
           {underline ? (
@@ -122,6 +122,35 @@ export function StatTile({
   );
 }
 
+/** Dar ekranlarda üç kutu yan yana sığmadığı için dikey istatistik listesi. */
+export function StatList({
+  items,
+}: {
+  items: readonly { label: string; value: string; tone?: 'lavender' | 'mint' | 'butter' | 'blush' | 'sky' | 'peach' | 'plain'; icon?: ReactNode }[];
+}) {
+  const design = useDesign();
+  return (
+    <SketchCard tone="plain" padding={6} seed={seedFromString(items.map((i) => i.label).join(''))} style={{ marginTop: 12 }}>
+      {items.map((item, index) => (
+        <View key={item.label}>
+          <View style={styles.statLine}>
+            <View style={styles.statMark}>
+              {item.icon ?? <View style={[styles.statDot, { backgroundColor: pastelColor(design, item.tone ?? 'mint') }]} />}
+            </View>
+            <Text style={[design.type.caption, { color: design.colors.inkSoft, flex: 1, paddingRight: 8 }]} numberOfLines={2}>
+              {item.label}
+            </Text>
+            <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 18 }]} numberOfLines={1}>
+              {item.value}
+            </Text>
+          </View>
+          {index < items.length - 1 ? <View style={[styles.statRule, { backgroundColor: design.colors.inkSoft }]} /> : null}
+        </View>
+      ))}
+    </SketchCard>
+  );
+}
+
 function seedFromString(value: string): number {
   let sum = 0;
   for (let i = 0; i < value.length; i += 1) sum += value.charCodeAt(i);
@@ -134,5 +163,9 @@ const styles = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
   action: { paddingBottom: 2 },
   statWrap: { flex: 1, flexDirection: 'row' },
+  statLine: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8 },
+  statMark: { width: 16, alignItems: 'center' },
+  statDot: { width: 9, height: 9, borderRadius: 4.5 },
+  statRule: { height: 1, opacity: 0.12, marginHorizontal: 10 },
   statHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

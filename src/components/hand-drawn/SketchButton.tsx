@@ -91,13 +91,6 @@ function SketchButtonImpl({
             styles.base,
             { minHeight: heights[size], opacity: isDisabled ? 0.55 : 1 },
             fullWidth ? styles.full : styles.auto,
-            variant !== 'ghost' && {
-              shadowColor: design.colors.ink,
-              shadowOffset: { width: 2, height: 3 },
-              shadowOpacity: 0.13,
-              shadowRadius: 0,
-              elevation: 2,
-            },
             style,
           ]}
         >
@@ -110,6 +103,7 @@ function SketchButtonImpl({
             ink={look.ink === 'transparent' ? undefined : look.ink}
             strokeWidth={variant === 'outline' ? design.stroke.bold : design.stroke.base}
             amp={design.wobble.button}
+            shadow={variant !== 'ghost' ? { dx: 2, dy: 3, opacity: 0.13 } : null}
           />
           <View style={styles.row} pointerEvents="none">
             {loading ? (

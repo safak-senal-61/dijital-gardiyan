@@ -119,10 +119,10 @@ export const stroke = {
 
 /** Sert (yumuşatılmamış) kalem gölgesi */
 export const shadow = {
-  offset: { x: 2.5, y: 3 },
-  offsetLg: { x: 4, y: 5 },
-  opacity: 0.14,
-  opacityLg: 0.18,
+  offset: { x: 3.5, y: 4.5 },
+  offsetLg: { x: 5, y: 6 },
+  opacity: 0.1,
+  opacityLg: 0.14,
 } as const;
 
 export const durations = {

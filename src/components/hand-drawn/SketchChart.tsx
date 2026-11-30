@@ -137,6 +137,7 @@ function Bars({
               {
                 color: index === highlightIndex ? design.colors.ink : design.colors.inkSoft,
                 fontSize: 11.5,
+                lineHeight: 16,
               },
             ]}
           >
@@ -306,7 +307,7 @@ function Donut({
 }
 
 const styles = StyleSheet.create({
-  labels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -6 },
+  labels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
   label: { flex: 1, textAlign: 'center' },
   donutRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   donutHidden: { opacity: 0 },
