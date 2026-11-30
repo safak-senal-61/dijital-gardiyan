@@ -52,7 +52,7 @@ app/                 Expo Router rotaları (tabs, onboarding, auth, modal ekranl
 src/design-system/   token'lar, tipografi, kalem yolları, motion, tema, useMeasured
 src/components/hand-drawn/  14 el çizimi bileşeni (+ SketchFrame, SketchRing, SketchSkeleton)
 src/components/layout/      Screen, SectionTitle, StatTile, liste satırları
-src/assets/          illustrations/, doodles/, textures/, fonts/ (yer tutucular; fontlar paket üzerinden)
+src/assets/          illustrations/, doodles/, textures/ (SVG, kodla üretilir), fonts/
 src/features    usage/ (native köprü + analitik + demo), focus/, limits/
 src/store       kalıcı ayarlar (zustand + AsyncStorage)
 src/i18n        TR/EN sözlükler
@@ -60,7 +60,25 @@ modules/        usage-stats Expo modülü (Kotlin + Swift)
 supabase/       SQL migrasyonları (şema, RLS, fonksiyonlar)
 tests/          birim testleri
 docs/           mimari ve faz raporu
+scripts/        make-art.mjs (SVG görsel üreteci), postexport.mjs (web build yolları)
 ```
+
+## Görseller (illüstrasyon ve karalamalar)
+
+Tüm görseller raster değil SVG'dir ve `scripts/make-art.mjs` ile kod üzerinden
+üretilir; elle çizilmiş hissi `src/design-system/pencil.ts` ile aynı titrek çizgi
+mantığından gelir. Sabit tohumlar sayesinde üretim deterministiktir.
+
+```bash
+npm run art        # 11 illüstrasyon + 6 karalama + kâğıt dokusu yeniden üretilir
+```
+
+- `src/assets/illustrations/`: `onboarding-shield|time|goal|trophy|lock`,
+  `mascot-guardian`, `auth-door`, `state-shield|chart|focus|trophy`
+- `src/assets/doodles/`: `star`, `arrow`, `sun`, `cloud`, `sparkle`, `squiggle`
+- `src/assets/textures/`: `paper-grain`
+- `src/assets/illustrations/art.ts`: otomatik kayıt; ekranlar `Illustration`
+  bileşeniyle (`name="state-chart" size={148}`) kullanır.
 
 ## Demo modu
 

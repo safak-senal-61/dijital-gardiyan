@@ -121,6 +121,16 @@ Silinenler: `src/theme/`, `src/components/sketch/`, `src/components/ui/`,
 | `@expo-google-fonts/comic-neue` | 0.4.1 | Comic Neue 400/400i/700 |
 | `expo-haptics` | 58.0.8 | Dokunma geri bildirimi (varsa) |
 
+### Görsel varlıklar (ek tur)
+
+- `scripts/make-art.mjs` ile 11 illüstrasyon, 6 karalama ve 1 kâğıt dokusu SVG
+  olarak üretildi (`npm run art`).
+- `src/components/hand-drawn/Illustration.tsx` eklendi (`SvgXml`, memoize).
+- Kullanım: karşılama 5 slaytı, `EmptyState` (7 ekran), profil avatarı, giriş,
+  izinler, hedef düzenleyici, ana sayfadaki gardiyan notu.
+- Ana sayfaya gerçek ekran süresi verisinden türetilen "Gardiyan notu" kartı
+  eklendi (hedef kaldı/aşıldı); uydurma metin yok.
+
 ## 5. Çalıştırılan testler
 
 | Komut | Sonuç |
