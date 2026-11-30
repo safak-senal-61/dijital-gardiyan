@@ -1,0 +1,67 @@
+# Dijital Gardiyan
+
+**Telefonunu sen yönet.**
+
+Ekran süresini ölçen, uygulama kilitleyen, odak oturumları düzenleyen ve arkadaşlarla yarıştıran bir dijital denge uygulaması. Arayüz, ekteki el çizimi mockup'a sadık kalınarak "kâğıt üzerine çizilmiş" bir görsel dille (Hand-Drawn UI) kuruldu.
+
+Bu depo **Faz 1 (Temel Altyapı)** durumundadır. Neyin gerçekten çalıştığı ve neyin henüz bağlanmadığı aşağıda açıkça listelenmiştir; çalışmayan hiçbir şey tamamlanmış gibi gösterilmez.
+
+## Hızlı başlangıç
+
+```bash
+npm install
+cp .env.example .env        # EXPO_PUBLIC_SUPABASE_URL / ANON_KEY doldur
+npm run typecheck           # tsc --noEmit
+npm test                    # analitik birim testleri
+npm run web                 # tarayıcıda önizleme (Expo Go değil, web)
+npm run export:web          # statik web çıktısı + göreli varlık yolları
+npx expo prebuild           # native projeleri üret (android/ ios/)
+npx expo run:android        # Development Build
+npx expo run:ios            # Development Build
+```
+
+Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native modül gerekir.
+
+## Bu depoda gerçekten çalışan kısımlar
+
+- El çizimi tasarım sistemi (`paper` açık / `ink` koyu): `src/design-system` içinde token'lar, tipografi, deterministik kalem yolları (mulberry32 tohumlu), motion kancaları ve tema sağlayıcı. Fontlar: Caveat (başlık), Kalam (alt başlık/sayı), Patrick Hand (gövde), Comic Neue (etiket) — hepsi `@expo-google-fonts` üzerinden yüklenir.
+- 14 zorunlu el çizimi bileşeni + 2 yardımcı (`SketchFrame`, `SketchRing`, `SketchSkeleton`): `src/components/hand-drawn`. Kart/buton/giriş/onay kutusu/anahtar/ilerleme/gezinme/sekme/ikon/modal/bottom sheet/arka plan/rozet/grafik. Hepsi memoized, UI thread'de çalışan Reanimated animasyonlarıyla, Skia yalnızca gren ve gölge için kullanılır (her şey Skia değil).
+- 5 sekmeli gezinme (Ana Sayfa, Kullanım, Odaklan, Yarışmalar, Profil) + onboarding (5 slayt, hedef seçimi), izin açıklama ekranı, limitler, raporlar, hedef düzenleme.
+- TR/EN i18n; tüm metinler `src/i18n/locales/*.json` içinde, kodda gömülü string yok.
+- Analitik çekirdeği saf TypeScript: oturum birleştirme, günlük/hedef yüzdeleri, saatlik dağılım, haftalık karşılaştırma. `tests/analytics.test.ts` içinde 9 test geçiyor.
+- Odak oturumu mağazası: duvar saati matematiği, uygulama öldürülüp açıldığında `restore()` ile kalan sürenin kurtarılması.
+- Supabase şeması: 15 tablo, RLS politikaları, XP/oturum/görev hesaplayan SECURITY DEFINER fonksiyonlar (`supabase/migrations`).
+- Native modül iskeleti (`modules/usage-stats`): Android `UsageStatsManager` + `UsageEvents` ile oturum çıkarımı, `LauncherApps` ile politikaya uygun uygulama listesi, AccessibilityService ile engelleme; iOS `FamilyControls` / `ManagedSettings` / `DeviceActivity` uzantıları.
+
+## Henüz bağlanmayan kısımlar (dürüst liste)
+
+| Alan | Durum |
+| --- | --- |
+| Supabase projesi | Şema hazır, proje provision edilmedi. Env yoksa uygulama "yapılandırılmadı" mesajı gösterir, sahte veri üretmez. |
+| Google / Apple ile giriş | Yalnızca e-posta + şifre var. |
+| Android / iOS derlemeleri | Bu Linux ortamında Android SDK ve macOS yok; native kod derlenmedi, cihazda doğrulanmadı. |
+| Gerçek engelleme yürütmesi | Kotlin/Swift kodu yazıldı ama derlenip test edilmedi. Odak ekranı engelleme aktif değilken oturumu "başarılı" saymaz. |
+| RevenueCat / OneSignal / PostHog / Sentry | Planlandı, entegre edilmedi; paketler kurulu değil. |
+| PDF rapor dışa aktarma | Yok. |
+| Entegrasyon / E2E testleri | Yok, yalnızca birim testleri var. |
+
+## Klasör yapısı
+
+```
+app/                 Expo Router rotaları (tabs, onboarding, auth, modal ekranlar)
+src/design-system/   token'lar, tipografi, kalem yolları, motion, tema, useMeasured
+src/components/hand-drawn/  14 el çizimi bileşeni (+ SketchFrame, SketchRing, SketchSkeleton)
+src/components/layout/      Screen, SectionTitle, StatTile, liste satırları
+src/assets/          illustrations/, doodles/, textures/, fonts/ (yer tutucular; fontlar paket üzerinden)
+src/features    usage/ (native köprü + analitik + demo), focus/, limits/
+src/store       kalıcı ayarlar (zustand + AsyncStorage)
+src/i18n        TR/EN sözlükler
+modules/        usage-stats Expo modülü (Kotlin + Swift)
+supabase/       SQL migrasyonları (şema, RLS, fonksiyonlar)
+tests/          birim testleri
+docs/           mimari ve faz raporu
+```
+
+## Demo modu
+
+Gerçek kullanım verisi yoksa (web, izin verilmemiş cihaz) uygulama **örnek veri** gösterebilir; bu durumda ekranda her zaman "Demo verisi" etiketi çıkar ve kaynak `src/features/usage/demo.ts` olarak işaretlenir. Etiket olmadan hiçbir sayı gösterilmez.

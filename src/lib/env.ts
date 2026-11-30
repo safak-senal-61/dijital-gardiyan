@@ -1,0 +1,21 @@
+import Constants from 'expo-constants';
+
+/**
+ * Ortam değişkenleri yalnızca EXPO_PUBLIC_ önekiyle istemciye taşınır.
+ * Service role key burada asla bulunmaz.
+ */
+type Extra = { supabaseUrl?: string; supabaseAnonKey?: string };
+
+const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
+
+export const env = {
+  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? extra.supabaseUrl ?? '',
+  supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? extra.supabaseAnonKey ?? '',
+  revenueCatIosKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '',
+  revenueCatAndroidKey: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '',
+  oneSignalAppId: process.env.EXPO_PUBLIC_ONESIGNAL_APP_ID ?? '',
+  posthogKey: process.env.EXPO_PUBLIC_POSTHOG_KEY ?? '',
+  sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? '',
+} as const;
+
+export const isSupabaseConfigured = Boolean(env.supabaseUrl && env.supabaseAnonKey);

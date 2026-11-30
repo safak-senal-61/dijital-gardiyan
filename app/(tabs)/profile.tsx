@@ -1,0 +1,194 @@
+import { router } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import {
+  Illustration,
+  SketchBadge,
+  SketchButton,
+  SketchCard,
+  SketchDivider,
+  SketchIcon,
+  SketchProgressBar,
+  SketchSwitch,
+} from '@/components/hand-drawn';
+import { ListRow } from '@/components/layout/Bits';
+import { Screen, SectionTitle } from '@/components/layout/Screen';
+import { useFocusStore } from '@/features/focus/useFocusStore';
+import { useUsage } from '@/features/usage/useUsage';
+import { isSupabaseConfigured } from '@/lib/env';
+import { supabase } from '@/lib/supabase';
+import { formatDuration } from '@/lib/format';
+import { useLimitsStore } from '@/features/limits/useLimitsStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
+import { useDesign } from '@/design-system/theme';
+
+export default function ProfileScreen() {
+  const design = useDesign();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === 'tr' ? 'tr' : 'en';
+  const { theme, setTheme, language, setLanguage, dailyGoalSeconds, demoMode, setDemoMode } = useSettingsStore();
+  const focus = useFocusStore();
+  const limits = useLimitsStore((s) => s.limits);
+  const usage = useUsage();
+  const [email, setEmail] = useState<string | null>(null);
+
+  // Kullanıcı adı uydurulmaz: yalnızca oturum varsa e-posta gösterilir.
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    void supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setEmail(session?.user.email ?? null);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const totalFocusMinutes = Math.round(focus.totalFocusSeconds / 60);
+  const level = Math.min(50, Math.floor(totalFocusMinutes / 120) + 1);
+  const levelProgress = ((totalFocusMinutes % 120) / 120) * 100;
+
+  return (
+    <Screen tabBarSpace>
+      <Text style={[design.type.display, { color: design.colors.ink, fontSize: 40, marginTop: 2 }]}>
+        {t('profile.title')}
+      </Text>
+
+      <SketchCard tone="lavender" seed={151} padding={16} rotate={-0.5} tape style={{ marginTop: 12 }} hatch>
+        <View style={styles.userRow}>
+          <View style={[styles.avatar, { backgroundColor: design.colors.card }]}>
+            <Illustration name="mascot-guardian" size={64} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[design.type.title, { color: design.colors.ink, fontSize: 28 }]} numberOfLines={1}>
+              {email ?? t('profile.guest')}
+            </Text>
+            <View style={styles.badgeRow}>
+              <SketchBadge label={t('profile.free')} tone="butter" icon="star" />
+              <SketchBadge label={`Seviye ${level}`} tone="mint" icon="sparkle" />
+            </View>
+          </View>
+        </View>
+
+        <View style={{ marginTop: 12 }}>
+          <SketchProgressBar
+            value={levelProgress / 100}
+            tone="mint"
+            label={t('home.focusTime')}
+            valueLabel={`${totalFocusMinutes} dk`}
+            seed={41}
+          />
+        </View>
+      </SketchCard>
+
+      <View style={styles.statRow}>
+        <MiniStat label={t('focus.completed')} value={`${focus.completedSessions}`} icon="check" tone="mint" />
+        <MiniStat label={t('home.streak')} value={`${usage.streak}`} icon="flame" tone="butter" />
+        <MiniStat label={t('limits.title')} value={`${limits.length}`} icon="lock" tone="blush" />
+      </View>
+
+      <SectionTitle>{t('profile.settings')}</SectionTitle>
+      <SketchCard tone="plain" seed={163} padding={14}>
+        <ListRow
+          icon="moon"
+          title={t('profile.appearance')}
+          subtitle={theme === 'ink' ? t('profile.ink') : t('profile.paper')}
+          right={
+            <SketchSwitch
+              value={theme === 'ink'}
+              onChange={(next) => setTheme(next ? 'ink' : 'paper')}
+              label={t('profile.appearance')}
+            />
+          }
+        />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow
+          icon="share"
+          title={t('profile.language')}
+          subtitle={language === 'tr' ? 'Türkçe' : 'English'}
+          right={
+            <SketchSwitch
+              value={language === 'en'}
+              onChange={(next) => setLanguage(next ? 'en' : 'tr')}
+              label={t('profile.language')}
+            />
+          }
+        />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow
+          icon="target"
+          title={t('profile.goal')}
+          subtitle={formatDuration(dailyGoalSeconds, locale)}
+          onPress={() => router.push('/goal-editor')}
+        />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow
+          icon="sparkle"
+          title={t('profile.demoMode')}
+          subtitle={t('home.demoBadge')}
+          right={<SketchSwitch value={demoMode} onChange={setDemoMode} label={t('profile.demoMode')} />}
+        />
+      </SketchCard>
+
+      <SectionTitle>{t('profile.privacy')}</SectionTitle>
+      <SketchCard tone="plain" seed={171} padding={14}>
+        <ListRow icon="shield" title={t('profile.exportData')} subtitle={t('profile.exportUnavailable')} />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow icon="trash" title={t('profile.deleteAccount')} subtitle={t('profile.deleteUnavailable')} />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow icon="lock" title={t('profile.notifications')} subtitle={t('profile.notificationsUnavailable')} />
+      </SketchCard>
+
+      <View style={{ marginTop: 18, gap: 10 }}>
+        <SketchButton
+          label={email ? t('profile.signOut') : t('auth.signIn')}
+          variant={email ? 'outline' : 'primary'}
+          icon={email ? 'arrowLeft' : 'user'}
+          fullWidth
+          onPress={async () => {
+            if (email) {
+              await supabase.auth.signOut();
+              setEmail(null);
+            } else {
+              router.push('/(auth)/sign-in');
+            }
+          }}
+        />
+        <Text style={[design.type.captionItalic, styles.about, { color: design.colors.inkSoft }]}>
+          {t('profile.about')} · v0.2.0
+        </Text>
+      </View>
+    </Screen>
+  );
+}
+
+function MiniStat({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: string;
+  icon: 'check' | 'flame' | 'lock';
+  tone: 'mint' | 'butter' | 'blush';
+}) {
+  const design = useDesign();
+  return (
+    <SketchCard tone={tone} padding={10} radius={14} seed={icon.length * 23} style={{ flex: 1 }}>
+      <SketchIcon name={icon} size={15} color={design.colors.ink} strokeWidth={1.8} />
+      <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 20, marginTop: 2 }]}>{value}</Text>
+      <Text style={[design.type.label, { color: design.colors.inkSoft, fontSize: 8.5 }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </SketchCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  userRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 62, height: 62, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  badgeRow: { flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' },
+  statRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  about: { textAlign: 'center' },
+});

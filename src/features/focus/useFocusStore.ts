@@ -1,0 +1,125 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+import { safeStorage } from '@/store/safeStorage';
+
+export type FocusStatus = 'idle' | 'running' | 'paused' | 'completed';
+
+type FocusState = {
+  status: FocusStatus;
+  durationSeconds: number;
+  /** Epoch ms. Duraklatıldığında null. */
+  startedAt: number | null;
+  /** Duraklatma öncesi biriken süre (ms). */
+  accumulatedMs: number;
+  pausedAt: number | null;
+  blockedApps: string[];
+  /** Native engelleme gerçekten aktif mi? Uydurma başarı kaydı engellenir. */
+  nativeBlockActive: boolean;
+  completedSessions: number;
+  totalFocusSeconds: number;
+  start: (minutes: number, blockedApps: string[], nativeBlockActive: boolean) => void;
+  pause: () => void;
+  resume: () => void;
+  finish: (earnedSeconds: number, completed: boolean) => void;
+  reset: () => void;
+  restore: () => void;
+};
+
+export const useFocusStore = create<FocusState>()(
+  persist(
+    (set, get) => ({
+      status: 'idle',
+      durationSeconds: 25 * 60,
+      startedAt: null,
+      accumulatedMs: 0,
+      pausedAt: null,
+      blockedApps: [],
+      nativeBlockActive: false,
+      completedSessions: 0,
+      totalFocusSeconds: 0,
+
+      start: (minutes, blockedApps, nativeBlockActive) =>
+        set({
+          status: 'running',
+          durationSeconds: minutes * 60,
+          startedAt: Date.now(),
+          accumulatedMs: 0,
+          pausedAt: null,
+          blockedApps,
+          nativeBlockActive,
+        }),
+
+      pause: () => {
+        const { startedAt, accumulatedMs } = get();
+        if (!startedAt) return;
+        set({
+          status: 'paused',
+          accumulatedMs: accumulatedMs + (Date.now() - startedAt),
+          startedAt: null,
+          pausedAt: Date.now(),
+        });
+      },
+
+      resume: () => {
+        if (get().status !== 'paused') return;
+        set({ status: 'running', startedAt: Date.now(), pausedAt: null });
+      },
+
+      finish: (earnedSeconds, completed) =>
+        set((s) => ({
+          status: completed ? 'completed' : 'idle',
+          startedAt: null,
+          pausedAt: null,
+          accumulatedMs: 0,
+          completedSessions: s.completedSessions + (completed ? 1 : 0),
+          totalFocusSeconds: s.totalFocusSeconds + Math.max(0, earnedSeconds),
+        })),
+
+      reset: () =>
+        set({ status: 'idle', startedAt: null, accumulatedMs: 0, pausedAt: null, blockedApps: [], nativeBlockActive: false }),
+
+      /**
+       * Uygulama kapanıp açıldığında oturumu kurtarır. Cihaz yeniden başlatıldıysa
+       * geçen süre hedeften büyükse oturum tamamlanmış sayılmaz; 'idle' döner.
+       */
+      restore: () => {
+        const { status, startedAt, accumulatedMs, durationSeconds } = get();
+        if (status !== 'running' || !startedAt) return;
+        const elapsed = accumulatedMs + (Date.now() - startedAt);
+        if (elapsed >= durationSeconds * 1000) {
+          set({ status: 'completed', accumulatedMs: durationSeconds * 1000, startedAt: null });
+        }
+      },
+    }),
+    {
+      name: 'gardiyan-focus-v1',
+      storage: createJSONStorage(() => safeStorage),
+      partialize: ({ status, durationSeconds, startedAt, accumulatedMs, pausedAt, blockedApps, nativeBlockActive, completedSessions, totalFocusSeconds }) => ({
+        status,
+        durationSeconds,
+        startedAt,
+        accumulatedMs,
+        pausedAt,
+        blockedApps,
+        nativeBlockActive,
+        completedSessions,
+        totalFocusSeconds,
+      }),
+    },
+  ),
+);
+
+/** Kalan süreyi ms cinsinden hesaplar (duvar saati farkına dayanır). */
+export function remainingMs(state: {
+  durationSeconds: number;
+  startedAt: number | null;
+  accumulatedMs: number;
+  status: FocusStatus;
+}): number {
+  const totalMs = state.durationSeconds * 1000;
+  if (state.status === 'paused') return Math.max(0, totalMs - state.accumulatedMs);
+  if (!state.startedAt) return Math.max(0, totalMs - state.accumulatedMs);
+  const elapsed = state.accumulatedMs + (Date.now() - state.startedAt);
+  return Math.max(0, totalMs - elapsed);
+}

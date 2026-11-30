@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Dijital Gardiyan",
+    "slug": "dijital-gardiyan",
+    "version": "0.1.0",
+    "scheme": "gardiyan",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FBF6F0"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-localization",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FBF6F0",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.dijitalgardiyan.mobile",
+      "infoPlist": {
+        "NSUserTrackingUsageDescription": "Bu izin, reklam kişiselleştirmesi için değil, yalnızca anonim ürün analitiği için istenir."
+      }
+    },
+    "android": {
+      "package": "app.dijitalgardiyan.mobile",
+      "permissions": [
+        "android.permission.PACKAGE_USAGE_STATS"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#FBF6F0",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
+  }
+}

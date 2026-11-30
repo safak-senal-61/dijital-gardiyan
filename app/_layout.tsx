@@ -1,0 +1,81 @@
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import React, { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import '@/i18n';
+import i18n from '@/i18n';
+import { fontAssets } from '@/design-system/fonts';
+import { DesignProvider, useDesign } from '@/design-system/theme';
+import { useSettingsStore } from '@/store/useSettingsStore';
+
+void SplashScreen.preventAutoHideAsync();
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 1, staleTime: 60_000, gcTime: 5 * 60_000 },
+  },
+});
+
+function RootStack() {
+  const design = useDesign();
+  return (
+    <>
+      <StatusBar style={design.isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: design.colors.paper },
+          animation: 'slide_from_right',
+        }}
+      >
+        <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="limits" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="goal-editor" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="reports" />
+        <Stack.Screen name="permissions" />
+      </Stack>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  const themeMode = useSettingsStore((s) => s.theme);
+  const language = useSettingsStore((s) => s.language);
+
+  // Türkçe büyük harf dönüşümü doğru çalışsın diye belge dili senkronlanır.
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
+    if (i18n.language !== language) void i18n.changeLanguage(language);
+  }, [language]);
+
+  const [loaded, error] = useFonts(fontAssets);
+
+  // Fontlar yüklenene kadar ekranı kilitlemiyoruz: kısıtlı ortamlarda (CSP'li
+  // önizleme iframe'i, bazı webview'lar) font isteği engellenebiliyor ve
+  // kullanıcı boş ekranla kalıyordu. Yedek fontlarla çizip, fontlar gelince
+  // yeniden çiziyoruz.
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+  }, [loaded, error]);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <DesignProvider mode={themeMode}>
+            <RootStack />
+          </DesignProvider>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

@@ -1,0 +1,190 @@
+import { router } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import {
+  SketchBadge,
+  SketchButton,
+  SketchCard,
+  SketchChart,
+  SketchDivider,
+  SketchProgressBar,
+  SketchRing,
+} from '@/components/hand-drawn';
+import { AppUsageRow, DemoTag, EmptyState } from '@/components/layout/Bits';
+import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
+import { byCategory, totalSeconds, weeklyAverage } from '@/features/usage/analytics';
+import { useUsage } from '@/features/usage/useUsage';
+import { formatDuration } from '@/lib/format';
+import { useSettingsStore } from '@/store/useSettingsStore';
+import { useDesign } from '@/design-system/theme';
+
+const dayKeys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const ranges = ['day', 'week', 'month'] as const;
+
+export default function ReportsScreen() {
+  const design = useDesign();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === 'tr' ? 'tr' : 'en';
+  const usage = useUsage();
+  const goalSeconds = useSettingsStore((s) => s.dailyGoalSeconds);
+  const [range, setRange] = useState<(typeof ranges)[number]>('week');
+
+  const weekTotal = usage.week.reduce((sum, day) => sum + totalSeconds(day), 0);
+  const average = weeklyAverage(usage.week);
+  const goodDays = usage.week.filter((day) => totalSeconds(day) > 0 && totalSeconds(day) <= goalSeconds).length;
+  const categories = byCategory(usage.today);
+  const apps = usage.today?.apps.slice(0, 5) ?? [];
+  const maxApp = apps[0]?.durationSeconds ?? 1;
+
+  const weeklySeries = useMemo(
+    () =>
+      usage.week.map((day, index) => ({
+        label: t(`common.weekdaysShort.${dayKeys[index] ?? 'mon'}`),
+        value: Math.round(totalSeconds(day) / 60),
+        tone: index === usage.week.length - 1 ? ('lavender' as const) : ('mint' as const),
+      })),
+    [t, usage.week],
+  );
+
+  const monthSeries = useMemo(() => {
+    // Aylık görünüm yalnızca elimizdeki günlerle çizilir; eksik gün uydurulmaz.
+    if (usage.week.length === 0) return [];
+    return usage.week.map((day) => ({
+      label: day.date.slice(8, 10),
+      value: Math.round(totalSeconds(day) / 60),
+    }));
+  }, [usage.week]);
+
+  return (
+    <Screen contentStyle={{ paddingHorizontal: 18 }}>
+      <View style={styles.header}>
+        <Text style={[design.type.display, { color: design.colors.ink, fontSize: 36 }]}>{t('home.reports')}</Text>
+        <SketchButton label={t('common.close')} variant="ghost" size="sm" onPress={() => router.back()} />
+      </View>
+      {usage.isDemo ? <DemoTag label={t('common.demo')} /> : null}
+
+      <View style={styles.rangeRow}>
+        {ranges.map((value) => {
+          const active = range === value;
+          return (
+            <SketchCard
+              key={value}
+              onPress={() => setRange(value)}
+              tone={active ? 'lavender' : 'plain'}
+              padding={0}
+              radius={12}
+              seed={value.length * 17}
+              style={styles.rangeCard}
+            >
+              <Text style={[design.type.label, { color: design.colors.ink, fontSize: 10, lineHeight: 44, textAlign: 'center' }]}>
+                {t(`common.${value}`)}
+              </Text>
+            </SketchCard>
+          );
+        })}
+      </View>
+
+      {usage.week.length === 0 ? (
+        <View style={{ marginTop: 12 }}>
+          <EmptyState art="state-chart" title={t('home.noUsageYet')} body={t('home.noUsageBody')} />
+        </View>
+      ) : (
+        <>
+          <SketchCard tone="butter" padding={16} seed={231} rotate={-0.5} style={{ marginTop: 12 }} hatch>
+            <View style={styles.heroRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[design.type.label, { color: design.colors.inkSoft }]}>{t('reports.weekTotal')}</Text>
+                <Text style={[design.type.numberHero, { color: design.colors.ink }]}>
+                  {formatDuration(weekTotal, locale)}
+                </Text>
+                <SketchBadge
+                  label={t('reports.goalDays', { count: goodDays, total: usage.week.length })}
+                  tone="mint"
+                  icon="check"
+                />
+              </View>
+              <SketchRing progress={goodDays / Math.max(1, usage.week.length)} size={96} thickness={11} seed={33}>
+                <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 22 }]}>{goodDays}</Text>
+                <Text style={[design.type.label, { color: design.colors.inkSoft, fontSize: 7.5 }]}>{t('common.daysShort')}</Text>
+              </SketchRing>
+            </View>
+          </SketchCard>
+
+          <View style={styles.statRow}>
+            <StatTile label={t('home.weekAvg')} value={formatDuration(average, locale)} tone="mint" rotate={-0.4} />
+            <StatTile label={t('reports.bestDay')} value={formatDuration(Math.min(...usage.week.map(totalSeconds)), locale)} tone="sky" rotate={0.3} />
+            <StatTile label={t('home.streak')} value={`${usage.streak}`} tone="lavender" rotate={-0.2} />
+          </View>
+
+          <SectionTitle>{t('reports.chart')}</SectionTitle>
+          <SketchCard tone="plain" padding={14} seed={241}>
+            {range === 'month' ? (
+              <SketchChart variant="line" data={monthSeries} height={140} formatValue={(v) => `${v} dk`} />
+            ) : (
+              <SketchChart variant="bars" data={weeklySeries} height={140} highlightIndex={weeklySeries.length - 1} />
+            )}
+            <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 6 }]}>
+              {t('reports.onlyStored')}
+            </Text>
+          </SketchCard>
+
+          <SectionTitle>{t('usage.byCategory')}</SectionTitle>
+          <SketchCard tone="plain" padding={14} seed={251}>
+            <SketchChart
+              variant="donut"
+              data={categories.slice(0, 4).map((category, index) => ({
+                label: t(`usage.cat.${category.category}`, { defaultValue: category.category }),
+                value: category.seconds,
+                tone: (['lavender', 'mint', 'butter', 'blush'] as const)[index % 4]!,
+              }))}
+              size={140}
+              centerValue={formatDuration(totalSeconds(usage.today), locale)}
+              centerLabel={t('common.today')}
+            />
+          </SketchCard>
+
+          <SectionTitle>{t('usage.byApp')}</SectionTitle>
+          <SketchCard tone="plain" padding={14} seed={261}>
+            {apps.map((app, index) => (
+              <View key={app.appIdentifier}>
+                <AppUsageRow
+                  name={app.displayName}
+                  seconds={app.durationSeconds}
+                  maxSeconds={maxApp}
+                  label={formatDuration(app.durationSeconds, locale)}
+                  tone={(['mint', 'lavender', 'butter', 'sky', 'peach'] as const)[index % 5]!}
+                />
+                {index < apps.length - 1 ? <SketchDivider style={{ marginVertical: 2 }} /> : null}
+              </View>
+            ))}
+            <View style={{ marginTop: 10 }}>
+              <SketchProgressBar
+                value={usage.compliance}
+                tone="mint"
+                label={t('home.goal')}
+                valueLabel={formatDuration(goalSeconds, locale)}
+                seed={271}
+              />
+            </View>
+          </SketchCard>
+
+          <SketchCard tone="sky" padding={14} seed={281} rotate={0.4} style={{ marginTop: 16 }}>
+            <Text style={[design.type.body, { color: design.colors.ink, fontSize: 14.5 }]}>
+              {t('reports.pdfUnavailable')}
+            </Text>
+          </SketchCard>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, gap: 8 },
+  rangeRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  rangeCard: { flex: 1 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  statRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+});

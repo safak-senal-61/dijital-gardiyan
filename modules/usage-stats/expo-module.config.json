@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["app.dijitalgardiyan.usagestats.UsageStatsModule"]
+  },
+  "ios": {
+    "modules": ["UsageStatsModule"]
+  }
+}
