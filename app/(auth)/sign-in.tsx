@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Illustration, SketchButton, SketchCard, SketchIcon, SketchInput } from '@/components/hand-drawn';
 import { LinkAction } from '@/components/layout/Bits';
 import { Screen } from '@/components/layout/Screen';
+import { authMode, isAuthConfigured, signInWithApi } from '@/features/cloud/authActions';
 import { isSupabaseConfigured } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -22,12 +23,23 @@ export default function SignInScreen() {
 
   const submit = async () => {
     setError(null);
-    if (!isSupabaseConfigured) {
+    if (!isAuthConfigured) {
       setError(t('auth.notConfigured'));
       return;
     }
     setBusy(true);
     try {
+      if (authMode === 'api') {
+        const outcome = await signInWithApi(email.trim(), password);
+        if (!outcome.ok) {
+          setError(outcome.message || t('auth.errorGeneric'));
+          return;
+        }
+        setOnboarded(true);
+        router.replace('/home');
+        return;
+      }
+      if (!isSupabaseConfigured) throw new Error(t('auth.notConfigured'));
       const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
       if (authError) throw authError;
       setOnboarded(true);

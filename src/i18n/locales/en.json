@@ -74,7 +74,7 @@
     "forgot": "Forgot password",
     "errorGeneric": "Something went wrong. Check your details.",
     "continueWithoutAccount": "Continue without an account",
-    "notConfigured": "Supabase is not configured (.env). This screen is ready, but account actions need environment variables.",
+    "notConfigured": "Server is not configured (.env). This screen is ready; account actions need EXPO_PUBLIC_API_URL or Supabase keys.",
     "passwordHint": "At least 8 characters."
   },
   "tabs": {
@@ -187,7 +187,7 @@
     "rankScreen": "{{minutes}} min screen",
     "you": "you",
     "offlineTitle": "The ranking comes from the server",
-    "offlineBody": "Supabase is not connected, so the real ranking cannot be shown. Once connected, points are computed on the server and listed here.",
+    "offlineBody": "Server is not connected, so the real ranking cannot be shown. Once connected, points are computed on the server and listed here.",
     "signedOutBody": "Sign in to see the leaderboard.",
     "loadError": "Could not load the ranking",
     "emptyRank": "Nobody scored this week yet",
@@ -225,12 +225,12 @@
     "serverXp": "Server XP",
     "deviceXp": "On-device progress",
     "cloud": "Cloud backup",
-    "cloudHint": "Uploads your real usage data to your Supabase account.",
+    "cloudHint": "Uploads your real usage data to your account (Cloudflare API or Supabase).",
     "cloudDone": "{{count}} days uploaded",
     "cloudEmpty": "No real data to upload",
     "cloudSignedOut": "Sign in to back up",
     "cloudError": "Upload failed",
-    "cloudNotConfigured": "Supabase not connected",
+    "cloudNotConfigured": "Server not connected",
     "premiumPro": "Premium active",
     "premiumNone": "Not premium",
     "premiumCheckUnavailable": "Could not read entitlement"

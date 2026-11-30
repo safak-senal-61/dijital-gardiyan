@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -16,12 +16,11 @@ import {
 import { ListRow } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsageSync } from '@/features/cloud/useUsageSync';
-import { useSession } from '@/features/cloud/useSession';
+import { clearApiSession, useSession } from '@/features/cloud/useSession';
 import { useFocusStore } from '@/features/focus/useFocusStore';
 import { useXp } from '@/features/gamification/useXp';
 import { useEntitlement } from '@/features/premium/useEntitlement';
 import { useUsage } from '@/features/usage/useUsage';
-import { isSupabaseConfigured } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 import { formatDuration } from '@/lib/format';
 import { useLimitsStore } from '@/features/limits/useLimitsStore';
@@ -40,17 +39,9 @@ export default function ProfileScreen() {
   const xp = useXp();
   const entitlement = useEntitlement();
   const cloudSync = useUsageSync(usage.week);
-  const [email, setEmail] = useState<string | null>(null);
 
-  // Kullanıcı adı uydurulmaz: yalnızca oturum varsa e-posta gösterilir.
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    void supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setEmail(session?.user.email ?? null);
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
+  // Kullanıcı adı uydurulmaz: yalnızca gerçek oturum varsa e-posta gösterilir.
+  const email = session.status === 'signed_in' ? session.email : null;
 
   const totalFocusMinutes = Math.round(focus.totalFocusSeconds / 60);
   // Sunucu XP'si varsa seviye oradan gelir; yoksa cihaz içi ilerleme ayrı
@@ -190,12 +181,15 @@ export default function ProfileScreen() {
           icon={email ? 'arrowLeft' : 'user'}
           fullWidth
           onPress={async () => {
-            if (email) {
-              await supabase.auth.signOut();
-              setEmail(null);
-            } else {
+            if (session.status !== 'signed_in') {
               router.push('/(auth)/sign-in');
+              return;
             }
+            if (session.source === 'api') {
+              await clearApiSession();
+              return;
+            }
+            await supabase.auth.signOut();
           }}
         />
         <Text style={[design.type.captionItalic, styles.about, { color: design.colors.inkSoft }]}>

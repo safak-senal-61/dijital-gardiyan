@@ -1,0 +1,24 @@
+name = "dijital-gardiyan-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"
+workers_dev = true
+
+# Üretimde özel alan adı bağlanana kadar workers.dev adresi kullanılır.
+# routes = [{ pattern = "api.dijitalgardiyan.app/*", zone_name = "dijitalgardiyan.app" }]
+
+[vars]
+# İstemcilerin çağırabileceği kaynaklar (virgülle ayrılır). "*" yalnızca geliştirme içindir.
+ALLOWED_ORIGINS = "*"
+# Parola türetme turu. Düşük değer CPU süresini azaltır, güvenliği düşürür.
+PBKDF2_ITERATIONS = "100000"
+# Erişim jetonu ömrü (gün)
+TOKEN_TTL_DAYS = "30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dijital-gardiyan"
+database_id = "BURAYA_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true

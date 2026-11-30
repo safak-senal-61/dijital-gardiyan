@@ -48,10 +48,10 @@ export default function ChallengesScreen() {
     }
   };
 
-  const requestFriend = async (userId: string) => {
-    const result = await sendFriendRequest(userId);
+  const requestFriend = async (hit: ProfileHit) => {
+    const result = await sendFriendRequest({ userId: hit.userId, username: hit.username });
     if (result.status === 'sent') {
-      setSentTo((prev) => [...prev, userId]);
+      setSentTo((prev) => [...prev, hit.userId]);
       setFriendMessage(t('challenges.friendRequestSent'));
       return;
     }
@@ -208,7 +208,7 @@ export default function ChallengesScreen() {
                   label={sent ? t('challenges.friendRequestSent') : t('challenges.addFriend')}
                   size="sm"
                   variant="outline"
-                  onPress={() => void requestFriend(hit.userId)}
+                  onPress={() => void requestFriend(hit)}
                   disabled={sent}
                 />
               </View>

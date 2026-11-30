@@ -13,7 +13,11 @@
     "lint": "expo lint",
     "test": "tsx --test tests/*.test.ts",
     "export:web": "CI=1 expo export --platform web --output-dir dist-web && node scripts/postexport.mjs dist-web",
-    "art": "node scripts/make-art.mjs"
+    "art": "node scripts/make-art.mjs",
+    "api:dev": "wrangler dev --config workers/api/wrangler.toml --local --port 8787",
+    "api:migrate": "wrangler d1 migrations apply DB --config workers/api/wrangler.toml --local",
+    "api:migrate:remote": "wrangler d1 migrations apply DB --config workers/api/wrangler.toml --remote",
+    "api:deploy": "wrangler deploy --config workers/api/wrangler.toml"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",
@@ -58,6 +62,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "~19.3.0",
     "tsx": "^4.23.15",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "wrangler": "^3.114.17"
   }
 }

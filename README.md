@@ -10,7 +10,7 @@ Bu depo **Faz 1 (Temel Altyapı)** durumundadır. Neyin gerçekten çalıştığ
 
 ```bash
 npm install
-cp .env.example .env        # EXPO_PUBLIC_SUPABASE_URL / ANON_KEY doldur
+cp .env.example .env        # EXPO_PUBLIC_API_URL (Cloudflare) veya Supabase anahtarları
 npm run typecheck           # tsc --noEmit
 npm test                    # analitik birim testleri
 npm run web                 # tarayıcıda önizleme (Expo Go değil, web)
@@ -18,6 +18,10 @@ npm run export:web          # statik web çıktısı + göreli varlık yolları
 npx expo prebuild           # native projeleri üret (android/ ios/)
 npx expo run:android        # Development Build
 npx expo run:ios            # Development Build
+
+npm run api:migrate         # Cloudflare D1 şeması (yerel)
+npm run api:dev             # Worker API: http://127.0.0.1:8787
+npm run api:deploy          # Worker'ı Cloudflare'e yayınla (token gerekir)
 ```
 
 Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native modül gerekir.
@@ -37,6 +41,7 @@ Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native mod
 
 | Alan | Durum |
 | --- | --- |
+| Cloudflare API | Worker + D1 kodu hazır ve yerel D1 üzerinde uçtan uca test edildi. **Hesaba dağıtım için Cloudflare API token gerekiyor**; token girilince tek komutla yayınlanır. Kurulum: [docs/CLOUDFLARE-API.md](./docs/CLOUDFLARE-API.md). |
 | Supabase projesi | İstemci kodu tamam (oturum, XP, yetki, bulut yedeği, arkadaş arama, sıralama). **Anahtarlar bu ortamda yok**; env yoksa uygulama "bağlı değil" der, sahte giriş yapmaz. Kurulum: [docs/SUPABASE-KURULUM.md](./docs/SUPABASE-KURULUM.md). |
 | Google / Apple ile giriş | Yalnızca e-posta + şifre var. |
 | Android / iOS derlemeleri | Bu Linux ortamında Android SDK ve macOS yok; native kod derlenmedi, cihazda doğrulanmadı. |
@@ -46,6 +51,18 @@ Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native mod
 | Entegrasyon / E2E testleri | Yok, yalnızca 22 birim testi var. |
 | Premium satın alma | Yetki okuma hazır; satın alma (StoreKit 2 / Play Billing) yok ve ekranda açıkça yazıyor. |
 | Parola sıfırlama / hesap silme arayüzü | Sunucu fonksiyonu var, ekran yok. |
+
+## Veri katmanı: Cloudflare Workers + D1
+
+Kimlik doğrulama, günlük kullanım, XP, sıralama, arkadaşlıklar ve premium yetkisi
+`workers/api/` altındaki Worker'da çalışır (harici paket yok, Web Crypto + D1).
+XP ve sıralama puanı sunucuda hesaplanır; istemci miktar göndermez. İstemci
+`EXPO_PUBLIC_API_URL` tanımlıysa Worker'ı, değilse Supabase'i kullanır.
+
+```bash
+npm run api:dev     # yerel Worker (D1 yerel)
+npm run api:deploy  # Cloudflare'e dağıtım
+```
 
 ## Klasör yapısı
 
@@ -59,6 +76,7 @@ src/features    usage/ (native köprü + analitik + demo), focus/, limits/
 src/store       kalıcı ayarlar (zustand + AsyncStorage)
 src/i18n        TR/EN sözlükler
 modules/        usage-stats Expo modülü (Kotlin + Swift)
+workers/api/    Cloudflare Worker API (src/, migrations/, wrangler.toml)
 supabase/       SQL migrasyonları (şema, RLS, fonksiyonlar)
 tests/          birim testleri
 docs/           mimari ve faz raporu
@@ -86,6 +104,7 @@ npm run art        # 11 illüstrasyon + 6 karalama + kâğıt dokusu yeniden ür
 
 Tüm özelliklerin ✓ / ◐ / ✗ listesi: [ROADMAP.md](./ROADMAP.md).
 Satır satır durum panosu: [issue #14](https://github.com/safak-senal-61/dijital-gardiyan/issues/14).
+Cloudflare API kurulumu: [docs/CLOUDFLARE-API.md](./docs/CLOUDFLARE-API.md).
 Supabase kurulumu: [docs/SUPABASE-KURULUM.md](./docs/SUPABASE-KURULUM.md).
 
 ## Demo modu

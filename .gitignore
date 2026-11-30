@@ -10,3 +10,7 @@ ios/
 dist-web/
 .perplexity/
 *.tsbuildinfo
+workers/api/.wrangler/
+.dev.vars
+.env.*
+!.env.example

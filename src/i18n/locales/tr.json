@@ -74,7 +74,7 @@
     "forgot": "Şifremi unuttum",
     "errorGeneric": "İşlem tamamlanamadı. Bilgilerini kontrol et.",
     "continueWithoutAccount": "Hesap oluşturmadan devam et",
-    "notConfigured": "Supabase yapılandırılmadı (.env). Bu ekran hazır, ancak hesap işlemleri için ortam değişkenleri gerekli.",
+    "notConfigured": "Sunucu yapılandırılmadı (.env). Bu ekran hazır; hesap işlemleri için EXPO_PUBLIC_API_URL veya Supabase anahtarları gerekli.",
     "passwordHint": "En az 8 karakter."
   },
   "tabs": {
@@ -187,7 +187,7 @@
     "rankScreen": "{{minutes}} dk ekran",
     "you": "sen",
     "offlineTitle": "Sıralama sunucudan gelir",
-    "offlineBody": "Supabase bağlı olmadığı için gerçek sıralama gösterilemiyor. Bağlantı kurulunca puanlar sunucuda hesaplanıp burada listelenir.",
+    "offlineBody": "Sunucu bağlı olmadığı için gerçek sıralama gösterilemiyor. Bağlantı kurulunca puanlar sunucuda hesaplanıp burada listelenir.",
     "signedOutBody": "Sıralamayı görmek için giriş yapman gerekiyor.",
     "loadError": "Sıralama alınamadı",
     "emptyRank": "Bu hafta puan toplayan kimse yok",
@@ -225,12 +225,12 @@
     "serverXp": "Sunucu XP",
     "deviceXp": "Cihaz içi ilerleme",
     "cloud": "Bulut yedekleme",
-    "cloudHint": "Gerçek kullanım verini Supabase hesabına yükler.",
+    "cloudHint": "Gerçek kullanım verini hesabına yükler (Cloudflare API veya Supabase).",
     "cloudDone": "{{count}} gün yüklendi",
     "cloudEmpty": "Yüklenecek gerçek veri yok",
     "cloudSignedOut": "Yedeklemek için giriş yap",
     "cloudError": "Yüklenemedi",
-    "cloudNotConfigured": "Supabase bağlı değil",
+    "cloudNotConfigured": "Sunucu bağlı değil",
     "premiumPro": "Premium etkin",
     "premiumNone": "Premium değil",
     "premiumCheckUnavailable": "Yetki sunucudan okunamadı"

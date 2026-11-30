@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { SketchButton, SketchCard, SketchIcon, SketchInput } from '@/components/hand-drawn';
 import { LinkAction } from '@/components/layout/Bits';
 import { Screen } from '@/components/layout/Screen';
+import { authMode, isAuthConfigured, signUpWithApi } from '@/features/cloud/authActions';
 import { isSupabaseConfigured } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 import { useDesign } from '@/design-system/theme';
@@ -41,13 +42,23 @@ export default function SignUpScreen() {
     setErrors({});
     setServerError(null);
 
-    if (!isSupabaseConfigured) {
+    if (!isAuthConfigured) {
       setServerError(t('auth.notConfigured'));
       return;
     }
 
     setBusy(true);
     try {
+      if (authMode === 'api') {
+        const outcome = await signUpWithApi(parsed.data.email, parsed.data.username, parsed.data.password);
+        if (!outcome.ok) {
+          setServerError(outcome.message || t('auth.errorGeneric'));
+          return;
+        }
+        router.replace('/permissions');
+        return;
+      }
+      if (!isSupabaseConfigured) throw new Error(t('auth.notConfigured'));
       const { error } = await supabase.auth.signUp({
         email: parsed.data.email,
         password: parsed.data.password,

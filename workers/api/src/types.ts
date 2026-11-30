@@ -1,0 +1,44 @@
+/** Cloudflare Workers tipleri; ek paket gerektirmemesi için asgari düzeyde tanımlanır. */
+
+export type D1Result<T> = { results?: T[]; success: boolean };
+
+export type D1Statement = {
+  bind(...values: unknown[]): D1Statement;
+  first<T = unknown>(): Promise<T | null>;
+  all<T = unknown>(): Promise<D1Result<T>>;
+  run(): Promise<D1Result<unknown>>;
+};
+
+export type D1Database = {
+  prepare(query: string): D1Statement;
+  batch<T = unknown>(statements: D1Statement[]): Promise<D1Result<T>[]>;
+};
+
+export type Env = {
+  DB: D1Database;
+  AUTH_SECRET: string;
+  ALLOWED_ORIGINS?: string;
+  PBKDF2_ITERATIONS?: string;
+  TOKEN_TTL_DAYS?: string;
+};
+
+export type ExecutionContext = {
+  waitUntil(promise: Promise<unknown>): void;
+};
+
+export type UserRow = {
+  id: string;
+  email: string;
+  username: string;
+  password_hash: string;
+  password_salt: string;
+  iterations: number;
+  token_version: number;
+  created_at: string;
+};
+
+export type UsageRow = {
+  usage_date: string;
+  total_seconds: number;
+  goal_seconds: number;
+};

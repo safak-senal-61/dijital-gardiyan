@@ -1,0 +1,2 @@
+# Yerel geliştirme sırları (wrangler dev bunu okur). Depoya commit edilmez.
+AUTH_SECRET=en-az-32-karakterlik-rastgele-bir-anahtar-yazin

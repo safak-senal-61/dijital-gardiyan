@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 45 ✓ · 6 ◐ · 34 ✗
+**Özet:** 57 ✓ · 7 ◐ · 39 ✗
 
 ---
 
@@ -133,11 +133,33 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✗ Uçtan uca (E2E) testler
 - ✗ Mağaza derlemeleri (EAS Build) ve sürüm imzalama
 
+## 11. Cloudflare API (Workers + D1) — [#15](https://github.com/safak-senal-61/dijital-gardiyan/issues/15)
+
+- ✓ Worker kod tabanı, bağımlılıksız (`workers/api/`, Web Crypto + D1)
+- ✓ D1 şeması: users, sessions, profiles, daily_usage, xp_ledger, friendships, subscriptions
+- ✓ Kendi kimlik doğrulaması: PBKDF2 parola türetme + HS256 JWT + iptal edilebilir oturum
+- ✓ Günlük kullanım kaydı: gelecek tarih, 24 saatten uzun gün ve 120 günden eski kayıtlar reddedilir
+- ✓ XP sunucuda: tekrar talep 0 döner, istemci XP miktarı göndermez
+- ✓ Haftalık sıralama: hedef %40, odak %30, görev %20, gelişim %10 + gizlilik anahtarı
+- ✓ Arkadaşlık: arama, istek, gelen istekler, kabul, çift istek yakalama
+- ✓ Premium yetkisi sunucudan; satın alma kapalı bilgisi yanıtta
+- ✓ Hesap silme tüm verileri temizler
+- ✓ İstemci entegrasyonu: oturum, XP, yetki, bulut yedeği, sıralama, arkadaş arama API'ye dönebilir
+- ✓ Yerel D1 üzerinde uçtan uca test (kayıt, XP, sıralama, arkadaşlık, çıkış, silme)
+- ✓ 13 yeni birim testi (JWT, PBKDF2, puan, tarih) — toplam 35
+- ◐ Gerçek Cloudflare hesabına dağıtım — API token bekleniyor
+- ✗ E-posta doğrulama ve parola sıfırlama (e-posta servisi gerekir)
+- ✗ Hız sınırlama (rate limiting)
+- ✗ Odak/görev doğrulamasının sunucuya bağlanması (puanın %50'si)
+- ✗ Cron ile haftalık özet / otomatik XP
+- ✗ R2 üzerinde rapor dosyaları
+
 ---
 
 ## Sıradaki adımlar (öncelik sırası)
 
-0. **Supabase bağlantısı** — `EXPO_PUBLIC_SUPABASE_URL` ve `EXPO_PUBLIC_SUPABASE_ANON_KEY` girilip `supabase/migrations/*.sql` uygulanınca kısmi olan 9 satır canlıya döner. Adımlar: [`docs/SUPABASE-KURULUM.md`](docs/SUPABASE-KURULUM.md).
+0. **Cloudflare API dağıtımı** — `docs/CLOUDFLARE-API.md` adımları; token gelince D1 oluşturulur, `AUTH_SECRET` eklenir, `EXPO_PUBLIC_API_URL` istemciye verilir. Bu, Supabase anahtarı olmadan da gerçek veriyle çalışmayı sağlar.
+1. **Supabase bağlantısı (opsiyonel)** — `EXPO_PUBLIC_SUPABASE_URL` ve `EXPO_PUBLIC_SUPABASE_ANON_KEY` girilip `supabase/migrations/*.sql` uygulanınca kısmi olan 9 satır canlıya döner. Adımlar: [`docs/SUPABASE-KURULUM.md`](docs/SUPABASE-KURULUM.md).
 2. **Parola sıfırlama + hesap silme arayüzü** — kimlik doğrulamayı tamamlar (küçük iş, büyük eksik).
 3. **#7 kilitleme** — ürünün asıl vaadi; Android `AccessibilityService` ile başlanır, iOS `ManagedSettings`.
 4. **XP olaylarının bağlanması** — hedef kaçırma/odak/görev olayları `award_xp` RPC'sine bağlanır; istemci XP göndermez.
