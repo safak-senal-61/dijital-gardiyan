@@ -14,3 +14,4 @@ workers/api/.wrangler/
 .dev.vars
 .env.*
 !.env.example
+preview-*.png
