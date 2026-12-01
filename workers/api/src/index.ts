@@ -16,6 +16,7 @@ import { ACHIEVEMENTS, unlockedCodes, type AchievementMetrics } from './lib/achi
 import { challengeScore, rankStandings, validateChallenge } from './lib/challenges';
 import { pickBestMatch, upscaleArtwork, type CatalogEntry } from './lib/appCatalog';
 import { bucketFor, clientIp, consume, ruleFor } from './lib/rateLimit';
+import { completedTaskCount, taskProgress, type TaskMetrics } from './lib/tasks';
 import {
   earnedWeeklyGoal,
   isWeekComplete,
@@ -444,6 +445,58 @@ async function claimXp(request: Request, env: Env): Promise<Response> {
   return json({ awarded: total - before, total, level: levelFromXp(total) });
 }
 
+/** Bir kullanıcının pencere içindeki doğrulanmış görev metrikleri. */
+async function taskMetrics(
+  db: D1Database,
+  userId: string,
+  fromIso: string,
+  toIso: string,
+  windowDays: number,
+): Promise<TaskMetrics & { daysTracked: number; daysGoalMet: number }> {
+  const days = await db
+    .prepare('SELECT usage_date, total_seconds, goal_seconds FROM daily_usage WHERE user_id = ? AND usage_date >= ? AND usage_date < ?')
+    .bind(userId, fromIso, toIso)
+    .all<UsageRow>();
+  const rows = days.results ?? [];
+
+  const focus = await db
+    .prepare(
+      "SELECT COALESCE(SUM(actual_seconds), 0) AS seconds, COALESCE(MAX(actual_seconds), 0) AS longest FROM focus_sessions WHERE user_id = ? AND status = 'completed' AND started_at >= ? AND started_at < ?",
+    )
+    .bind(userId, `${fromIso}T00:00:00.000Z`, `${toIso}T00:00:00.000Z`)
+    .first<{ seconds: number; longest: number }>();
+
+  const metrics: TaskMetrics = {
+    focusMinutes: Math.floor(Number(focus?.seconds ?? 0) / 60),
+    longestSessionMinutes: Math.floor(Number(focus?.longest ?? 0) / 60),
+    goalDays: rows.filter((day) => day.total_seconds <= day.goal_seconds).length,
+    trackedDays: rows.length,
+    windowDays,
+  };
+  return { ...metrics, daysTracked: rows.length, daysGoalMet: metrics.goalDays };
+}
+
+/** Bu haftanın görevleri: ilerleme ve tamamlanma sunucudaki veriden gelir. */
+async function listTasks(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const weekStart = weekStartOf(todayIso());
+  const weekEnd = new Date(Date.parse(`${weekStart}T00:00:00Z`) + 7 * DAY_SECONDS * 1000).toISOString().slice(0, 10);
+  const metrics = await taskMetrics(env.DB, user.id, weekStart, weekEnd, 7);
+  return json({
+    weekStart,
+    weekEnd,
+    tasks: taskProgress(metrics),
+    completed: completedTaskCount(metrics),
+    metrics: {
+      focusMinutes: metrics.focusMinutes,
+      longestSessionMinutes: metrics.longestSessionMinutes,
+      goalDays: metrics.goalDays,
+      trackedDays: metrics.trackedDays,
+    },
+    note: 'Görevler cihazdan gelen beyana göre değil, sunucudaki tamamlanmış odak oturumları ve hedef günlerinden değerlendirilir.',
+  });
+}
+
 async function leaderboard(request: Request, env: Env): Promise<Response> {
   const { user } = await requireAuth(request, env);
   const url = new URL(request.url);
@@ -471,26 +524,14 @@ async function leaderboard(request: Request, env: Env): Promise<Response> {
   const entries = [];
 
   for (const member of visible) {
-    const { results } = await env.DB.prepare(
-      'SELECT usage_date, total_seconds, goal_seconds FROM daily_usage WHERE user_id = ? AND usage_date >= ? AND usage_date < ?',
-    )
-      .bind(member.id, weekStart, weekEnd)
-      .all<UsageRow>();
-    const days = results ?? [];
-    const daysTracked = days.length;
-    const daysGoalMet = days.filter((day) => day.total_seconds <= day.goal_seconds).length;
-    const focus = await env.DB.prepare(
-      "SELECT COALESCE(SUM(actual_seconds), 0) AS seconds FROM focus_sessions WHERE user_id = ? AND status = 'completed' AND started_at >= ? AND started_at < ?",
-    )
-      .bind(member.id, `${weekStart}T00:00:00.000Z`, `${weekEnd}T00:00:00.000Z`)
-      .first<{ seconds: number }>();
-    const focusMinutes = Math.floor(Number(focus?.seconds ?? 0) / 60);
+    const metrics = await taskMetrics(env.DB, member.id, weekStart, weekEnd, 7);
+    const { daysTracked, daysGoalMet, focusMinutes } = metrics;
 
     const { score, parts } = weeklyScore({
       daysTracked,
       daysGoalMet,
       focusMinutes, // tamamlanmış odak oturumlarından, sunucuda doğrulanır
-      tasksDone: 0, // doğrulanabilir görev kaynağı yok; 0 sayılır
+      tasksDone: completedTaskCount(metrics), // görevler de sunucudaki veriden
       improved: false,
     });
     entries.push({
@@ -510,7 +551,7 @@ async function leaderboard(request: Request, env: Env): Promise<Response> {
     weekStart,
     weekEnd,
     entries: entries.map((entry, index) => ({ ...entry, rank: index + 1 })),
-    note: 'Puan: hedef %40, odak %30, görev %20, gelişim %10. Odak verisi sunucudaki tamamlanmış oturumlardan gelir; görev verisi doğrulanamadığı için 0 sayılır.',
+    note: 'Puan: hedef %40, odak %30, görev %20, gelişim %10. Odak ve görev verisi sunucudaki tamamlanmış oturumlar ile hedef günlerinden hesaplanır.',
   });
 }
 
@@ -1424,7 +1465,7 @@ async function createChallenge(request: Request, env: Env): Promise<Response> {
     env.DB.prepare(
       'INSERT INTO challenges (id, creator_id, title, description, challenge_type, start_date, end_date, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(id, user.id, title, description, type, startDate, endDate, 'active', now),
-    env.DB.prepare('INSERT INTO challenge_participants (challenge_id, user_id, completed_tasks, joined_at) VALUES (?, ?, 0, ?)').bind(
+    env.DB.prepare('INSERT INTO challenge_participants (challenge_id, user_id, joined_at) VALUES (?, ?, ?)').bind(
       id,
       user.id,
       now,
@@ -1476,34 +1517,27 @@ async function challengeStandings(
   const endExclusive = nextDay(challenge.end_date);
   const { results } = await db
     .prepare(
-      `SELECT u.id AS userId, u.username AS username, COALESCE(pr.display_name, u.username) AS displayName,
-              p.completed_tasks AS tasksDone
+      `SELECT u.id AS userId, u.username AS username, COALESCE(pr.display_name, u.username) AS displayName
          FROM challenge_participants p
          JOIN users u ON u.id = p.user_id
          LEFT JOIN profiles pr ON pr.user_id = u.id
         WHERE p.challenge_id = ?`,
     )
     .bind(challenge.id)
-    .all<{ userId: string; username: string; displayName: string; tasksDone: number }>();
+    .all<{ userId: string; username: string; displayName: string }>();
 
   const entries = [];
-  for (const participant of results ?? []) {
-    const days = await db
-      .prepare('SELECT total_seconds, goal_seconds FROM daily_usage WHERE user_id = ? AND usage_date BETWEEN ? AND ?')
-      .bind(participant.userId, challenge.start_date, challenge.end_date)
-      .all<{ total_seconds: number; goal_seconds: number }>();
-    const rows = days.results ?? [];
-    const focus = await db
-      .prepare(
-        "SELECT COALESCE(SUM(actual_seconds), 0) AS seconds FROM focus_sessions WHERE user_id = ? AND status = 'completed' AND started_at >= ? AND started_at < ?",
-      )
-      .bind(participant.userId, `${challenge.start_date}T00:00:00.000Z`, `${endExclusive}T00:00:00.000Z`)
-      .first<{ seconds: number }>();
+  const spanDays = Math.max(1, dayDiff(endExclusive, challenge.start_date));
 
-    const daysTracked = rows.length;
-    const daysGoalMet = rows.filter((day) => day.total_seconds <= day.goal_seconds).length;
-    const focusMinutes = Math.floor(Number(focus?.seconds ?? 0) / 60);
-    const { score } = challengeScore({ daysTracked, daysGoalMet, focusMinutes, tasksDone: participant.tasksDone });
+  for (const participant of results ?? []) {
+    const metrics = await taskMetrics(db, participant.userId, challenge.start_date, endExclusive, spanDays);
+    const { daysTracked, daysGoalMet, focusMinutes } = metrics;
+    const { score } = challengeScore({
+      daysTracked,
+      daysGoalMet,
+      focusMinutes,
+      tasksDone: completedTaskCount(metrics),
+    });
 
     entries.push({
       userId: participant.userId,
@@ -1568,7 +1602,7 @@ async function joinChallenge(request: Request, env: Env, challengeId: string): P
   if (dayDiff(row.end_date, todayIso()) < 0) throw new HttpError(409, 'challenge_finished', 'Yarışma sona ermiş');
 
   const result = await env.DB.prepare(
-    'INSERT OR IGNORE INTO challenge_participants (challenge_id, user_id, completed_tasks, joined_at) VALUES (?, ?, 0, ?)',
+    'INSERT OR IGNORE INTO challenge_participants (challenge_id, user_id, joined_at) VALUES (?, ?, ?)',
   )
     .bind(challengeId, user.id, new Date().toISOString())
     .run();
@@ -1703,6 +1737,8 @@ export default {
           return withCors(await completeFocus(request, env));
         case 'POST /v1/focus/cancel':
           return withCors(await cancelFocus(request, env));
+        case 'GET /v1/tasks':
+          return withCors(await listTasks(request, env));
         case 'GET /v1/summary/weekly':
           return withCors(await weeklySummary(request, env));
         case 'GET /v1/achievements':

@@ -61,6 +61,23 @@ export type ApiWeeklySummary = {
   parts: { goals: number; focus: number; tasks: number; improvement: number };
 };
 
+export type ApiTask = {
+  key: 'focus_25' | 'focus_120' | 'deep_45' | 'goal_3' | 'goal_all';
+  done: boolean;
+  current: number;
+  goal: number;
+  unit: 'minutes' | 'days';
+};
+
+export type ApiTasks = {
+  weekStart: string;
+  weekEnd: string;
+  tasks: ApiTask[];
+  completed: number;
+  metrics: { focusMinutes: number; longestSessionMinutes: number; goalDays: number; trackedDays: number };
+  note: string;
+};
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -128,6 +145,8 @@ export const api = {
       `/v1/apps/lookup?q=${encodeURIComponent(query)}${packageId ? `&package=${encodeURIComponent(packageId)}` : ''}`,
       auth(token),
     ),
+
+  tasks: (token: string) => request<ApiTasks>('/v1/tasks', auth(token)),
 
   weeklySummary: (token: string, week?: string) =>
     request<{ summary: ApiWeeklySummary; complete: boolean; sealedByCron: boolean }>(

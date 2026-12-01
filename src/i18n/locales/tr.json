@@ -173,7 +173,8 @@
     "realBlockInfo": "Gerçek engelleme yalnızca native modül etkinse çalışır. Aksi halde oturum yalnızca sayaç olarak kaydedilir.",
     "noBlock": "Engelleme pasif",
     "xpNotSynced": "Oturum sunucuya kaydedilemedi: {{error}}",
-    "xpUnsaved": "Bu oturumun XP’si kaydedilmedi (sunucuya bağlı değilsin)."
+    "xpUnsaved": "Bu oturumun XP’si kaydedilmedi (sunucuya bağlı değilsin).",
+    "unprotectedNote": "{{count}} oturum engelleme olmadan tamamlandı; korumalı sayılmıyor (korumalı: {{protected}})."
   },
   "challenges": {
     "title": "Yarışmalar",
@@ -383,6 +384,16 @@
     "offlineTitle": "Başarımlar sunucudan gelir",
     "offlineBody": "Sunucu bağlı olmadığı için ilerleme gösterilemiyor.",
     "loadError": "Başarımlar alınamadı",
-    "retry": "Yeniden dene"
+    "retry": "Yeniden dene",
+    "tasksTitle": "Bu haftanın görevleri",
+    "tasksNote": "{{count}} görev sunucuda tamamlandı olarak doğrulandı; puanın %20'si bu görevlerden gelir.",
+    "tasksProgress": "{{current}} / {{goal}}",
+    "tasks": {
+      "focus_25": "25 dakika odaklan",
+      "focus_120": "Haftada 120 dakika odak",
+      "deep_45": "Tek oturumda 45 dakika",
+      "goal_3": "3 gün hedefi tut",
+      "goal_all": "Ölçülen her gün hedefte"
+    }
   }
 }

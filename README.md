@@ -32,7 +32,7 @@ Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native mod
 - 14 zorunlu el çizimi bileşeni + 2 yardımcı (`SketchFrame`, `SketchRing`, `SketchSkeleton`): `src/components/hand-drawn`. Kart/buton/giriş/onay kutusu/anahtar/ilerleme/gezinme/sekme/ikon/modal/bottom sheet/arka plan/rozet/grafik. Hepsi memoized, UI thread'de çalışan Reanimated animasyonlarıyla, Skia yalnızca gren ve gölge için kullanılır (her şey Skia değil).
 - 5 sekmeli gezinme (Ana Sayfa, Kullanım, Odaklan, Yarışmalar, Profil) + onboarding (5 slayt, hedef seçimi), izin açıklama ekranı, limitler, raporlar, hedef düzenleme.
 - TR/EN i18n; tüm metinler `src/i18n/locales/*.json` içinde, kodda gömülü string yok.
-- Analitik çekirdeği saf TypeScript: oturum birleştirme, günlük/hedef yüzdeleri, saatlik dağılım, haftalık karşılaştırma. `tests/` altında 99 test geçiyor (analitik, tarih, CSV, seviye, bulut satırları, profil eşleme, uygulama simgeleri, limit modeli, katalog eşleştirme, hız sınırlama, çevrimdışı kuyruk, haftalık özet, hatırlatma/PDF, duyarlı yerleşim, çeviri anahtar eşliği).
+- Analitik çekirdeği saf TypeScript: oturum birleştirme, günlük/hedef yüzdeleri, saatlik dağılım, haftalık karşılaştırma. `tests/` altında 106 test geçiyor (analitik, tarih, CSV, seviye, bulut satırları, profil eşleme, uygulama simgeleri, limit modeli, katalog eşleştirme, hız sınırlama, çevrimdışı kuyruk, haftalık özet, hatırlatma/PDF, duyarlı yerleşim, çeviri anahtar eşliği, görev kuralları).
 - Odak oturumu mağazası: duvar saati matematiği, uygulama öldürülüp açıldığında `restore()` ile kalan sürenin kurtarılması.
 - Supabase şeması: 15 tablo, RLS politikaları, XP/oturum/görev hesaplayan SECURITY DEFINER fonksiyonlar (`supabase/migrations`).
 - Native modül iskeleti (`modules/usage-stats`): Android `UsageStatsManager` + `UsageEvents` ile oturum çıkarımı, `LauncherApps` ile politikaya uygun uygulama listesi, AccessibilityService ile engelleme; iOS `FamilyControls` / `ManagedSettings` / `DeviceActivity` uzantıları.
@@ -41,7 +41,7 @@ Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native mod
 
 | Alan | Durum |
 | --- | --- |
-| Cloudflare API | **Yayında**: `https://dijital-gardiyan-api.dijital-gardiyan.workers.dev` — Worker + D1 gerçek hesapta çalışıyor; 36 uç nokta (ayarlar, uygulama kullanımı, limitler, odak oturumları, başarımlar, yarışmalar, arkadaş listesi, veri dışa aktarma, uygulama kataloğu, haftalık özet dâhil), D1 destekli hız sınırlama ve pazartesi çalışan haftalık özet cron görevi; 92 adımlı canlı duman testi geçti (`python3 scripts/live-smoke.py`). Kurulum ve bilinen sınırlar: [docs/CLOUDFLARE-API.md](./docs/CLOUDFLARE-API.md). |
+| Cloudflare API | **Yayında**: `https://dijital-gardiyan-api.dijital-gardiyan.workers.dev` — Worker + D1 gerçek hesapta çalışıyor; 37 uç nokta (ayarlar, uygulama kullanımı, limitler, odak oturumları, başarımlar, yarışmalar, arkadaş listesi, veri dışa aktarma, uygulama kataloğu, haftalık özet ve görevler dâhil), D1 destekli hız sınırlama ve pazartesi çalışan haftalık özet cron görevi; 98 adımlı canlı duman testi geçti (`python3 scripts/live-smoke.py`). Kurulum ve bilinen sınırlar: [docs/CLOUDFLARE-API.md](./docs/CLOUDFLARE-API.md). |
 | Supabase projesi | İstemci kodu tamam (oturum, XP, yetki, bulut yedeği, arkadaş arama, sıralama). **Anahtarlar bu ortamda yok**; env yoksa uygulama "bağlı değil" der, sahte giriş yapmaz. Kurulum: [docs/SUPABASE-KURULUM.md](./docs/SUPABASE-KURULUM.md). |
 | Google / Apple ile giriş | Yalnızca e-posta + şifre var. |
 | Android / iOS derlemeleri | Bu Linux ortamında Android SDK ve macOS yok; native kod derlenmedi, cihazda doğrulanmadı. |
@@ -49,7 +49,7 @@ Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native mod
 | RevenueCat / OneSignal / PostHog / Sentry | Planlandı, entegre edilmedi; paketler kurulu değil. |
 | Uygulama logoları | Cihaz simge vermezse Apple kataloğundan gerçek ad + logo (yalnızca uygulama adı gönderilir). iOS üçüncü taraf simgelerini vermiyor; Android'de yerel `PackageManager` okuması henüz yok. |
 | PDF rapor dışa aktarma | Yok. |
-| Entegrasyon / E2E testleri | Cihazda E2E yok; 99 birim testi ve 92 adımlı canlı API duman testi var. |
+| Entegrasyon / E2E testleri | Cihazda E2E yok; 106 birim testi ve 98 adımlı canlı API duman testi var. |
 | Premium satın alma | Yetki okuma hazır; satın alma (StoreKit 2 / Play Billing) yok ve ekranda açıkça yazıyor. |
 | Parola sıfırlama | Sunucu tarafı ve ekran yok; e-posta servisi gerekir. |
 | Hesabı silme / veri indirme | Profil ekranında çalışıyor: onay modalı → `DELETE /v1/me`, JSON dışa aktarma → `/v1/me/export`. |

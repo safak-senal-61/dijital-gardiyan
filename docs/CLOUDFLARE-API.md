@@ -52,6 +52,7 @@ Kod `workers/api/` altındadır; harici paket bağımlılığı yoktur (Web Cryp
 | POST | `/v1/challenges/{id}/leave` | Ayrılır (kurucu ayrılamaz) |
 | GET | `/v1/apps/lookup?q&package` | Uygulama adı → gerçek ad + logo (D1'de 7 gün önbellek, Apple 429'unda 502 `catalog_unavailable`) |
 | GET | `/v1/me/export` | Kullanıcının tüm verisi tek JSON'da |
+| GET | `/v1/tasks` | Bu haftanın 5 görevi: ilerleme ve tamamlanma sunucudaki odak oturumları + hedef günlerinden |
 | GET | `/v1/summary/weekly?week` | Haftalık özet (gün sayısı, hedef günleri, puan); cron kaydı varsa `sealedByCron: true` |
 | GET | `/v1/healthz` | Sağlık + D1 kontrolü |
 
@@ -138,8 +139,12 @@ npm run api:dev          # http://127.0.0.1:8787
 - Odak dakikası artık **sunucuda doğrulanıyor**: oturum bitişinde bildirilen süre,
   oturumun başlangıcından bu yana geçen gerçek zamandan (120 sn saat payı dışında)
   uzun olamaz; XP dakika başına 1'dir ve oturum başına bir kez yazılır.
-- Görev (task) tamamlama için doğrulanabilir kaynak yok; sıralama ve yarışma
-  puanında görev bileşeni 0 sayılır ve bu yanıtta açıkça yazar.
+- Görevler artık doğrulanabilir: 5 kural (25 dk odak, 120 dk haftalık odak,
+  tek oturumda 45 dk, 3 hedef günü, ölçülen tüm günler hedefte) sunucudaki
+  tamamlanmış oturumlar ve hedef günlerinden değerlendirilir
+  (`workers/api/src/lib/tasks.ts`). İstemci görev sayısı göndermez;
+  `challenge_participants.completed_tasks` sütunu bu yüzden kaldırıldı
+  (migration `0006`).
 
 ## Yayın ortamı
 
@@ -188,9 +193,12 @@ Betik 64 kontrol çalıştırır ve oluşturduğu test hesaplarını sonunda sil
   `daysTracked/daysGoalMet/score` döndü (`improved` önceki haftayla karşılaştı)
 - hız sınırlama: 30 paralel giriş denemesinin ardından `429` + `retry-after`
   görüldü, pencere dolunca istekler yeniden geçti
+- görevler: jetonsuz 401, 5 görev kataloğu, sunucu metrikleri (odak dakikası,
+  en uzun oturum, hedef günleri, ölçülen günler) döndü
+- sıralama notu artık "görev 0 sayılır" demiyor; görev bileşeni sunucudan geliyor
 
 **Yerelde (`wrangler dev --local`, gerçek D1):** aynı akışlar ilk geliştirmede
-tek tek denendi; 99 birim testi (`npm test`) ve `tsc --noEmit` temiz.
+tek tek denendi; 106 birim testi (`npm test`) ve `tsc --noEmit` temiz.
 
 Doğrulanmayanlar: e-posta gönderimi, mağaza derlemeleri, özel alan adı
 (`ALLOWED_ORIGINS` hâlâ `*`), cron görevinin zamanlanmış ilk çalışması

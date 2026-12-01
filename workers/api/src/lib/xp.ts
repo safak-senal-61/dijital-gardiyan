@@ -33,7 +33,7 @@ export type WeeklyInput = {
   daysGoalMet: number;
   /** Sunucuda doğrulanmış odak dakikası (şu an 0: istemci beyanı kabul edilmez). */
   focusMinutes: number;
-  /** Sunucuda doğrulanmış tamamlanmış görev sayısı (şu an 0). */
+  /** Sunucuda doğrulanmış tamamlanmış görev sayısı (`lib/tasks.ts`). */
   tasksDone: number;
   /** Geçen haftaya göre iyileşme var mı (en az %10 daha az kullanım). */
   improved: boolean;

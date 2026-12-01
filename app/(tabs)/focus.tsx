@@ -39,6 +39,8 @@ export default function FocusScreen() {
     startedAt,
     accumulatedMs,
     completedSessions,
+    protectedSessions,
+    unprotectedSessions,
     totalFocusSeconds,
     nativeBlockActive,
     lastAwardedXp,
@@ -118,6 +120,12 @@ export default function FocusScreen() {
               {!nativeBlockActive ? (
                 <Text style={[design.type.captionItalic, styles.warnNote, { color: design.colors.warning }]}>
                   {t('focus.realBlockInfo')}
+                </Text>
+              ) : null}
+
+              {unprotectedSessions > 0 ? (
+                <Text style={[design.type.captionItalic, styles.warnNote, { color: design.colors.inkSoft }]}>
+                  {t('focus.unprotectedNote', { count: unprotectedSessions, protected: protectedSessions })}
                 </Text>
               ) : null}
 

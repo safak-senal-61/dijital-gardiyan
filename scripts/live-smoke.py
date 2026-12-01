@@ -116,7 +116,7 @@ c, j, _ = req("GET", "/v1/leaderboard", token=t1)
 body = json.dumps(j)
 check("siralama 200", c == 200, (c, j[:0] if isinstance(j, list) else j))
 check("siralama iki kisiyi listeledi", u1 in body and u2 in body, body[:300])
-check("dogrulanmayan bilesen notu var", "verif" in body.lower() or "0" in body, body[:300])
+check("siralama notu puan bilesenlerini aciklar", "hedef" in body.lower() and "%20" in body, body[:300])
 
 print("yetki / diger")
 c, j, _ = req("GET", "/v1/entitlement", token=t1)
@@ -237,6 +237,16 @@ if c == 200:
     for key in ("exportedAt", "account", "dailyUsage", "appUsage", "limits", "focusSessions", "xpLedger", "achievements"):
         check(f"disa aktarmada {key} alani", key in j, list(j.keys()))
     check("disa aktarma kullanici adini tasir", (j.get("account") or {}).get("username") == u1, j.get("account"))
+
+print("gorevler")
+c, j, _ = req("GET", "/v1/tasks")
+check("jetonsuz gorevler 401", c == 401, (c, j))
+c, j, _ = req("GET", "/v1/tasks", token=t1)
+check("gorevler 200", c == 200 and isinstance(j.get("tasks"), list), (c, j))
+check("bes gorev katalogu", c == 200 and len(j.get("tasks", [])) == 5, [t.get("key") for t in (j.get("tasks") or [])])
+check("gorevler ilerleme tasir", all(isinstance(t.get("current"), int) and isinstance(t.get("goal"), int) for t in (j.get("tasks") or [])), j.get("tasks"))
+check("gorevler sunucu metrikleriyle gelir", isinstance((j or {}).get("metrics"), dict), j.get("metrics"))
+check("gorev notu dogrulama kaynagini soyler", "sunucu" in str((j or {}).get("note", "")).lower(), j.get("note"))
 
 print("haftalik ozet")
 c, j, _ = req("GET", "/v1/summary/weekly")

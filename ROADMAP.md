@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 88 ✓ · 12 ◐ · 23 ✗
+**Özet:** 92 ✓ · 12 ◐ · 19 ✗
 
 ---
 
@@ -69,7 +69,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Kullanıcının kendi uygulamaları için otomatik görsel: gerçek simge varsa o, yoksa marka işareti, tanınmayanlar için ad baş harfleri + kalıcı pastel renk (`AppIcon`, `AppUsageGrid`)
 - ◐ Ekran görselinde uygulama simgelerinin cihazdan okunması: Android'de `PackageManager`/`LauncherApps` ile yerel okuma kodu hazır (derlenmedi); iOS üçüncü taraf simgesi vermediği için orada katalog/baş harf kullanılıyor ve ürün metninde yazılı
 - ✗ Uygulama kilitleme (Android `AccessibilityService` / `DeviceAdmin`, iOS `ManagedSettings`)
-- ✗ Engel aktif değilse oturumu başarısız sayan doğrulama döngüsü
+- ◐ Engel aktif değilse oturum "korumalı" sayılmıyor: sayaçlar ayrı tutuluyor, odak ekranı bunu yazıyor (`protectedSessions` / `unprotectedSessions`). Native engellemenin gerçekten çalıştığını doğrulayan döngü cihazda test edilmedi
 - ✗ Arka plan servisi ve yeniden başlatma sonrası devamlılık (Android)
 - ✗ iOS Screen Time yetki akışı ve aile paylaşımı
 - ✗ Zamanlanmış (programlı) kilitleme
@@ -81,12 +81,12 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Sunucu tarafı XP verme fonksiyonu (`award_xp`) — istemci XP değeri gönderemez
 - ✓ Profilde sunucu XP'si ve cihaz ilerlemesi ayrı ayrı etiketli
 - ✓ XP olayları: hedef tutma (`/v1/xp/claim`) ve tamamlanan odak oturumu (`/v1/focus/complete`) sunucuda doğrulanıp `xp_ledger`'a yazılıyor; istemci XP miktarı göndermiyor
-- ◐ Görev XP'si: doğrulanabilir görev kaynağı olmadığı için bağlanmadı, sıralamada 0 sayılıyor
+- ✓ Görev XP'si: görevler sunucudaki tamamlanmış odak oturumları ve hedef günlerinden değerlendiriliyor (`workers/api/src/lib/tasks.ts`); sıralamanın %20'lik görev bileşeni artık gerçek veriden geliyor
 - ✓ Başarım kataloğu ve açılma kuralları sunucuda (`/v1/achievements`, 6 başarım: ilk adım, 3/7 gün seri, odak ustası, 100 saat odak, dengeli ay)
 - ✓ Kullanıcı başarımları (`user_achievements`, migration 0002)
 - ✓ Başarım vitrini (`/achievements`): sunucudan gelen 6 başarım, ilerleme çubuğu ve açılma durumu
 - ◐ Seri hesabı sunucuda var (`goalStreak`, başarım kuralı); ana ekranda gösterilmiyor
-- ✗ Görev (`user_tasks`) tamamlama akışının canlı doğrulaması
+- ✓ Görev tamamlama akışı: `GET /v1/tasks` bu haftanın 5 görevini ilerleme ve tamamlanma durumuyla döndürüyor; başarımlar ekranında gösteriliyor, canlıda doğrulandı. Kural eşikleri birim testlerinde (`tests/tasks.test.ts`) sınanıyor
 
 ## 6. Sıralama ve sosyal — [#9](https://github.com/safak-senal-61/dijital-gardiyan/issues/9)
 
@@ -98,7 +98,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Gelen istekleri listeleme, kabul etme ve yok sayma (`GET /v1/friends/requests`, `POST /v1/friends/accept`, `DELETE /v1/friends`)
 - ✓ Arkadaş listesi ve arkadaş silme (`GET /v1/friends`, `DELETE /v1/friends?username=`)
 - ✓ Haftalık yarışma: oluşturma, katılma/ayrılma ve puan tablosu ekrandan `/v1/challenges` uçlarına bağlı
-- ✗ Sıralamanın canlı veriyle testi
+- ✓ Sıralamanın canlı veriyle testi: iki test hesabıyla sıralama, puan bileşenleri ve gizlilik anahtarı canlıda denendi (`scripts/live-smoke.py`)
 
 ## 7. Premium — [#10](https://github.com/safak-senal-61/dijital-gardiyan/issues/10)
 
@@ -129,7 +129,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 ## 10. Kalite ve altyapı — [#12](https://github.com/safak-senal-61/dijital-gardiyan/issues/12), [#13](https://github.com/safak-senal-61/dijital-gardiyan/issues/13)
 
 - ✓ TypeScript strict + `noUncheckedIndexedAccess`
-- ✓ 99 birim testi (`npm test`) — CSV, tarih, seviye, bulut satırları, profil eşleme, uygulama simgeleri, limit modeli, katalog eşleştirme, kimlik doğrulama yardımcıları, hız sınırlama, çevrimdışı kuyruk, haftalık özet, hatırlatma/PDF, duyarlı yerleşim, çeviri anahtarları
+- ✓ 106 birim testi (`npm test`) — CSV, tarih, seviye, bulut satırları, profil eşleme, uygulama simgeleri, limit modeli, katalog eşleştirme, kimlik doğrulama yardımcıları, hız sınırlama, çevrimdışı kuyruk, haftalık özet, hatırlatma/PDF, duyarlı yerleşim, çeviri anahtarları, görev kuralları
 - ✓ Her aşamada `tsc`, test ve `export:web` çalıştırılıyor
 - ✓ GitHub issue'ları ve bu yol haritası ile şeffaf durum takibi
 - ✓ Erişilebilirlik: 44 pt dokunma hedefleri, `accessibilityLabel`/`role`, kontrast
@@ -156,13 +156,13 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Odak oturumu sunucuda doğrulanıyor: süre, oturumun başlangıcından bu yana geçen gerçek zamandan uzun olamaz; XP dakika başına 1, oturum başına bir kez
 - ✓ Ayarlar (`/v1/settings`), uygulama bazlı kullanım (`/v1/usage/apps`), limitler (`/v1/limits`), odak (`/v1/focus/*`), başarımlar (`/v1/achievements`), yarışmalar (`/v1/challenges`)
 - ✓ Sıralamada odak bileşeni artık gerçek: tamamlanmış oturumlardan hesaplanıyor (görev bileşeni 0, yanıtta yazıyor)
-- ✓ 99 birim testi (katalog eşleştirme ve simge kuralları dahil)
-- ✓ 92 adımlı canlı duman testi (`scripts/live-smoke.py`) — yayındaki API üzerinde geçti (arkadaş listesi/silme, veri dışa aktarma, katalog araması, haftalık özet ve hız sınırlama dahil)
+- ✓ 106 birim testi (katalog eşleştirme ve simge kuralları dahil)
+- ✓ 98 adımlı canlı duman testi (`scripts/live-smoke.py`) — yayındaki API üzerinde geçti (arkadaş listesi/silme, veri dışa aktarma, katalog araması, haftalık özet, görevler ve hız sınırlama dahil)
 - ✓ Arkadaş listesi ve silme uçları (`GET /v1/friends`, `DELETE /v1/friends`), veri dışa aktarma (`GET /v1/me/export`)
 - ✓ Uygulama kataloğu (`GET /v1/apps/lookup`): Apple iTunes Search API'sinden gerçek ad ve logo, D1'de 7 günlük önbellek (`app_catalog_cache`)
 - ✗ E-posta doğrulama ve parola sıfırlama (e-posta servisi gerekir)
 - ✓ Hız sınırlama (rate limiting): D1 sayaçları, uç bazlı kurallar, 429 + `retry-after` (`workers/api/src/lib/rateLimit.ts`, migration 0004) — canlıda doğrulandı
-- ✗ Görev (task) doğrulaması: görev kaynağı olmadığı için puanın %20'si 0
+- ✓ Görev (task) doğrulaması: görevler istemci beyanıyla değil sunucudaki odak oturumları ve hedef günleriyle ölçülüyor; `challenge_participants.completed_tasks` sütunu kaldırıldı (migration 0006) çünkü beyana açıktı
 - ◐ İstemci ekranlarının yeni uçlara bağlanması: odak, limitler, başarımlar, yarışmalar, ayarlar, arkadaşlar ve veri dışa aktarma bağlı; uygulama bazlı kullanım listesi yalnızca cihazdan okunuyor
 - ✓ Cron ile haftalık özet / otomatik XP: pazartesi 06:00 UTC (`[triggers] crons`), `runWeeklyJob` özet yazıyor ve 5 gün hedefi tutan kullanıcıya 60 XP veriyor; `GET /v1/summary/weekly` canlı doğrulandı — ilk zamanlanmış çalışma henüz gözlenmedi
 - ✗ R2 üzerinde rapor dosyaları

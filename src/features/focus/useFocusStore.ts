@@ -19,6 +19,10 @@ type FocusState = {
   /** Native engelleme gerçekten aktif mi? Uydurma başarı kaydı engellenir. */
   nativeBlockActive: boolean;
   completedSessions: number;
+  /** Engelleme aktifken tamamlanan oturumlar. */
+  protectedSessions: number;
+  /** Engelleme olmadan tamamlanan oturumlar; "korumalı" sayılmaz. */
+  unprotectedSessions: number;
   totalFocusSeconds: number;
   /** Sunucudaki odak oturumunun kimliği; XP yalnızca sunucu onayıyla yazılır. */
   sessionId: string | null;
@@ -46,6 +50,8 @@ export const useFocusStore = create<FocusState>()(
       blockedApps: [],
       nativeBlockActive: false,
       completedSessions: 0,
+      protectedSessions: 0,
+      unprotectedSessions: 0,
       totalFocusSeconds: 0,
       sessionId: null,
       lastAwardedXp: null,
@@ -131,6 +137,9 @@ export const useFocusStore = create<FocusState>()(
           pausedAt: null,
           accumulatedMs: 0,
           completedSessions: s.completedSessions + (completed ? 1 : 0),
+          // Engelleme aktif değilse oturum "korumalı" sayılmaz; bu ayrım gizlenmez.
+          protectedSessions: s.protectedSessions + (completed && s.nativeBlockActive ? 1 : 0),
+          unprotectedSessions: s.unprotectedSessions + (completed && !s.nativeBlockActive ? 1 : 0),
           totalFocusSeconds: s.totalFocusSeconds + Math.max(0, earnedSeconds),
           sessionId: null,
           lastAwardedXp: awarded,
@@ -167,6 +176,8 @@ export const useFocusStore = create<FocusState>()(
         blockedApps,
         nativeBlockActive,
         completedSessions,
+        protectedSessions,
+        unprotectedSessions,
         totalFocusSeconds,
         sessionId,
       }) => ({
@@ -178,6 +189,8 @@ export const useFocusStore = create<FocusState>()(
         blockedApps,
         nativeBlockActive,
         completedSessions,
+        protectedSessions,
+        unprotectedSessions,
         totalFocusSeconds,
         sessionId,
       }),

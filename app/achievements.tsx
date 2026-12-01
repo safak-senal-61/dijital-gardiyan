@@ -8,6 +8,7 @@ import { SketchBadge, SketchButton, SketchCard, SketchIcon, SketchProgressBar } 
 import { EmptyState } from '@/components/layout/Bits';
 import { Screen } from '@/components/layout/Screen';
 import { anyAuthConfigured, loadSession } from '@/features/cloud/useSession';
+import { useTasks } from '@/features/gamification/useTasks';
 import { api } from '@/lib/api';
 import { useDesign } from '@/design-system/theme';
 
@@ -46,6 +47,7 @@ export default function AchievementsScreen() {
   const { t } = useTranslation();
   const query = useQuery({ queryKey: ['achievements'], queryFn: fetchAchievements, retry: 0, staleTime: 60_000 });
   const data = query.data;
+  const tasks = useTasks();
 
   return (
     <Screen contentStyle={{ paddingHorizontal: 18 }}>
@@ -108,6 +110,36 @@ export default function AchievementsScreen() {
               );
             })}
           </View>
+          {tasks && tasks.tasks.length > 0 ? (
+            <View style={{ marginTop: 18 }}>
+              <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 20 }]}>
+                {t('achievements.tasksTitle')}
+              </Text>
+              <View style={{ gap: 8, marginTop: 8 }}>
+                {tasks.tasks.map((task) => (
+                  <SketchCard key={task.key} tone={task.done ? 'mint' : 'plain'} padding={12} seed={420 + task.key.length * 7}>
+                    <View style={styles.row}>
+                      <View style={[styles.well, { backgroundColor: task.done ? design.colors.card : design.colors.inkFaint }]}>
+                        <SketchIcon name={task.done ? 'check' : 'hourglass'} size={18} color={design.colors.ink} strokeWidth={1.7} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15 }]}>
+                          {t(`achievements.tasks.${task.key}`)}
+                        </Text>
+                        <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                          {t('achievements.tasksProgress', { current: task.current, goal: task.goal })}
+                        </Text>
+                      </View>
+                      {task.done ? <SketchBadge label={t('achievements.done')} tone="mint" dot dotColor={design.colors.success} /> : null}
+                    </View>
+                  </SketchCard>
+                ))}
+              </View>
+              <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 8 }]}>
+                {t('achievements.tasksNote', { count: tasks.completed })}
+              </Text>
+            </View>
+          ) : null}
           <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 12 }]}>
             {t('achievements.metricsNote', {
               goalDays: data.metrics.goalDays,

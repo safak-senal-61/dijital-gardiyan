@@ -173,7 +173,8 @@
     "realBlockInfo": "Real blocking only works when the native module is enabled. Otherwise the session is recorded as a timer only.",
     "noBlock": "Blocking inactive",
     "xpNotSynced": "The session could not be saved on the server: {{error}}",
-    "xpUnsaved": "This session's XP was not saved (not connected to the server)."
+    "xpUnsaved": "This session's XP was not saved (not connected to the server).",
+    "unprotectedNote": "{{count}} sessions finished without blocking; they are not counted as protected (protected: {{protected}})."
   },
   "challenges": {
     "title": "Challenges",
@@ -383,6 +384,16 @@
     "offlineTitle": "Achievements come from the server",
     "offlineBody": "Progress cannot be shown while the server is unreachable.",
     "loadError": "Could not load achievements",
-    "retry": "Try again"
+    "retry": "Try again",
+    "tasksTitle": "This week's tasks",
+    "tasksNote": "{{count}} tasks verified on the server; tasks make up 20% of the score.",
+    "tasksProgress": "{{current}} / {{goal}}",
+    "tasks": {
+      "focus_25": "Focus for 25 minutes",
+      "focus_120": "120 focus minutes this week",
+      "deep_45": "45 minutes in one session",
+      "goal_3": "Stay on goal 3 days",
+      "goal_all": "Every tracked day on goal"
+    }
   }
 }
