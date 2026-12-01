@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 81 ✓ · 9 ◐ · 34 ✗
+**Özet:** 88 ✓ · 12 ◐ · 23 ✗
 
 ---
 
@@ -29,8 +29,8 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ 3 yapay zekâ sahnesi (`AiArt`)
 - ✓ Boş durumlar ve hata durumları için görsel kullanımı
 - ✓ Karanlık kâğıt/mürekkep teması, tüm ekranlarda tutarlı
-- ✗ Karanlık–aydınlık tema geçişi (yalnızca koyu tema var)
-- ✗ Tablet/geniş ekran düzeni (tek kolon)
+- ✓ Karanlık–aydınlık tema geçişi: kâğıt (`paper`) ve mürekkep (`ink`) paletleri, profil ekranındaki anahtar, seçim kalıcı (`DesignProvider mode`)
+- ✓ Tablet/geniş ekran düzeni: `Screen` içeriği ortalar ve 760/980dp ile sınırlar, uygulama ızgarası genişliğe göre 3–6 sütun (`src/design-system/breakpoints.ts`, `tests/layout.test.ts`)
 
 ## 2. Tipografi ve yerelleştirme — [#3](https://github.com/safak-senal-61/dijital-gardiyan/issues/3), [#4](https://github.com/safak-senal-61/dijital-gardiyan/issues/4)
 
@@ -38,8 +38,8 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Web çıktısında fontlar data-URI olarak gömülü (CSP altında da yükleniyor)
 - ✓ Türkçe + İngilizce sözlük (`src/i18n/locales/tr.json`, `en.json`)
 - ✓ Tüm ekran metinleri sözlükten geliyor, cihaz diline göre seçim
-- ◐ Dil değiştirme düğmesi (ayarlarda var; seçim kalıcı depolanıyor, cihaz diline dönüş sınırlı)
-- ✗ Üçüncü dil ekleme altyapısı testi
+- ✓ Dil değiştirme düğmesi (ayarlarda; seçim kalıcı, cihaz dili başlangıç değeri)
+- ✓ Üçüncü dil ekleme altyapısı: anahtar eşliği ve kapsam denetimi (`src/i18n/keys.ts`, `tests/i18n.test.ts`). Üçüncü dil metni henüz yazılmadı; eksik anahtar testte yakalanıyor
 
 ## 3. Kimlik doğrulama ve bulut — [#5](https://github.com/safak-senal-61/dijital-gardiyan/issues/5)
 
@@ -56,7 +56,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Günlük kullanımı buluta yedekleme (`syncDailyUsage`, `user_id+usage_date` upsert, demo veri göndermez)
 - ◐ Bulut yedeğinin canlı testi
 - ✓ Uygulama bazlı kullanım ve odak oturumlarının buluta yazılması: `/v1/usage/apps` ve `/v1/focus/*` canlı; bulut yedeği hem günlük toplamı hem uygulama bazlı süreleri gönderiyor (simge dosyaları gönderilmiyor)
-- ✗ Çevrimdışı kuyruk / çakışma çözümü
+- ◐ Çevrimdışı kuyruk: başarısız gün/özet yüklemeleri geri çekilme (30 sn → 30 dk, 6 deneme) ile kuyruğa alınıyor, bağlantı gelince gönderiliyor (`src/features/cloud/queue.ts`, 9 test) — cihazda uçtan uca denenmedi
 
 ## 4. Ekran süresi ve kilitleme — [#6](https://github.com/safak-senal-61/dijital-gardiyan/issues/6), [#7](https://github.com/safak-senal-61/dijital-gardiyan/issues/7)
 
@@ -67,7 +67,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Günlük hedef, uygulama limitleri ve odak oturumu arayüzü
 - ✓ Limitler sunucuya yazılıyor (`/v1/limits`): aç/kapat, sil ve açılışta birleştirme; sunucu yoksa "yalnızca bu cihazda" etiketi
 - ✓ Kullanıcının kendi uygulamaları için otomatik görsel: gerçek simge varsa o, yoksa marka işareti, tanınmayanlar için ad baş harfleri + kalıcı pastel renk (`AppIcon`, `AppUsageGrid`)
-- ◐ Ekran görselinde uygulama simgelerinin cihazdan okunması: iOS üçüncü taraf simgesi vermiyor; Android `PackageManager` aktarımı native modülde henüz yazılmadı, bu yüzden simgeler çizim/baş harf olarak üretiliyor
+- ◐ Ekran görselinde uygulama simgelerinin cihazdan okunması: Android'de `PackageManager`/`LauncherApps` ile yerel okuma kodu hazır (derlenmedi); iOS üçüncü taraf simgesi vermediği için orada katalog/baş harf kullanılıyor ve ürün metninde yazılı
 - ✗ Uygulama kilitleme (Android `AccessibilityService` / `DeviceAdmin`, iOS `ManagedSettings`)
 - ✗ Engel aktif değilse oturumu başarısız sayan doğrulama döngüsü
 - ✗ Arka plan servisi ve yeniden başlatma sonrası devamlılık (Android)
@@ -116,20 +116,20 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ CSV dışa aktarma (`src/features/reports/csv.ts`, `exportCsv.ts`) + 4 testi
 - ✓ Veri yoksa boş durum görseli, sıfır uydurulmuyor
 - ◐ İçgörü metinleri (kural tabanlı; gerçek veriyle cihazda doğrulanmadı)
-- ✗ PDF rapor dışa aktarma
-- ✗ Dönem seçici (yalnızca gün/hafta)
+- ◐ PDF rapor dışa aktarma: HTML cihazda kurulup `expo-print` ile PDF'e çevriliyor, paylaşım sayfası açılıyor (`src/features/reports/reportHtml.ts`, `pdf.ts`) — cihazda denenmedi
+- ✓ Dönem seçici (gün/hafta/ay) rapor ekranında
 
 ## 9. Bildirim, analitik, hata izleme
 
 - ✗ Anlık bildirimler (OneSignal anahtarı `.env.example` içinde, kod yok)
 - ✗ Analitik (PostHog)
 - ✗ Hata izleme (Sentry)
-- ✗ Hatırlatma bildirimleri (hedef/odak)
+- ◐ Hatırlatma bildirimleri: günlük yerel bildirim, varsayılan 21:00, profil ekranında anahtar; izin yoksa hiçbir şey zamanlanmaz ve arayüz bunu söyler (`src/features/notifications/*`) — cihazda denenmedi
 
 ## 10. Kalite ve altyapı — [#12](https://github.com/safak-senal-61/dijital-gardiyan/issues/12), [#13](https://github.com/safak-senal-61/dijital-gardiyan/issues/13)
 
 - ✓ TypeScript strict + `noUncheckedIndexedAccess`
-- ✓ 61 birim testi (`npm test`) — CSV, tarih, seviye, bulut satırları, profil eşleme, uygulama simgeleri, limit modeli, katalog eşleştirme, kimlik doğrulama yardımcıları
+- ✓ 99 birim testi (`npm test`) — CSV, tarih, seviye, bulut satırları, profil eşleme, uygulama simgeleri, limit modeli, katalog eşleştirme, kimlik doğrulama yardımcıları, hız sınırlama, çevrimdışı kuyruk, haftalık özet, hatırlatma/PDF, duyarlı yerleşim, çeviri anahtarları
 - ✓ Her aşamada `tsc`, test ve `export:web` çalıştırılıyor
 - ✓ GitHub issue'ları ve bu yol haritası ile şeffaf durum takibi
 - ✓ Erişilebilirlik: 44 pt dokunma hedefleri, `accessibilityLabel`/`role`, kontrast
@@ -156,16 +156,15 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Odak oturumu sunucuda doğrulanıyor: süre, oturumun başlangıcından bu yana geçen gerçek zamandan uzun olamaz; XP dakika başına 1, oturum başına bir kez
 - ✓ Ayarlar (`/v1/settings`), uygulama bazlı kullanım (`/v1/usage/apps`), limitler (`/v1/limits`), odak (`/v1/focus/*`), başarımlar (`/v1/achievements`), yarışmalar (`/v1/challenges`)
 - ✓ Sıralamada odak bileşeni artık gerçek: tamamlanmış oturumlardan hesaplanıyor (görev bileşeni 0, yanıtta yazıyor)
-- ✓ 61 birim testi (katalog eşleştirme ve simge kuralları dahil)
-- ✓ 81 adımlı canlı duman testi (`scripts/live-smoke.py`) — yayındaki API üzerinde geçti (arkadaş listesi/silme, veri dışa aktarma, katalog araması dahil)
+- ✓ 99 birim testi (katalog eşleştirme ve simge kuralları dahil)
+- ✓ 92 adımlı canlı duman testi (`scripts/live-smoke.py`) — yayındaki API üzerinde geçti (arkadaş listesi/silme, veri dışa aktarma, katalog araması, haftalık özet ve hız sınırlama dahil)
 - ✓ Arkadaş listesi ve silme uçları (`GET /v1/friends`, `DELETE /v1/friends`), veri dışa aktarma (`GET /v1/me/export`)
 - ✓ Uygulama kataloğu (`GET /v1/apps/lookup`): Apple iTunes Search API'sinden gerçek ad ve logo, D1'de 7 günlük önbellek (`app_catalog_cache`)
 - ✗ E-posta doğrulama ve parola sıfırlama (e-posta servisi gerekir)
-- ✗ Hız sınırlama (rate limiting)
+- ✓ Hız sınırlama (rate limiting): D1 sayaçları, uç bazlı kurallar, 429 + `retry-after` (`workers/api/src/lib/rateLimit.ts`, migration 0004) — canlıda doğrulandı
 - ✗ Görev (task) doğrulaması: görev kaynağı olmadığı için puanın %20'si 0
 - ◐ İstemci ekranlarının yeni uçlara bağlanması: odak, limitler, başarımlar, yarışmalar, ayarlar, arkadaşlar ve veri dışa aktarma bağlı; uygulama bazlı kullanım listesi yalnızca cihazdan okunuyor
-- ✗ Hız sınırlama (rate limiting)
-- ✗ Cron ile haftalık özet / otomatik XP
+- ✓ Cron ile haftalık özet / otomatik XP: pazartesi 06:00 UTC (`[triggers] crons`), `runWeeklyJob` özet yazıyor ve 5 gün hedefi tutan kullanıcıya 60 XP veriyor; `GET /v1/summary/weekly` canlı doğrulandı — ilk zamanlanmış çalışma henüz gözlenmedi
 - ✗ R2 üzerinde rapor dosyaları
 
 ## 12. Uygulama kimliği ve logolar
@@ -175,7 +174,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Logo kaynağı yalnızca `*.mzstatic.com` HTTPS; 100×100 logo 512×512'ye yükseltilir (`isAllowedArtwork`, `upscale`)
 - ✓ Logo önbelleği cihazda 30 gün (`gardiyan-app-catalog-v1`), tek render'da en fazla 6 sorgu, ayarlardan kapatılabilir
 - ✓ Sunucu tarafı yedek uç: `GET /v1/apps/lookup` + D1 `app_catalog_cache`; Apple, Cloudflare çıkış IP'lerini 429 ile sınırladığı için varsayılan yol cihazdan doğrudan sorgu
-- ✗ Android `PackageManager` ile kurulu uygulama simgesinin yerelden okunması (`modules/usage-stats` içinde native kod yok) — bu yüzden Android'de de katalog yolu kullanılıyor
+- ◐ Android `PackageManager` ile kurulu uygulama simgesinin yerelden okunması: Kotlin modülü yazıldı (`modules/usage-stats/android/.../AppIconLoader.kt`, 96px PNG data URI, LruCache) — bu ortamda derlenmedi, cihazda doğrulanmadı
 - ✗ iOS'ta üçüncü taraf uygulama simgeleri: platform API'si vermiyor (yalnızca Screen Time / Family Controls kapsamındaki kendi seçimleriniz) — ürün metninde yazılı
 
 ---

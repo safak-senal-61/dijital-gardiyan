@@ -19,7 +19,7 @@ export type NativeDayUsage = {
 export type NativeUsageStatsModule = {
   getPermissionStatus(): Promise<'granted' | 'denied' | 'unavailable'>;
   requestUsagePermission(): Promise<void>;
-  getInstalledApps(): Promise<{ appIdentifier: string; displayName: string }[]>;
+  getInstalledApps(): Promise<{ appIdentifier: string; displayName: string; iconUri?: string | null }[]>;
   getTodayUsage(): Promise<NativeDayUsage>;
   getUsageByDate(date: string): Promise<NativeDayUsage>;
   getWeeklyUsage(): Promise<NativeDayUsage[]>;

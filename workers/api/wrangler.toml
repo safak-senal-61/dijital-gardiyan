@@ -20,5 +20,9 @@ database_name = "dijital-gardiyan"
 database_id = "f481f41a-d6d5-4dee-a3df-fd5efadfd404"
 migrations_dir = "migrations"
 
+# Haftalık özet + otomatik XP: pazartesi 06:00 UTC (09:00 İstanbul).
+[triggers]
+crons = ["0 6 * * 1"]
+
 [observability]
 enabled = true

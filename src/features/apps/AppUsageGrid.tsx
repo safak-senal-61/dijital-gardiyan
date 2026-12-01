@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon } from '@/components/hand-drawn/AppIcon';
+import { useBreakpoint } from '@/design-system/layout';
 import { useDesign } from '@/design-system/theme';
 import { formatDurationShort, type Locale } from '@/lib/format';
 
@@ -22,7 +23,7 @@ export type AppUsageGridProps = {
   /** Gösterilecek en fazla uygulama sayısı. */
   limit?: number;
   /** Sütun sayısı; dar ekranlarda 4 iyi duruyor. */
-  columns?: 3 | 4;
+  columns?: 3 | 4 | 5 | 6;
   locale?: Locale;
   /** Baş harf/ marka simgesi boyutu. */
   iconSize?: number;
@@ -33,12 +34,15 @@ export type AppUsageGridProps = {
 export function AppUsageGrid({
   apps,
   limit = 8,
-  columns = 4,
+  columns,
   locale = 'tr',
   iconSize = 54,
   allowLookup = false,
 }: AppUsageGridProps) {
   const design = useDesign();
+  const { gridColumns } = useBreakpoint();
+  // Çağıran sütun vermezse ekran genişliğine göre seçilir.
+  const columnCount = columns ?? gridColumns;
   const { t } = useTranslation();
   const logos = useAppLogos(apps, allowLookup);
 
@@ -47,7 +51,7 @@ export function AppUsageGrid({
 
   const total = top.reduce((sum, app) => sum + app.durationSeconds, 0);
   const max = top[0]?.durationSeconds ?? 1;
-  const cellWidth = `${100 / columns}%` as const;
+  const cellWidth = `${100 / columnCount}%` as const;
 
   return (
     <View style={styles.grid}>

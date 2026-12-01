@@ -281,7 +281,16 @@
     "deleteTitle": "Hesabı sil",
     "deleteBody": "Bu işlem geri alınamaz: kullanım geçmişi, limitler, odak oturumları, XP ve başarımlar silinir.",
     "deleteConfirm": "Kalıcı olarak sil",
-    "deleteError": "Hesap silinemedi. Tekrar deneyin."
+    "deleteError": "Hesap silinemedi. Tekrar deneyin.",
+    "cloudPending": "{{count}} kayıt yedeklenmeyi bekliyor",
+    "reminder": "Günlük hatırlatma",
+    "reminderDenied": "Bildirim izni verilmedi. Sistem ayarlarından izin verebilirsiniz.",
+    "reminderUnsupported": "Bu platformda yerel bildirim desteklenmiyor.",
+    "reminderError": "Hatırlatma kurulamadı.",
+    "reminderOn": "Her gün {{time}} · yalnızca cihazda",
+    "reminderOff": "Kapalı · isterseniz her gün hatırlatırız",
+    "reminderTitle": "Günün özetine bak",
+    "reminderBody": "Bugünkü ekran süreni ve hedefini görmek için uygulamayı aç."
   },
   "limits": {
     "title": "Uygulama kilitleri",
@@ -329,7 +338,23 @@
     "exportDownloaded": "Dosya indirildi. Veriler yalnızca cihazında kaldı.",
     "exportShared": "Paylaşım sayfası açıldı.",
     "exportEmpty": "Dışa aktarılacak gün verisi yok.",
-    "exportFailed": "Bu ortamda dosya paylaşımı desteklenmiyor."
+    "exportFailed": "Bu ortamda dosya paylaşımı desteklenmiyor.",
+    "pdfTitle": "Dijital Gardiyan — Kullanım raporu",
+    "pdfPeriod": "Dönem",
+    "pdfGenerated": "Oluşturulma",
+    "pdfFooter": "Bu rapor cihazda oluşturuldu; veriler sunucuya gönderilmedi.",
+    "exportPdf": "PDF olarak paylaş",
+    "days": "Gün",
+    "app": "Uygulama",
+    "duration": "Süre",
+    "share": "Pay",
+    "dailyAverage": "Günlük ortalama",
+    "serverTitle": "Sunucudaki haftalık özet",
+    "serverDays": "{{met}}/{{tracked}} gün hedefte",
+    "serverScore": "Puan",
+    "serverImproved": "Geçen haftaya göre daha iyi",
+    "serverSealed": "Pazartesi cron göreviyle kaydedildi",
+    "serverLive": "Hafta sürüyor, canlı hesaplanıyor"
   },
   "premium": {
     "title": "Premium",

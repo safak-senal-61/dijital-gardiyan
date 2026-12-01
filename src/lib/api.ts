@@ -45,6 +45,22 @@ export type ApiFocusSession = {
 };
 export type ApiSession = { token: string; expiresAt: string | null; user: ApiUser };
 
+/** Sunucunun cron ile ürettiği haftalık özet (uydurma alan yok). */
+export type ApiWeeklySummary = {
+  weekStart: string;
+  weekEnd: string;
+  daysTracked: number;
+  daysGoalMet: number;
+  totalSeconds: number;
+  averageSeconds: number;
+  goalSeconds: number;
+  bestDay: { date: string; totalSeconds: number } | null;
+  worstDay: { date: string; totalSeconds: number } | null;
+  improved: boolean;
+  score: number;
+  parts: { goals: number; focus: number; tasks: number; improvement: number };
+};
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -110,6 +126,12 @@ export const api = {
   lookupAppCatalog: (token: string, query: string, packageId?: string) =>
     request<{ match: { name: string; artworkUrl: string | null; bundleId: string | null } | null; cached?: boolean }>(
       `/v1/apps/lookup?q=${encodeURIComponent(query)}${packageId ? `&package=${encodeURIComponent(packageId)}` : ''}`,
+      auth(token),
+    ),
+
+  weeklySummary: (token: string, week?: string) =>
+    request<{ summary: ApiWeeklySummary; complete: boolean; sealedByCron: boolean }>(
+      `/v1/summary/weekly${week ? `?week=${encodeURIComponent(week)}` : ''}`,
       auth(token),
     ),
 

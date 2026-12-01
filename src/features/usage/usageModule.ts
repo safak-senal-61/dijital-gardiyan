@@ -10,7 +10,7 @@ import type { AppUsageEntry, DayUsage, UsagePermissionStatus } from './types';
 type UsageStatsNativeModule = {
   getPermissionStatus(): Promise<UsagePermissionStatus>;
   requestUsagePermission(): Promise<void>;
-  getInstalledApps(): Promise<{ appIdentifier: string; displayName: string }[]>;
+  getInstalledApps(): Promise<{ appIdentifier: string; displayName: string; iconUri?: string | null }[]>;
   getTodayUsage(): Promise<DayUsage>;
   getUsageByDate(date: string): Promise<DayUsage>;
   getWeeklyUsage(): Promise<DayUsage[]>;
@@ -35,7 +35,7 @@ export async function requestUsagePermission(): Promise<boolean> {
   return (await native.getPermissionStatus()) === 'granted';
 }
 
-export async function getInstalledApps(): Promise<{ appIdentifier: string; displayName: string }[]> {
+export async function getInstalledApps(): Promise<{ appIdentifier: string; displayName: string; iconUri?: string | null }[]> {
   if (!native) return [];
   return native.getInstalledApps();
 }

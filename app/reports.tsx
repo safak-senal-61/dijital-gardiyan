@@ -16,6 +16,8 @@ import { AppUsageRow, DemoTag, EmptyState } from '@/components/layout/Bits';
 import { TabBarOverlay } from '@/components/layout/TabBarOverlay';
 import { Screen, SectionTitle, StatList } from '@/components/layout/Screen';
 import { byCategory, totalSeconds, weeklyAverage } from '@/features/usage/analytics';
+import { buildReportHtml, exportReportPdf } from '@/features/reports/pdf';
+import { useServerWeeklySummary } from '@/features/reports/useServerWeeklySummary';
 import { buildUsageCsv, exportUsageCsv } from '@/features/usage/exportCsv';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatDuration } from '@/lib/format';
@@ -33,6 +35,8 @@ export default function ReportsScreen() {
   const goalSeconds = useSettingsStore((s) => s.dailyGoalSeconds);
   const [range, setRange] = useState<(typeof ranges)[number]>('week');
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'downloaded' | 'shared' | 'unsupported' | 'empty'>('idle');
+  const serverWeekly = useServerWeeklySummary();
+  const [pdfState, setPdfState] = useState<'idle' | 'busy' | 'shared' | 'saved' | 'empty' | 'error'>('idle');
 
   const onExport = async () => {
     if (usage.week.length === 0) {
@@ -47,6 +51,35 @@ export default function ReportsScreen() {
     } catch {
       setExportState('unsupported');
     }
+  };
+
+  const onExportPdf = async () => {
+    if (usage.week.length === 0) {
+      setPdfState('empty');
+      return;
+    }
+    setPdfState('busy');
+    const html = buildReportHtml(usage.week, {
+      goalSeconds,
+      locale,
+      generatedAt: new Date(),
+      labels: {
+        title: t('reports.pdfTitle'),
+        period: t('reports.pdfPeriod'),
+        generated: t('reports.pdfGenerated'),
+        total: t('reports.weekTotal'),
+        dailyAverage: t('reports.dailyAverage'),
+        goal: t('home.goal'),
+        days: t('reports.days'),
+        app: t('reports.app'),
+        duration: t('reports.duration'),
+        share: t('reports.share'),
+        empty: t('reports.exportEmpty'),
+        footer: t('reports.pdfFooter'),
+      },
+    });
+    const result = await exportReportPdf(html);
+    setPdfState(result.status === 'shared' ? 'shared' : result.status === 'saved' ? 'saved' : result.status === 'unsupported' ? 'error' : 'error');
   };
 
   const weekTotal = usage.week.reduce((sum, day) => sum + totalSeconds(day), 0);
@@ -115,6 +148,24 @@ export default function ReportsScreen() {
           disabled={exportState === 'busy'}
           fullWidth
         />
+        <SketchButton
+          label={pdfState === 'busy' ? t('reports.exporting') : t('reports.exportPdf')}
+          variant="outline"
+          icon="document"
+          onPress={() => void onExportPdf()}
+          loading={pdfState === 'busy'}
+          disabled={pdfState === 'busy'}
+          fullWidth
+        />
+        {pdfState !== 'idle' && pdfState !== 'busy' ? (
+          <Text style={[design.type.caption, { color: design.colors.inkSoft, textAlign: 'center' }]}>
+            {pdfState === 'empty'
+              ? t('reports.exportEmpty')
+              : pdfState === 'error'
+                ? t('reports.exportFailed')
+                : t('reports.exportShared')}
+          </Text>
+        ) : null}
         {exportState !== 'idle' && exportState !== 'busy' ? (
           <Text style={[design.type.caption, { color: design.colors.inkSoft, textAlign: 'center' }]}>
             {exportState === 'downloaded'
@@ -161,6 +212,31 @@ export default function ReportsScreen() {
               { label: t('home.streak'), value: `${usage.streak}`, tone: 'lavender' },
             ]}
           />
+
+          {serverWeekly && serverWeekly.summary.daysTracked > 0 ? (
+            <SketchCard tone="sky" padding={14} seed={257} style={{ marginTop: 10 }}>
+              <View style={styles.heroRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[design.type.label, { color: design.colors.inkSoft }]}>{t('reports.serverTitle')}</Text>
+                  <Text style={[design.type.heading, { color: design.colors.ink }]}>
+                    {t('reports.serverScore')}: {serverWeekly.summary.score}
+                  </Text>
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                    {t('reports.serverDays', {
+                      met: serverWeekly.summary.daysGoalMet,
+                      tracked: serverWeekly.summary.daysTracked,
+                    })}
+                  </Text>
+                </View>
+                {serverWeekly.summary.improved ? (
+                  <SketchBadge label={t('reports.serverImproved')} tone="mint" icon="calendar" />
+                ) : null}
+              </View>
+              <Text style={[design.type.caption, { color: design.colors.inkFaint, marginTop: 6 }]}>
+                {serverWeekly.sealedByCron ? t('reports.serverSealed') : t('reports.serverLive')}
+              </Text>
+            </SketchCard>
+          ) : null}
 
           <SectionTitle>{t('reports.chart')}</SectionTitle>
           <SketchCard tone="plain" padding={14} seed={241}>

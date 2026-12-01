@@ -47,11 +47,20 @@ export type SketchIconName =
   | 'apps'
   | 'hourglass'
   | 'refresh'
-  | 'coffee-cup';
+  | 'coffee-cup'
+  | 'document';
 
 type Glyph = { paths: string[]; circles?: { cx: number; cy: number; r: number }[]; fills?: string[] };
 
 const glyphs: Record<SketchIconName, Glyph> = {
+  document: {
+    paths: [
+      'M7.2 3.6 Q7 3.2 7.6 3.2 L14.2 3.3 L18 7.2 L17.9 20.3 Q17.9 20.8 17.3 20.8 L7.4 20.7 Q6.9 20.7 6.9 20.1 L7 3.9',
+      'M14.1 3.4 L14 7.4 L17.8 7.3',
+      'M9.2 11.2 L15.4 11.3',
+      'M9.2 14.4 L15.4 14.5',
+    ],
+  },
   home: {
     paths: [
       'M4.2 11.4 L11.6 4.4 Q12 4 12.5 4.5 L19.9 11.6',

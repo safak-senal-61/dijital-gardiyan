@@ -1,10 +1,11 @@
 import React, { type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { SketchBackground, SketchCard } from '@/components/hand-drawn';
 import { squiggle } from '@/design-system/pencil';
+import { breakpointFor } from '@/design-system/breakpoints';
 import { pastelColor, useDesign } from '@/design-system/theme';
 
 type ScreenProps = {
@@ -19,11 +20,17 @@ type ScreenProps = {
 /** Her ekranın zemini: kâğıt + güvenli alan + kaydırma kabı. */
 export function Screen({ children, scroll = true, grid = false, contentStyle, tabBarSpace = false }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // Geniş ekranda içerik ortalanır ve okunabilir genişlikte kalır.
+  const { contentMaxWidth } = breakpointFor(width);
+  const columnStyle: ViewStyle = { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center' };
 
   if (!scroll) {
     return (
       <SketchBackground grid={grid} style={styles.fill}>
-        <View style={[styles.fill, { paddingTop: insets.top }, contentStyle]}>{children}</View>
+        <View style={[styles.fill, { paddingTop: insets.top }, contentStyle]}>
+          <View style={[styles.fill, columnStyle]}>{children}</View>
+        </View>
       </SketchBackground>
     );
   }
@@ -42,7 +49,7 @@ export function Screen({ children, scroll = true, grid = false, contentStyle, ta
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        {children}
+        <View style={columnStyle}>{children}</View>
       </ScrollView>
     </SketchBackground>
   );

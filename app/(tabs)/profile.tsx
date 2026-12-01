@@ -17,6 +17,7 @@ import {
 import { ListRow } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsageSync } from '@/features/cloud/useUsageSync';
+import { cancelReminder, scheduleDailyReminder } from '@/features/notifications/reminders';
 import { clearApiSession, useSession } from '@/features/cloud/useSession';
 import { useFocusStore } from '@/features/focus/useFocusStore';
 import { useXp } from '@/features/gamification/useXp';
@@ -36,6 +37,10 @@ export default function ProfileScreen() {
   const {
     theme,
     setTheme,
+    reminderEnabled,
+    reminderHour,
+    reminderMinute,
+    setReminder,
     language,
     setLanguage,
     dailyGoalSeconds,
@@ -53,8 +58,30 @@ export default function ProfileScreen() {
   const cloudSync = useUsageSync(usage.week);
 
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [reminderState, setReminderState] = useState<'idle' | 'busy' | 'denied' | 'unsupported' | 'error'>('idle');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteState, setDeleteState] = useState<'idle' | 'busy' | 'error'>('idle');
+
+  const toggleReminder = async (next: boolean) => {
+    if (!next) {
+      setReminder(next);
+      setReminderState('idle');
+      await cancelReminder();
+      return;
+    }
+    setReminderState('busy');
+    const result = await scheduleDailyReminder(reminderHour, reminderMinute, {
+      title: t('profile.reminderTitle'),
+      body: t('profile.reminderBody'),
+    });
+    if (result.status === 'scheduled') {
+      setReminder(true);
+      setReminderState('idle');
+      return;
+    }
+    setReminder(false);
+    setReminderState(result.status === 'denied' ? 'denied' : result.status === 'unsupported' ? 'unsupported' : 'error');
+  };
 
   const handleExport = async () => {
     if (session.status !== 'signed_in' || session.source !== 'api' || !session.accessToken) {
@@ -219,7 +246,11 @@ export default function ProfileScreen() {
         <ListRow
           icon="share"
           title={t('profile.cloud')}
-          subtitle={cloudSync.message}
+          subtitle={
+            cloudSync.pending > 0
+              ? `${cloudSync.message} · ${t('profile.cloudPending', { count: cloudSync.pending })}`
+              : cloudSync.message
+          }
           onPress={cloudSync.run}
         />
         <SketchDivider style={{ marginVertical: 4 }} />
@@ -244,7 +275,30 @@ export default function ProfileScreen() {
           onPress={() => setDeleteOpen(true)}
         />
         <SketchDivider style={{ marginVertical: 4 }} />
-        <ListRow icon="lock" title={t('profile.notifications')} subtitle={t('profile.notificationsUnavailable')} />
+        <ListRow
+          icon="bell"
+          title={t('profile.reminder')}
+          subtitle={
+            reminderState === 'busy'
+              ? t('common.loading')
+              : reminderState === 'denied'
+                ? t('profile.reminderDenied')
+                : reminderState === 'unsupported'
+                  ? t('profile.reminderUnsupported')
+                  : reminderState === 'error'
+                    ? t('profile.reminderError')
+                    : reminderEnabled
+                      ? t('profile.reminderOn', { time: `${String(reminderHour).padStart(2, '0')}:${String(reminderMinute).padStart(2, '0')}` })
+                      : t('profile.reminderOff')
+          }
+          right={
+            <SketchSwitch
+              value={reminderEnabled}
+              label={t('profile.reminder')}
+              onChange={(next) => void toggleReminder(next)}
+            />
+          }
+        />
       </SketchCard>
 
       <View style={{ marginTop: 18, gap: 10 }}>

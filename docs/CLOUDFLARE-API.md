@@ -52,6 +52,7 @@ Kod `workers/api/` altındadır; harici paket bağımlılığı yoktur (Web Cryp
 | POST | `/v1/challenges/{id}/leave` | Ayrılır (kurucu ayrılamaz) |
 | GET | `/v1/apps/lookup?q&package` | Uygulama adı → gerçek ad + logo (D1'de 7 gün önbellek, Apple 429'unda 502 `catalog_unavailable`) |
 | GET | `/v1/me/export` | Kullanıcının tüm verisi tek JSON'da |
+| GET | `/v1/summary/weekly?week` | Haftalık özet (gün sayısı, hedef günleri, puan); cron kaydı varsa `sealedByCron: true` |
 | GET | `/v1/healthz` | Sağlık + D1 kontrolü |
 
 Yanıtlar JSON'dur; hatalar `{ "error": "kod", "message": "açıklama" }` biçiminde
@@ -117,8 +118,23 @@ npm run api:dev          # http://127.0.0.1:8787
   arayüzde yok).
 - E-posta doğrulama ve parola sıfırlama **yok**; e-posta gönderimi için ayrı bir
   servis (Resend vb.) bağlanması gerekir.
-- Hız sınırlama (rate limit) henüz yok; Cloudflare Rate Limiting kuralları
-  panodan eklenmeli.
+- Hız sınırlama Worker'ın içinde: IP + uç sınıfı başına D1 sayaçları
+  (`rate_limits` tablosu, sabit pencere). Aşıldığında `429` + `retry-after`
+  ve `x-ratelimit-remaining: 0` döner. D1'e yazılamazsa istek engellenmez
+  (fail-open) ve durum loglanır.
+
+| Sınıf | Kapsam | Sınır |
+| --- | --- | --- |
+| `login` | `POST /v1/auth/login` | 10 / 60 sn |
+| `auth` | kayıt, çıkış, diğer kimlik uçları | 30 / 60 sn |
+| `catalog` | `/v1/apps/lookup` | 30 / 60 sn |
+| `write` | POST/DELETE uçları | 120 / 60 sn |
+| `read` | GET uçları | 300 / 60 sn |
+
+- **Cron:** `[triggers] crons = ["0 6 * * 1"]` (pazartesi 06:00 UTC / 09:00
+  İstanbul). Her çalışmada geçen haftanın özeti `weekly_summaries` tablosuna
+  yazılır, en az 5 gün ölçüm ve 5 gün hedef tutan kullanıcıya 60 XP verilir
+  (`xp_ledger` benzersiz indeksi tekrarı engeller).
 - Odak dakikası artık **sunucuda doğrulanıyor**: oturum bitişinde bildirilen süre,
   oturumun başlangıcından bu yana geçen gerçek zamandan (120 sn saat payı dışında)
   uzun olamaz; XP dakika başına 1'dir ve oturum başına bir kez yazılır.
@@ -168,11 +184,17 @@ Betik 64 kontrol çalıştırır ve oluşturduğu test hesaplarını sonunda sil
 - veri dışa aktarma: `GET /v1/me/export` 200 ve `exportedAt, account, dailyUsage, appUsage, limits, focusSessions, xpLedger, achievements` alanları
 - çıkış sonrası 401, hesap silme sonrası 401 ve silinen hesapla giriş 401
 
-**Yerelde (`wrangler dev --local`, gerçek D1):** aynı akışlar ilk geliştirmede
-tek tek denendi; 61 birim testi (`npm test`) ve `tsc --noEmit` temiz.
+- haftalık özet: jetonsuz 401, geçersiz `week` 400, gerçek kullanım sonrası
+  `daysTracked/daysGoalMet/score` döndü (`improved` önceki haftayla karşılaştı)
+- hız sınırlama: 30 paralel giriş denemesinin ardından `429` + `retry-after`
+  görüldü, pencere dolunca istekler yeniden geçti
 
-Doğrulanmayanlar: e-posta gönderimi, hız sınırlama, mağaza derlemeleri,
-özel alan adı (`ALLOWED_ORIGINS` hâlâ `*`).
+**Yerelde (`wrangler dev --local`, gerçek D1):** aynı akışlar ilk geliştirmede
+tek tek denendi; 99 birim testi (`npm test`) ve `tsc --noEmit` temiz.
+
+Doğrulanmayanlar: e-posta gönderimi, mağaza derlemeleri, özel alan adı
+(`ALLOWED_ORIGINS` hâlâ `*`), cron görevinin zamanlanmış ilk çalışması
+(uç nokta ve iş mantığı canlı doğrulandı; takvim tetiklemesi pazartesi).
 
 Uygulama kataloğu (`GET /v1/apps/lookup`) Apple'ın herkese açık iTunes Search
 API'sini kullanır. Cloudflare'in paylaşılan çıkış IP'leri Apple tarafından sık

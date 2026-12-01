@@ -3,6 +3,8 @@
 Kullanım: python3 scripts/live-smoke.py
 Test hesapları sonunda silinir; kalıcı veri bırakmaz.
 """
+import time
+import datetime
 import json, urllib.request, urllib.error, random, string, datetime
 
 import os
@@ -32,6 +34,17 @@ sfx = "".join(random.choice(string.ascii_lowercase + string.digits) for _ in ran
 e1, u1 = f"smoke{sfx}a@example.com", f"smoke{sfx}a"
 e2, u2 = f"smoke{sfx}b@example.com", f"smoke{sfx}b"
 print("healthz")
+def wait_auth_window():
+    """Onceki calismadan kalan hiz siniri penceresini bekler."""
+    code, body, headers = req("POST", "/v1/auth/login", {"email": "yok@ornek.dev", "password": "Yanlis1234!"})
+    if code != 429:
+        return
+    wait = int(headers.get("retry-after") or 30)
+    print(f"  hiz siniri penceresi bekleniyor: {wait} sn")
+    time.sleep(min(90, wait + 1))
+
+
+wait_auth_window()
 c, j, h = req("GET", "/healthz"); check("healthz 200 + db ok", c == 200 and j.get("db") == "ok", (c, j))
 
 print("kimlik")
@@ -225,6 +238,24 @@ if c == 200:
         check(f"disa aktarmada {key} alani", key in j, list(j.keys()))
     check("disa aktarma kullanici adini tasir", (j.get("account") or {}).get("username") == u1, j.get("account"))
 
+print("haftalik ozet")
+c, j, _ = req("GET", "/v1/summary/weekly")
+check("jetonsuz haftalik ozet 401", c == 401, (c, j))
+c, j, _ = req("GET", "/v1/summary/weekly?week=2026-13-01", token=t1)
+check("gecersiz hafta 400", c == 400, (c, j))
+c, j, _ = req("GET", "/v1/summary/weekly", token=t1)
+summary = (j or {}).get("summary") or {}
+check("haftalik ozet 200", c == 200 and isinstance(summary, dict), (c, j))
+check("ozet gun sayisini tasir", isinstance(summary.get("daysTracked"), int), summary)
+check("ozet hedef gunlerini tasir", isinstance(summary.get("daysGoalMet"), int), summary)
+check("ozet puan ve alt bilesenler", isinstance(summary.get("score"), (int, float)) and isinstance(summary.get("parts"), dict), summary)
+try:
+    week_start_weekday = datetime.date.fromisoformat(str(summary.get("weekStart"))).weekday()
+except ValueError:
+    week_start_weekday = -1
+check("ozet hafta araligi pazartesi baslar", week_start_weekday == 0, summary.get("weekStart"))
+check("ozet cron kaydi alanini tasir", "sealedByCron" in (j or {}) and "complete" in (j or {}), list((j or {}).keys()))
+
 print("oturum iptali / silme")
 c, j, _ = req("POST", "/v1/auth/logout", {}, token=t1)
 check("logout 200", c in (200, 204), (c, j))
@@ -241,5 +272,21 @@ if c == 200:
 c, j, _ = req("POST", "/v1/auth/login", {"email": e1, "password": "Parola1234!"})
 if c == 200:
     req("DELETE", "/v1/me", token=j.get("token")); print("  temizlik: test hesabi silindi")
+
+print("hiz sinirlama")
+from concurrent.futures import ThreadPoolExecutor
+
+
+def burst(_):
+    return req("POST", "/v1/auth/login", {"email": "yok@ornek.dev", "password": "Yanlis1234!"})
+
+
+with ThreadPoolExecutor(max_workers=12) as pool:
+    results = list(pool.map(burst, range(30)))
+codes = [r[0] for r in results]
+limited = [r for r in results if r[0] == 429]
+check("parola denemeleri 429 ile sinirlandi", len(limited) >= 5, codes)
+check("429 yaniti retry-after basligi tasir", bool(limited) and limited[0][2].get("retry-after") is not None, (limited[0][2] if limited else {}))
+check("429 govdesi rate_limited", bool(limited) and limited[0][1].get("error") == "rate_limited", (limited[0][1] if limited else {}))
 
 print(f"\nSONUC: {ok} gecti, {fail} basarisiz")

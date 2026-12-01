@@ -281,7 +281,16 @@
     "deleteTitle": "Delete account",
     "deleteBody": "This cannot be undone: usage history, limits, focus sessions, XP and achievements are removed.",
     "deleteConfirm": "Delete permanently",
-    "deleteError": "Could not delete the account. Try again."
+    "deleteError": "Could not delete the account. Try again.",
+    "cloudPending": "{{count}} items waiting to sync",
+    "reminder": "Daily reminder",
+    "reminderDenied": "Notification permission was not granted. You can allow it in system settings.",
+    "reminderUnsupported": "Local notifications are not supported on this platform.",
+    "reminderError": "Could not schedule the reminder.",
+    "reminderOn": "Every day at {{time}} · on this device only",
+    "reminderOff": "Off · we can remind you daily",
+    "reminderTitle": "Check today’s summary",
+    "reminderBody": "Open the app to see your screen time and goal."
   },
   "limits": {
     "title": "App locks",
@@ -329,7 +338,23 @@
     "exportDownloaded": "File downloaded. Your data never left the device.",
     "exportShared": "Share sheet opened.",
     "exportEmpty": "There is no day data to export.",
-    "exportFailed": "File sharing is not supported in this environment."
+    "exportFailed": "File sharing is not supported in this environment.",
+    "pdfTitle": "Digital Guardian — Usage report",
+    "pdfPeriod": "Period",
+    "pdfGenerated": "Generated",
+    "pdfFooter": "This report was built on your device; no data was uploaded.",
+    "exportPdf": "Share as PDF",
+    "days": "Day",
+    "app": "App",
+    "duration": "Duration",
+    "share": "Share",
+    "dailyAverage": "Daily average",
+    "serverTitle": "Weekly summary on the server",
+    "serverDays": "{{met}}/{{tracked}} days on goal",
+    "serverScore": "Score",
+    "serverImproved": "Better than last week",
+    "serverSealed": "Saved by the Monday cron job",
+    "serverLive": "Week in progress, calculated live"
   },
   "premium": {
     "title": "Premium",

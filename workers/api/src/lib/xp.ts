@@ -11,6 +11,8 @@ export const MAX_LEVEL = 50;
 export const XP_REWARDS = {
   goalMet: 25,
   allDayUnderHalf: 15,
+  /** Haftayı en az 5 gün hedefle kapatmak (cron verir). */
+  weekGoal: 60,
 } as const;
 
 export type LevelInfo = { level: number; remaining: number; progress: number; isMax: boolean };

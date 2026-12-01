@@ -18,6 +18,10 @@ type SettingsState = {
   demoMode: boolean;
   /** Simgesi olmayan uygulamalar için ad + logoyu Apple kataloğundan çek. */
   logoLookup: boolean;
+  /** Günlük yerel hatırlatma açık mı. */
+  reminderEnabled: boolean;
+  reminderHour: number;
+  reminderMinute: number;
   setOnboarded: (value: boolean) => void;
   setTheme: (theme: ThemeName) => void;
   setLanguage: (language: Language) => void;
@@ -25,6 +29,7 @@ type SettingsState = {
   setDefaultFocusMinutes: (minutes: number) => void;
   setDemoMode: (value: boolean) => void;
   setLogoLookup: (value: boolean) => void;
+  setReminder: (enabled: boolean, hour?: number, minute?: number) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -37,6 +42,9 @@ export const useSettingsStore = create<SettingsState>()(
       defaultFocusMinutes: 25,
       demoMode: true,
       logoLookup: true,
+      reminderEnabled: false,
+      reminderHour: 21,
+      reminderMinute: 0,
       setOnboarded: (hasOnboarded) => set({ hasOnboarded }),
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
@@ -44,6 +52,12 @@ export const useSettingsStore = create<SettingsState>()(
       setDefaultFocusMinutes: (defaultFocusMinutes) => set({ defaultFocusMinutes }),
       setDemoMode: (demoMode) => set({ demoMode }),
       setLogoLookup: (logoLookup) => set({ logoLookup }),
+      setReminder: (reminderEnabled, reminderHour, reminderMinute) =>
+        set((state) => ({
+          reminderEnabled,
+          reminderHour: reminderHour ?? state.reminderHour,
+          reminderMinute: reminderMinute ?? state.reminderMinute,
+        })),
     }),
     {
       name: 'gardiyan-settings-v1',
@@ -56,6 +70,9 @@ export const useSettingsStore = create<SettingsState>()(
         defaultFocusMinutes,
         demoMode,
         logoLookup,
+        reminderEnabled,
+        reminderHour,
+        reminderMinute,
       }) => ({
         hasOnboarded,
         theme,
@@ -64,6 +81,9 @@ export const useSettingsStore = create<SettingsState>()(
         defaultFocusMinutes,
         demoMode,
         logoLookup,
+        reminderEnabled,
+        reminderHour,
+        reminderMinute,
       }),
     },
   ),

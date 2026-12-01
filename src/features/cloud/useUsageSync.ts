@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/store/useSettingsStore';
 
 import type { DayUsage } from '@/features/usage/types';
 
+import { queueDays, useSyncQueue } from './useSyncQueue';
 import { syncAppUsage, syncDailyUsage } from './usageSync';
 
 type Phase = 'idle' | 'busy' | 'done' | 'empty' | 'signed_out' | 'not_configured' | 'error' | 'demo';
@@ -21,6 +22,7 @@ export function useUsageSync(days: readonly DayUsage[]) {
   const [count, setCount] = useState(0);
   const [appCount, setAppCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const offline = useSyncQueue(!demoMode);
 
   const run = useCallback(async () => {
     if (demoMode) {
@@ -36,11 +38,26 @@ export function useUsageSync(days: readonly DayUsage[]) {
       setAppCount(appsResult.status === 'synced' ? appsResult.count : 0);
       setCount(result.count);
       setPhase('done');
+      void offline.flush();
       return;
     }
-    if (result.status === 'error') setError(result.message);
+    if (result.status === 'error') {
+      // Ağ ya da sunucu hatası: gün kaybolmasın, kuyruğa al ve sonra dene.
+      setError(result.message);
+      await queueDays(
+        days.map((day) => ({
+          date: day.date,
+          totalSeconds: Math.round(day.totalSeconds),
+          apps: day.apps
+            .filter((app) => app.durationSeconds > 0 && app.appIdentifier.length > 0)
+            .map((app) => ({ id: app.appIdentifier, name: app.displayName, seconds: Math.round(app.durationSeconds) })),
+        })),
+        goalSeconds,
+      );
+      await offline.refresh();
+    }
     setPhase(result.status);
-  }, [days, demoMode, goalSeconds]);
+  }, [days, demoMode, goalSeconds, offline]);
 
   const message = (() => {
     switch (phase) {
@@ -63,5 +80,5 @@ export function useUsageSync(days: readonly DayUsage[]) {
     }
   })();
 
-  return { message, run, busy: phase === 'busy' };
+  return { message, run, busy: phase === 'busy', pending: offline.pending };
 }

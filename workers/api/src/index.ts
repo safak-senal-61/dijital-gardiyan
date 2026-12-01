@@ -15,6 +15,15 @@ import { dayDiff, isIsoDate, levelFromXp, weekStartOf, weeklyScore, XP_REWARDS }
 import { ACHIEVEMENTS, unlockedCodes, type AchievementMetrics } from './lib/achievements';
 import { challengeScore, rankStandings, validateChallenge } from './lib/challenges';
 import { pickBestMatch, upscaleArtwork, type CatalogEntry } from './lib/appCatalog';
+import { bucketFor, clientIp, consume, ruleFor } from './lib/rateLimit';
+import {
+  earnedWeeklyGoal,
+  isWeekComplete,
+  previousWeekStart,
+  summarizeWeek,
+  type WeeklyDay,
+  type WeeklySummary,
+} from './lib/weekly';
 import {
   checkFocusCompletion,
   FOCUS_MAX_SECONDS,
@@ -23,7 +32,7 @@ import {
   goalStreak,
   isValidFocusDuration,
 } from './lib/focus';
-import type { D1Database, Env, UsageRow, UserRow } from './types';
+import type { D1Database, Env, ExecutionContext, UsageRow, UserRow } from './types';
 
 const DAY_SECONDS = 86_400;
 const MAX_LOOKBACK_DAYS = 120;
@@ -347,6 +356,52 @@ async function getXp(request: Request, env: Env): Promise<Response> {
  * XP talebi: istemci miktar göndermez. Sunucu son 7 günün gerçek kullanımına
  * bakar; hedef tutulan her gün için bir kez XP yazar (unique index tekrarı engeller).
  */
+/**
+ * Haftalık özet: cron görevinin yazdığı satır varsa onu, yoksa canlı hesabı
+ * döndürür. Hiçbir sayı istemciden gelmez.
+ */
+async function weeklySummary(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const url = new URL(request.url);
+  const requested = url.searchParams.get('week');
+  if (requested && !isIsoDate(requested)) {
+    throw new HttpError(400, 'invalid_week', 'Hafta tarihi geçersiz');
+  }
+  const today = todayIso();
+  const weekStart = weekStartOf(requested ?? today);
+  const summary = await computeWeeklySummary(env.DB, user.id, weekStart, today);
+
+  const cached = await env.DB.prepare(
+    'SELECT week_start, days_tracked, days_goal_met, total_seconds, average_seconds, goal_seconds, score, improved FROM weekly_summaries WHERE user_id = ? AND week_start = ?',
+  )
+    .bind(user.id, summary.weekStart)
+    .first<{ week_start: string }>();
+
+  return json({ summary, complete: isWeekComplete(summary.weekStart, today), sealedByCron: Boolean(cached) });
+}
+
+async function computeWeeklySummary(
+  db: D1Database,
+  userId: string,
+  weekStart: string,
+  today: string,
+): Promise<WeeklySummary> {
+  const from = previousWeekStart(weekStart);
+  const to = new Date(Date.parse(`${weekStart}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  const { results } = await db
+    .prepare(
+      'SELECT usage_date, total_seconds, goal_seconds FROM daily_usage WHERE user_id = ? AND usage_date >= ? AND usage_date < ? ORDER BY usage_date',
+    )
+    .bind(userId, from, to)
+    .all<WeeklyDay>();
+
+  const rows = results ?? [];
+  // Gelecekteki günler hesaba katılmaz; hafta sürüyorsa özet kısmi olur.
+  const past = rows.filter((day) => day.usage_date <= today);
+  const summary = summarizeWeek(past, weekStart, past);
+  return summary;
+}
+
 async function claimXp(request: Request, env: Env): Promise<Response> {
   const { user } = await requireAuth(request, env);
   const today = todayIso();
@@ -1558,6 +1613,21 @@ export default {
     };
 
     try {
+      // Hız sınırlama: kötüye kullanımı engeller, yanıtta kalan kotayı bildirir.
+      if (path !== '/' && path !== '/healthz') {
+        const bucket = bucketFor(request.method, path);
+        const decision = await consume(env.DB, `${clientIp(request)}:${bucket}`, Date.now(), ruleFor(bucket));
+        if (!decision.allowed) {
+          const limited = json(
+            { error: 'rate_limited', message: 'Çok fazla istek gönderildi, biraz sonra tekrar deneyin' },
+            429,
+          );
+          limited.headers.set('retry-after', String(decision.resetSeconds));
+          limited.headers.set('x-ratelimit-remaining', '0');
+          return withCors(limited);
+        }
+      }
+
       // Yol parametreli uçlar: /v1/challenges/{id} ve /v1/challenges/{id}/join|leave
       const challengeMatch = path.match(/^\/v1\/challenges\/([A-Za-z0-9_-]{8,64})(?:\/(join|leave))?$/);
       if (challengeMatch) {
@@ -1633,6 +1703,8 @@ export default {
           return withCors(await completeFocus(request, env));
         case 'POST /v1/focus/cancel':
           return withCors(await cancelFocus(request, env));
+        case 'GET /v1/summary/weekly':
+          return withCors(await weeklySummary(request, env));
         case 'GET /v1/achievements':
           return withCors(await listAchievements(request, env));
         case 'GET /v1/challenges':
@@ -1646,6 +1718,71 @@ export default {
       return withCors(errorResponse(error, cors));
     }
   },
+
+  /**
+   * Cron: her pazartesi 06:00 UTC'de geçen haftanın özetini yazar ve hak
+   * edilen haftalık XP'yi verir. Aynı hafta ikinci kez işlenirse XP
+   * `xp_ledger` üzerindeki benzersiz indeks sayesinde tekrar yazılmaz.
+   */
+  async scheduled(_controller: unknown, env: Env, ctx: ExecutionContext): Promise<void> {
+    const today = todayIso();
+    const weekStart = previousWeekStart(weekStartOf(today));
+    ctx.waitUntil(runWeeklyJob(env, weekStart, today));
+  },
 };
+
+/** Tüm kullanıcılar için haftalık özet + XP; cron ve testler aynı yolu kullanır. */
+export async function runWeeklyJob(env: Env, weekStart: string, today: string): Promise<{ users: number; summaries: number; xpAwards: number }> {
+  const { results } = await env.DB.prepare('SELECT id FROM users').all<{ id: string }>();
+  const users = results ?? [];
+  let summaries = 0;
+  let xpAwards = 0;
+  const now = new Date().toISOString();
+
+  for (const user of users) {
+    const summary = await computeWeeklySummary(env.DB, user.id, weekStart, today);
+    if (summary.daysTracked === 0) continue;
+
+    await env.DB.prepare(
+      `INSERT INTO weekly_summaries (user_id, week_start, days_tracked, days_goal_met, total_seconds, average_seconds, goal_seconds, score, improved, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, week_start) DO UPDATE SET
+         days_tracked = excluded.days_tracked,
+         days_goal_met = excluded.days_goal_met,
+         total_seconds = excluded.total_seconds,
+         average_seconds = excluded.average_seconds,
+         goal_seconds = excluded.goal_seconds,
+         score = excluded.score,
+         improved = excluded.improved,
+         updated_at = excluded.updated_at`,
+    )
+      .bind(
+        user.id,
+        summary.weekStart,
+        summary.daysTracked,
+        summary.daysGoalMet,
+        summary.totalSeconds,
+        summary.averageSeconds,
+        summary.goalSeconds,
+        summary.score,
+        summary.improved ? 1 : 0,
+        now,
+        now,
+      )
+      .run();
+    summaries += 1;
+
+    if (earnedWeeklyGoal(summary)) {
+      const inserted = await env.DB.prepare(
+        'INSERT OR IGNORE INTO xp_ledger (id, user_id, kind, amount, ref, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+        .bind(uuid(), user.id, 'week_goal', XP_REWARDS.weekGoal, summary.weekStart, now)
+        .run();
+      if ((inserted.meta?.changes ?? 0) > 0) xpAwards += 1;
+    }
+  }
+
+  return { users: users.length, summaries, xpAwards };
+}
 
 export { HttpError };

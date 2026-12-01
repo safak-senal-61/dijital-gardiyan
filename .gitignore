@@ -2,8 +2,10 @@ node_modules/
 .expo/
 dist/
 web-build/
-android/
-ios/
+# Yalnızca kök dizindeki üretilen native projeler yok sayılır;
+# modules/ altındaki native modül kaynakları sürüm kontrolünde kalır.
+/android/
+/ios/
 *.log
 .env
 .DS_Store
