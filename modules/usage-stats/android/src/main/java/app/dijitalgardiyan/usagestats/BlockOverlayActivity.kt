@@ -21,12 +21,10 @@ class BlockOverlayActivity : Activity() {
     renderContent(intent)
   }
 
-  override fun onNewIntent(intent: Intent?) {
+  override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    if (intent != null) {
-      setIntent(intent)
-      renderContent(intent)
-    }
+    setIntent(intent)
+    renderContent(intent)
   }
 
   private fun renderContent(intent: Intent) {
