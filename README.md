@@ -41,7 +41,7 @@ Expo Go **kullanılmaz**: kullanım istatistikleri ve engelleme için native mod
 
 | Alan | Durum |
 | --- | --- |
-| Cloudflare API | **Yayında**: `https://dijital-gardiyan-api.dijital-gardiyan.workers.dev` — Worker + D1 gerçek hesapta çalışıyor, canlı duman testi 34/34 geçti (`python3 scripts/live-smoke.py`). Kurulum ve bilinen sınırlar: [docs/CLOUDFLARE-API.md](./docs/CLOUDFLARE-API.md). |
+| Cloudflare API | **Yayında**: `https://dijital-gardiyan-api.dijital-gardiyan.workers.dev` — Worker + D1 gerçek hesapta çalışıyor; 22 uç nokta (ayarlar, uygulama kullanımı, limitler, odak oturumları, başarımlar, yarışmalar dâhil) ve 64 adımlı canlı duman testi geçti (`python3 scripts/live-smoke.py`). Kurulum ve bilinen sınırlar: [docs/CLOUDFLARE-API.md](./docs/CLOUDFLARE-API.md). |
 | Supabase projesi | İstemci kodu tamam (oturum, XP, yetki, bulut yedeği, arkadaş arama, sıralama). **Anahtarlar bu ortamda yok**; env yoksa uygulama "bağlı değil" der, sahte giriş yapmaz. Kurulum: [docs/SUPABASE-KURULUM.md](./docs/SUPABASE-KURULUM.md). |
 | Google / Apple ile giriş | Yalnızca e-posta + şifre var. |
 | Android / iOS derlemeleri | Bu Linux ortamında Android SDK ve macOS yok; native kod derlenmedi, cihazda doğrulanmadı. |

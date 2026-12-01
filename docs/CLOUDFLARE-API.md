@@ -31,6 +31,24 @@ Kod `workers/api/` altındadır; harici paket bağımlılığı yoktur (Web Cryp
 | GET | `/v1/friends/requests` | Gelen bekleyen istekler |
 | POST | `/v1/friends/accept` | İsteği kabul eder |
 | GET | `/v1/entitlement` | Premium yetkisi (sunucu kaydından) |
+| GET | `/v1/settings` | Kullanıcı ayarları (hedef, dil, tema, bildirim/gizlilik) |
+| POST | `/v1/settings` | Ayar günceller; hedef `profiles` tablosuna da yazılır |
+| POST | `/v1/usage/apps` | Uygulama bazlı günlük kullanım upsert (gün toplamı ≤ 24 saat) |
+| GET | `/v1/usage/apps?from&to` | Uygulama kırılımını okur |
+| GET | `/v1/limits` | Uygulama limitleri |
+| POST | `/v1/limits` | Limit ekler/günceller (60 sn – 24 saat, zamanlama desteği) |
+| DELETE | `/v1/limits?app=` | Limiti siler |
+| GET | `/v1/focus?week` | Haftanın odak oturumları + özet |
+| POST | `/v1/focus/start` | Oturum başlatır (`plannedSeconds`) |
+| POST | `/v1/focus/complete` | Süreyi doğrular, XP'yi sunucuda yazar |
+| POST | `/v1/focus/cancel` | Açık oturumu iptal eder (XP yok) |
+| GET | `/v1/achievements` | Başarım kataloğu + ilerleme + açılma zamanı |
+| GET | `/v1/challenges` | Katıldığın/oluşturduğun yarışmalar |
+| POST | `/v1/challenges` | Yarışma oluşturur (≤ 90 gün, geçmiş bitiş reddedilir) |
+| GET | `/v1/challenges/{id}` | Detay + puan tablosu (üye değilse özet) |
+| POST | `/v1/challenges/{id}/join` | Katılır |
+| POST | `/v1/challenges/{id}/leave` | Ayrılır (kurucu ayrılamaz) |
+| GET | `/v1/healthz` | Sağlık + D1 kontrolü |
 
 Yanıtlar JSON'dur; hatalar `{ "error": "kod", "message": "açıklama" }` biçiminde
 döner. Tüm korumalı uç noktalar `Authorization: Bearer <jwt>` ister.
@@ -97,9 +115,11 @@ npm run api:dev          # http://127.0.0.1:8787
   servis (Resend vb.) bağlanması gerekir.
 - Hız sınırlama (rate limit) henüz yok; Cloudflare Rate Limiting kuralları
   panodan eklenmeli.
-- Odak dakikası ve görev tamamlama istemciden doğrulanamadığı için sıralama
-  puanında 0 sayılır. Kilitleme/odak doğrulaması yapıldığında bu bileşenler
-  sunucuda hesaplanacak.
+- Odak dakikası artık **sunucuda doğrulanıyor**: oturum bitişinde bildirilen süre,
+  oturumun başlangıcından bu yana geçen gerçek zamandan (120 sn saat payı dışında)
+  uzun olamaz; XP dakika başına 1'dir ve oturum başına bir kez yazılır.
+- Görev (task) tamamlama için doğrulanabilir kaynak yok; sıralama ve yarışma
+  puanında görev bileşeni 0 sayılır ve bu yanıtta açıkça yazar.
 
 ## Yayın ortamı
 
@@ -119,11 +139,11 @@ Canlı ortamda uçtan uca duman testi:
 python3 scripts/live-smoke.py            # API_BASE ile başka adres de verilebilir
 ```
 
-Betik 34 kontrol çalıştırır ve oluşturduğu test hesaplarını sonunda siler.
+Betik 64 kontrol çalıştırır ve oluşturduğu test hesaplarını sonunda siler.
 
 ## Doğrulananlar
 
-**Yayında (`scripts/live-smoke.py`, 34/34 geçti):**
+**Yayında (`scripts/live-smoke.py`, 64/64 geçti):**
 
 - `healthz` 200 ve D1 bağlı
 - kayıt, çift kayıt 409, hatalı giriş 401, jetonsuz istek 401, `/v1/me`
@@ -133,18 +153,28 @@ Betik 34 kontrol çalıştırır ve oluşturduğu test hesaplarını sonunda sil
 - arkadaş arama, istek, çift istek 409, gelen istek, kabul
 - sıralama iki kullanıcıyı listeledi, doğrulanmayan bileşen notu yanıtta
 - yetki kaydı, bilinmeyen yol 404, CORS ön kontrolü
+- ayarlar: varsayılan 200, hedef güncelleme profilde göründü, geçersiz hedef/tema 400
+- uygulama kullanımı: iki uygulama yazıldı, gün toplamını aşan veri ve gelecek gün reddedildi, kırılım okundu
+- limitler: kaydetme, listeleme (zamanlama korundu), geçersiz limit 400, silme ve tekrar silmede 404
+- odak: oturum başladı, erken kapanış reddedildi (`duration_exceeds_elapsed`), kısa oturum tamamlandı, aynı oturum ikinci kez 409, bilinmeyen oturum 404, haftalık özet
+- başarımlar: 6 kalem katalog ve kilit alanı
+- yarışmalar: oluşturma, geçersiz tarih 400, katılma, iki kişilik puan tablosu, listede görünme, kurucu ayrılamaz 409, katılımcı ayrılması
 - çıkış sonrası 401, hesap silme sonrası 401 ve silinen hesapla giriş 401
 
 **Yerelde (`wrangler dev --local`, gerçek D1):** aynı akışlar ilk geliştirmede
-tek tek denendi; 35 birim testi (`npm test`) ve `tsc --noEmit` temiz.
+tek tek denendi; 43 birim testi (`npm test`) ve `tsc --noEmit` temiz.
 
 Doğrulanmayanlar: e-posta gönderimi, hız sınırlama, mağaza derlemeleri,
 özel alan adı (`ALLOWED_ORIGINS` hâlâ `*`).
 
-## Token kapsamı uyarısı
+## Token kapsamı
 
-Projeye verilen API token'ı **D1 izni taşımıyor**: `GET /accounts/{id}/d1/database`
-401 döndürüyor. Şema zaten uygulanmış olduğu için yayındaki API çalışıyor, ancak
-yeni migration, `d1 export` yedeği veya veritabanı oluşturma için token'a
-`D1:Edit` (ve okuma için `D1:Read`) eklenmelidir. Workers ve hesap ayarları
-izinleri mevcut.
+Projeye verilen API token'ı artık **D1:Edit** iznini de taşıyor: migration 0002
+canlı veritabanına uygulandı, `GET /accounts/{id}/d1/database` ve `d1 export`
+çalışıyor. Token izinleri: Workers Scripts:Edit, D1:Edit, Account Settings:Read;
+Account ID `fdeda0219ca725d589964f78c55bc48c`.
+
+Token bir sohbet içinde paylaşıldığı için üretim öncesi **döndürülmesi** önerilir
+(Cloudflare → My Profile → API Tokens → Roll). Yeni token `CLOUDFLARE_API_TOKEN`
+ortam değişkeni olarak verilirse `scripts/cf-deploy.sh` hiçbir dosya değişikliği
+gerektirmeden çalışır.

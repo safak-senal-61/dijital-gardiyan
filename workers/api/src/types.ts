@@ -1,6 +1,6 @@
 /** Cloudflare Workers tipleri; ek paket gerektirmemesi için asgari düzeyde tanımlanır. */
 
-export type D1Result<T> = { results?: T[]; success: boolean };
+export type D1Result<T> = { results?: T[]; success: boolean; meta: { changes: number; last_row_id?: number } };
 
 export type D1Statement = {
   bind(...values: unknown[]): D1Statement;

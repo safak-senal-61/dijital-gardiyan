@@ -12,6 +12,16 @@
 import { hashPassword, randomHex, uuid, verifyPassword } from './lib/crypto';
 import { signToken, verifyToken, type TokenClaims } from './lib/jwt';
 import { dayDiff, isIsoDate, levelFromXp, weekStartOf, weeklyScore, XP_REWARDS } from './lib/xp';
+import { ACHIEVEMENTS, unlockedCodes, type AchievementMetrics } from './lib/achievements';
+import { challengeScore, rankStandings, validateChallenge } from './lib/challenges';
+import {
+  checkFocusCompletion,
+  FOCUS_MAX_SECONDS,
+  FOCUS_MIN_SECONDS,
+  focusXp,
+  goalStreak,
+  isValidFocusDuration,
+} from './lib/focus';
 import type { D1Database, Env, UsageRow, UserRow } from './types';
 
 const DAY_SECONDS = 86_400;
@@ -233,6 +243,13 @@ async function deleteMe(request: Request, env: Env): Promise<Response> {
     env.DB.prepare('DELETE FROM friendships WHERE requester_id = ? OR receiver_id = ?').bind(user.id, user.id),
     env.DB.prepare('DELETE FROM subscriptions WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM profiles WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM user_settings WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM app_usage WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM app_limits WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM focus_sessions WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM user_achievements WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM challenge_participants WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM challenges WHERE creator_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
   ]);
@@ -406,11 +423,18 @@ async function leaderboard(request: Request, env: Env): Promise<Response> {
     const days = results ?? [];
     const daysTracked = days.length;
     const daysGoalMet = days.filter((day) => day.total_seconds <= day.goal_seconds).length;
+    const focus = await env.DB.prepare(
+      "SELECT COALESCE(SUM(actual_seconds), 0) AS seconds FROM focus_sessions WHERE user_id = ? AND status = 'completed' AND started_at >= ? AND started_at < ?",
+    )
+      .bind(member.id, `${weekStart}T00:00:00.000Z`, `${weekEnd}T00:00:00.000Z`)
+      .first<{ seconds: number }>();
+    const focusMinutes = Math.floor(Number(focus?.seconds ?? 0) / 60);
+
     const { score, parts } = weeklyScore({
       daysTracked,
       daysGoalMet,
-      focusMinutes: 0, // sunucuda doğrulanmış odak verisi henüz yok
-      tasksDone: 0, // sunucuda doğrulanmış görev verisi henüz yok
+      focusMinutes, // tamamlanmış odak oturumlarından, sunucuda doğrulanır
+      tasksDone: 0, // doğrulanabilir görev kaynağı yok; 0 sayılır
       improved: false,
     });
     entries.push({
@@ -419,6 +443,7 @@ async function leaderboard(request: Request, env: Env): Promise<Response> {
       displayName: member.display_name,
       daysTracked,
       daysGoalMet,
+      focusMinutes,
       score,
       parts,
     });
@@ -429,7 +454,7 @@ async function leaderboard(request: Request, env: Env): Promise<Response> {
     weekStart,
     weekEnd,
     entries: entries.map((entry, index) => ({ ...entry, rank: index + 1 })),
-    note: 'Puan: hedef %40, odak %30, görev %20, gelişim %10. Odak ve görev verisi sunucuda doğrulanana kadar 0 sayılır.',
+    note: 'Puan: hedef %40, odak %30, görev %20, gelişim %10. Odak verisi sunucudaki tamamlanmış oturumlardan gelir; görev verisi doğrulanamadığı için 0 sayılır.',
   });
 }
 
@@ -549,6 +574,794 @@ async function entitlement(request: Request, env: Env): Promise<Response> {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* Ayarlar                                                            */
+/* ------------------------------------------------------------------ */
+
+type SettingsRow = {
+  daily_goal_seconds: number;
+  language: string;
+  theme: string;
+  notifications: string;
+  privacy: string;
+  updated_at: string;
+};
+
+const DEFAULT_SETTINGS = { dailyGoalSeconds: 14_400, language: 'tr', theme: 'dark' } as const;
+const LANGUAGES = ['tr', 'en'];
+const THEMES = ['dark', 'light', 'system'];
+
+const parseStoredJson = (raw: string | null | undefined): Record<string, unknown> => {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+
+/** Bildirim/gizlilik nesnesi: yalnızca boolean değerler, en fazla 20 anahtar. */
+const normalizePrefs = (raw: unknown, field: string): string => {
+  if (raw === undefined) return '{}';
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new HttpError(400, 'invalid_field', `${field} bir nesne olmalı`);
+  }
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length > 20) throw new HttpError(400, 'invalid_field', `${field} en fazla 20 anahtar içerebilir`);
+  const clean: Record<string, boolean> = {};
+  for (const [key, value] of entries) {
+    if (!/^[a-z][a-z0-9_]{0,30}$/.test(key)) throw new HttpError(400, 'invalid_field', `${field}.${key} geçersiz anahtar`);
+    if (typeof value !== 'boolean') throw new HttpError(400, 'invalid_field', `${field}.${key} boolean olmalı`);
+    clean[key] = value;
+  }
+  return JSON.stringify(clean);
+};
+
+async function getSettings(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const row = await env.DB.prepare(
+    'SELECT daily_goal_seconds, language, theme, notifications, privacy, updated_at FROM user_settings WHERE user_id = ?',
+  )
+    .bind(user.id)
+    .first<SettingsRow>();
+
+  if (!row) {
+    return json({ settings: { ...DEFAULT_SETTINGS, notifications: {}, privacy: {}, updatedAt: null }, stored: false });
+  }
+  return json({
+    settings: {
+      dailyGoalSeconds: row.daily_goal_seconds,
+      language: row.language,
+      theme: row.theme,
+      notifications: parseStoredJson(row.notifications),
+      privacy: parseStoredJson(row.privacy),
+      updatedAt: row.updated_at,
+    },
+    stored: true,
+  });
+}
+
+async function updateSettings(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const body = await readJson(request);
+  const current = await env.DB.prepare(
+    'SELECT daily_goal_seconds, language, theme, notifications, privacy, updated_at FROM user_settings WHERE user_id = ?',
+  )
+    .bind(user.id)
+    .first<SettingsRow>();
+
+  const goal = body.dailyGoalSeconds === undefined ? (current?.daily_goal_seconds ?? DEFAULT_SETTINGS.dailyGoalSeconds) : Number(body.dailyGoalSeconds);
+  if (!Number.isFinite(goal) || goal < 600 || goal > DAY_SECONDS) {
+    throw new HttpError(400, 'invalid_goal', 'Günlük hedef 10 dakika ile 24 saat arasında olmalı');
+  }
+  const language = body.language === undefined ? (current?.language ?? DEFAULT_SETTINGS.language) : String(body.language);
+  if (!LANGUAGES.includes(language)) throw new HttpError(400, 'invalid_language', 'Dil tr veya en olmalı');
+  const theme = body.theme === undefined ? (current?.theme ?? DEFAULT_SETTINGS.theme) : String(body.theme);
+  if (!THEMES.includes(theme)) throw new HttpError(400, 'invalid_theme', 'Tema dark, light veya system olmalı');
+
+  const notifications = body.notifications === undefined ? (current?.notifications ?? '{}') : normalizePrefs(body.notifications, 'notifications');
+  const privacy = body.privacy === undefined ? (current?.privacy ?? '{}') : normalizePrefs(body.privacy, 'privacy');
+  const now = new Date().toISOString();
+
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO user_settings (user_id, daily_goal_seconds, language, theme, notifications, privacy, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         daily_goal_seconds = excluded.daily_goal_seconds,
+         language = excluded.language,
+         theme = excluded.theme,
+         notifications = excluded.notifications,
+         privacy = excluded.privacy,
+         updated_at = excluded.updated_at`,
+    ).bind(user.id, Math.round(goal), language, theme, notifications, privacy, now),
+    // Profildeki hedef de aynı kaynaktan güncellenir; iki yerde ayrışma olmaz.
+    env.DB.prepare(
+      `INSERT INTO profiles (user_id, daily_goal_seconds, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET daily_goal_seconds = excluded.daily_goal_seconds, updated_at = excluded.updated_at`,
+    ).bind(user.id, Math.round(goal), now),
+  ]);
+
+  return json({
+    settings: {
+      dailyGoalSeconds: Math.round(goal),
+      language,
+      theme,
+      notifications: parseStoredJson(notifications),
+      privacy: parseStoredJson(privacy),
+      updatedAt: now,
+    },
+    stored: true,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Uygulama bazlı kullanım                                            */
+/* ------------------------------------------------------------------ */
+
+type AppUsageRow = {
+  usage_date: string;
+  app_identifier: string;
+  app_display_name: string;
+  duration_seconds: number;
+};
+
+async function syncAppUsage(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const body = await readJson(request);
+  const rawDays = body.days;
+  if (!Array.isArray(rawDays) || rawDays.length === 0) throw new HttpError(400, 'no_days', 'En az bir gün gönderilmeli');
+  if (rawDays.length > 14) throw new HttpError(400, 'too_many_days', 'Tek istekte en fazla 14 gün');
+
+  const today = todayIso();
+  const now = new Date().toISOString();
+  const statements = [];
+  let saved = 0;
+  let rejected = 0;
+
+  for (const raw of rawDays) {
+    if (!raw || typeof raw !== 'object') {
+      rejected += 1;
+      continue;
+    }
+    const day = raw as Record<string, unknown>;
+    if (!isIsoDate(day.date) || day.date > today || dayDiff(today, day.date) > MAX_LOOKBACK_DAYS) {
+      rejected += 1;
+      continue;
+    }
+    const apps = day.apps;
+    if (!Array.isArray(apps)) {
+      rejected += 1;
+      continue;
+    }
+    if (apps.length > 100) {
+      rejected += 1;
+      continue;
+    }
+    let dayTotal = 0;
+    const dayStatements = [];
+    let dayInvalid = false;
+
+    for (const rawApp of apps) {
+      if (!rawApp || typeof rawApp !== 'object') {
+        dayInvalid = true;
+        break;
+      }
+      const app = rawApp as Record<string, unknown>;
+      const identifier = typeof app.id === 'string' ? app.id.trim() : '';
+      const name = typeof app.name === 'string' ? app.name.trim() : '';
+      const seconds = Number(app.seconds);
+      if (identifier.length < 1 || identifier.length > 120) {
+        dayInvalid = true;
+        break;
+      }
+      if (name.length < 1 || name.length > 80) {
+        dayInvalid = true;
+        break;
+      }
+      if (!Number.isFinite(seconds) || seconds < 0 || seconds > DAY_SECONDS) {
+        dayInvalid = true;
+        break;
+      }
+      dayTotal += Math.round(seconds);
+      if (dayTotal > DAY_SECONDS) {
+        dayInvalid = true;
+        break;
+      }
+      dayStatements.push(
+        env.DB.prepare(
+          `INSERT INTO app_usage (user_id, usage_date, app_identifier, app_display_name, duration_seconds, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(user_id, usage_date, app_identifier) DO UPDATE SET
+             app_display_name = excluded.app_display_name,
+             duration_seconds = excluded.duration_seconds,
+             updated_at = excluded.updated_at`,
+        ).bind(user.id, day.date, identifier, name, Math.round(seconds), now),
+      );
+    }
+
+    if (dayInvalid) {
+      rejected += 1;
+      continue;
+    }
+    statements.push(...dayStatements);
+    saved += 1;
+  }
+
+  if (statements.length) await env.DB.batch(statements);
+  return json({ saved, rejected, apps: statements.length });
+}
+
+async function getAppUsage(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const url = new URL(request.url);
+  const from = url.searchParams.get('from') ?? todayIso();
+  const to = url.searchParams.get('to') ?? from;
+  if (!isIsoDate(from) || !isIsoDate(to) || from > to) throw new HttpError(400, 'invalid_range', 'Tarih aralığı geçersiz');
+  if (dayDiff(to, from) > MAX_LOOKBACK_DAYS) throw new HttpError(400, 'range_too_wide', 'Aralık en fazla 120 gün olabilir');
+
+  const { results } = await env.DB.prepare(
+    `SELECT usage_date, app_identifier, app_display_name, duration_seconds
+       FROM app_usage WHERE user_id = ? AND usage_date BETWEEN ? AND ?
+      ORDER BY usage_date, duration_seconds DESC`,
+  )
+    .bind(user.id, from, to)
+    .all<AppUsageRow>();
+
+  const byDate = new Map<string, { id: string; name: string; seconds: number }[]>();
+  for (const row of results ?? []) {
+    const list = byDate.get(row.usage_date) ?? [];
+    list.push({ id: row.app_identifier, name: row.app_display_name, seconds: row.duration_seconds });
+    byDate.set(row.usage_date, list);
+  }
+  return json({
+    days: [...byDate.entries()].map(([date, apps]) => ({
+      date,
+      apps,
+      totalSeconds: apps.reduce((sum, app) => sum + app.seconds, 0),
+    })),
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Uygulama limitleri                                                 */
+/* ------------------------------------------------------------------ */
+
+const normalizeSchedule = (raw: unknown): string => {
+  if (raw === undefined || raw === null) return '{}';
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'invalid_schedule', 'Zamanlama nesne olmalı');
+  const input = raw as Record<string, unknown>;
+  const out: { days?: number[]; start?: string; end?: string } = {};
+  if (input.days !== undefined) {
+    if (!Array.isArray(input.days) || input.days.length > 7) {
+      throw new HttpError(400, 'invalid_schedule', 'days 0-6 arasında en fazla 7 değer içermeli');
+    }
+    const days = input.days.map((value) => Number(value));
+    if (days.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
+      throw new HttpError(400, 'invalid_schedule', 'days değerleri 0-6 arasında tam sayı olmalı');
+    }
+    out.days = [...new Set(days)].sort((a, b) => a - b);
+  }
+  for (const key of ['start', 'end'] as const) {
+    if (input[key] !== undefined) {
+      const value = String(input[key]);
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new HttpError(400, 'invalid_schedule', `${key} SS:DD biçiminde olmalı`);
+      out[key] = value;
+    }
+  }
+  return JSON.stringify(out);
+};
+
+async function listLimits(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const { results } = await env.DB.prepare(
+    'SELECT id, app_identifier, app_display_name, daily_limit_seconds, schedule, enabled, updated_at FROM app_limits WHERE user_id = ? ORDER BY app_display_name',
+  )
+    .bind(user.id)
+    .all<{
+      id: string;
+      app_identifier: string;
+      app_display_name: string;
+      daily_limit_seconds: number;
+      schedule: string;
+      enabled: number;
+      updated_at: string;
+    }>();
+
+  return json({
+    limits: (results ?? []).map((row) => ({
+      id: row.id,
+      appIdentifier: row.app_identifier,
+      appDisplayName: row.app_display_name,
+      dailyLimitSeconds: row.daily_limit_seconds,
+      schedule: parseStoredJson(row.schedule),
+      enabled: row.enabled === 1,
+      updatedAt: row.updated_at,
+    })),
+  });
+}
+
+async function upsertLimits(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const body = await readJson(request);
+  if (!Array.isArray(body.limits) || body.limits.length === 0) {
+    throw new HttpError(400, 'no_limits', 'En az bir limit gönderilmeli');
+  }
+  if (body.limits.length > 100) throw new HttpError(400, 'too_many_limits', 'Tek istekte en fazla 100 limit');
+
+  const now = new Date().toISOString();
+  const statements = [];
+  let saved = 0;
+
+  for (const raw of body.limits) {
+    if (!raw || typeof raw !== 'object') continue;
+    const limit = raw as Record<string, unknown>;
+    const identifier = typeof limit.appIdentifier === 'string' ? limit.appIdentifier.trim() : '';
+    if (identifier.length < 1 || identifier.length > 120) {
+      throw new HttpError(400, 'invalid_app', 'appIdentifier 1-120 karakter olmalı');
+    }
+    const name = (typeof limit.appDisplayName === 'string' ? limit.appDisplayName.trim() : identifier).slice(0, 80);
+    const seconds = Number(limit.dailyLimitSeconds);
+    if (!Number.isFinite(seconds) || seconds < 60 || seconds > DAY_SECONDS) {
+      throw new HttpError(400, 'invalid_limit', 'Günlük limit 1 dakika ile 24 saat arasında olmalı');
+    }
+    const enabled = limit.enabled === undefined ? true : limit.enabled === true;
+    const schedule = normalizeSchedule(limit.schedule);
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO app_limits (id, user_id, app_identifier, app_display_name, daily_limit_seconds, schedule, enabled, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, app_identifier) DO UPDATE SET
+           app_display_name = excluded.app_display_name,
+           daily_limit_seconds = excluded.daily_limit_seconds,
+           schedule = excluded.schedule,
+           enabled = excluded.enabled,
+           updated_at = excluded.updated_at`,
+      ).bind(uuid(), user.id, identifier, name, Math.round(seconds), schedule, enabled ? 1 : 0, now, now),
+    );
+    saved += 1;
+  }
+
+  if (statements.length) await env.DB.batch(statements);
+  return json({ saved });
+}
+
+async function deleteLimit(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const app = new URL(request.url).searchParams.get('app')?.trim() ?? '';
+  if (!app) throw new HttpError(400, 'missing_app', 'app parametresi gerekli');
+  const result = await env.DB.prepare('DELETE FROM app_limits WHERE user_id = ? AND app_identifier = ?')
+    .bind(user.id, app)
+    .run();
+  if (!result.meta.changes) throw new HttpError(404, 'limit_not_found', 'Bu uygulama için limit yok');
+  return json({ ok: true, deleted: result.meta.changes });
+}
+
+/* ------------------------------------------------------------------ */
+/* Başarımlar                                                         */
+/* ------------------------------------------------------------------ */
+
+async function achievementMetrics(db: D1Database, userId: string): Promise<AchievementMetrics> {
+  const goalCount = await db
+    .prepare('SELECT COUNT(*) AS c FROM daily_usage WHERE user_id = ? AND total_seconds <= goal_seconds')
+    .bind(userId)
+    .first<{ c: number }>();
+
+  const { results: recent } = await db
+    .prepare(
+      'SELECT usage_date AS date, total_seconds AS totalSeconds, goal_seconds AS goalSeconds FROM daily_usage WHERE user_id = ? ORDER BY usage_date DESC LIMIT 60',
+    )
+    .bind(userId)
+    .all<{ date: string; totalSeconds: number; goalSeconds: number }>();
+
+  const focus = await db
+    .prepare(
+      "SELECT COUNT(*) AS sessions, COALESCE(SUM(actual_seconds), 0) AS seconds FROM focus_sessions WHERE user_id = ? AND status = 'completed'",
+    )
+    .bind(userId)
+    .first<{ sessions: number; seconds: number }>();
+
+  return {
+    goalDays: Number(goalCount?.c ?? 0),
+    streak: goalStreak(recent ?? []),
+    focusSessions: Number(focus?.sessions ?? 0),
+    focusMinutes: Math.floor(Number(focus?.seconds ?? 0) / 60),
+  };
+}
+
+/** Açılması gereken başarımları yazar; yeni açılanların kodlarını döner. */
+async function syncAchievements(db: D1Database, userId: string): Promise<string[]> {
+  const metrics = await achievementMetrics(db, userId);
+  const codes = unlockedCodes(metrics);
+  if (!codes.length) return [];
+
+  const existing = await db.prepare('SELECT code FROM user_achievements WHERE user_id = ?').bind(userId).all<{ code: string }>();
+  const owned = new Set((existing.results ?? []).map((row) => row.code));
+  const fresh = codes.filter((code) => !owned.has(code));
+  if (!fresh.length) return [];
+
+  const now = new Date().toISOString();
+  await db.batch(
+    fresh.map((code) =>
+      db.prepare('INSERT OR IGNORE INTO user_achievements (user_id, code, unlocked_at) VALUES (?, ?, ?)').bind(userId, code, now),
+    ),
+  );
+  return fresh;
+}
+
+async function listAchievements(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const metrics = await achievementMetrics(env.DB, user.id);
+  const { results } = await env.DB.prepare('SELECT code, unlocked_at FROM user_achievements WHERE user_id = ?')
+    .bind(user.id)
+    .all<{ code: string; unlocked_at: string }>();
+  const unlockedAt = new Map((results ?? []).map((row) => [row.code, row.unlocked_at]));
+
+  return json({
+    metrics,
+    achievements: ACHIEVEMENTS.map((achievement) => {
+      const value = achievement.progress(metrics);
+      return {
+        code: achievement.code,
+        title: achievement.title,
+        description: achievement.description,
+        icon: achievement.icon,
+        target: achievement.target,
+        progress: Math.min(value, achievement.target),
+        unlockedAt: unlockedAt.get(achievement.code) ?? null,
+      };
+    }),
+    unlockedCount: [...unlockedAt.keys()].length,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Odak oturumları                                                    */
+/* ------------------------------------------------------------------ */
+
+type FocusRow = {
+  id: string;
+  planned_seconds: number;
+  actual_seconds: number;
+  started_at: string;
+  completed_at: string | null;
+  status: string;
+  xp_awarded: number;
+};
+
+const focusDto = (row: FocusRow) => ({
+  id: row.id,
+  plannedSeconds: row.planned_seconds,
+  actualSeconds: row.actual_seconds,
+  startedAt: row.started_at,
+  completedAt: row.completed_at,
+  status: row.status,
+  xpAwarded: row.xp_awarded,
+});
+
+async function startFocus(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const body = await readJson(request);
+  const planned = body.plannedSeconds;
+  if (!isValidFocusDuration(planned)) {
+    throw new HttpError(400, 'invalid_duration', `Planlanan süre ${FOCUS_MIN_SECONDS}-${FOCUS_MAX_SECONDS} saniye arasında olmalı`);
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  // 12 saatten uzun süre "çalışıyor" kalan oturumlar iptal edilir.
+  const staleBefore = new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString();
+  await env.DB.prepare("UPDATE focus_sessions SET status = 'cancelled' WHERE user_id = ? AND status = 'running' AND started_at < ?")
+    .bind(user.id, staleBefore)
+    .run();
+
+  const id = uuid();
+  await env.DB.prepare(
+    "INSERT INTO focus_sessions (id, user_id, planned_seconds, actual_seconds, started_at, completed_at, status, xp_awarded, created_at) VALUES (?, ?, ?, 0, ?, NULL, 'running', 0, ?)",
+  )
+    .bind(id, user.id, Math.round(planned), nowIso, nowIso)
+    .run();
+
+  return json({ session: { id, plannedSeconds: Math.round(planned), startedAt: nowIso, status: 'running', actualSeconds: 0, xpAwarded: 0 } }, 201);
+}
+
+async function completeFocus(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const body = await readJson(request);
+  const sessionId = asString(body.sessionId, 'sessionId', 8, 80);
+  const actual = Number(body.actualSeconds);
+
+  const row = await env.DB.prepare(
+    'SELECT id, planned_seconds, actual_seconds, started_at, completed_at, status, xp_awarded FROM focus_sessions WHERE id = ? AND user_id = ?',
+  )
+    .bind(sessionId, user.id)
+    .first<FocusRow>();
+  if (!row) throw new HttpError(404, 'session_not_found', 'Odak oturumu bulunamadı');
+  if (row.status !== 'running') throw new HttpError(409, 'session_finished', 'Oturum zaten kapanmış');
+
+  const check = checkFocusCompletion(row.started_at, row.planned_seconds, actual, Date.now());
+  if (!check.ok) throw new HttpError(400, check.reason, check.message);
+
+  const xp = focusXp(row.planned_seconds, actual);
+  const now = new Date().toISOString();
+  const before = await totalXp(env.DB, user.id);
+
+  const statements = [
+    env.DB.prepare(
+      "UPDATE focus_sessions SET actual_seconds = ?, completed_at = ?, status = 'completed', xp_awarded = ? WHERE id = ? AND user_id = ? AND status = 'running'",
+    ).bind(Math.round(actual), now, xp, sessionId, user.id),
+  ];
+  if (xp > 0) {
+    // ref = oturum kimliği; aynı oturum ikinci kez XP yazamaz.
+    statements.push(
+      env.DB.prepare(
+        'INSERT OR IGNORE INTO xp_ledger (id, user_id, kind, amount, ref, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      ).bind(uuid(), user.id, 'focus', xp, sessionId, now),
+    );
+  }
+  await env.DB.batch(statements);
+
+  const fresh = await syncAchievements(env.DB, user.id);
+  const total = await totalXp(env.DB, user.id);
+
+  return json({
+    session: {
+      id: sessionId,
+      plannedSeconds: row.planned_seconds,
+      actualSeconds: Math.round(actual),
+      startedAt: row.started_at,
+      completedAt: now,
+      status: 'completed',
+      xpAwarded: xp,
+    },
+    awarded: total - before,
+    total,
+    level: levelFromXp(total),
+    unlocked: fresh,
+  });
+}
+
+async function cancelFocus(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const body = await readJson(request);
+  const sessionId = asString(body.sessionId, 'sessionId', 8, 80);
+  const result = await env.DB.prepare(
+    "UPDATE focus_sessions SET status = 'cancelled', completed_at = ? WHERE id = ? AND user_id = ? AND status = 'running'",
+  )
+    .bind(new Date().toISOString(), sessionId, user.id)
+    .run();
+  if (!result.meta.changes) throw new HttpError(409, 'session_not_running', 'İptal edilecek açık oturum yok');
+  return json({ ok: true });
+}
+
+async function listFocus(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const url = new URL(request.url);
+  const requested = url.searchParams.get('week');
+  const weekStart = requested && isIsoDate(requested) ? weekStartOf(requested) : weekStartOf(todayIso());
+  const weekEnd = new Date(Date.parse(`${weekStart}T00:00:00Z`) + 7 * DAY_SECONDS * 1000).toISOString().slice(0, 10);
+
+  const { results } = await env.DB.prepare(
+    'SELECT id, planned_seconds, actual_seconds, started_at, completed_at, status, xp_awarded FROM focus_sessions WHERE user_id = ? AND started_at >= ? AND started_at < ? ORDER BY started_at DESC',
+  )
+    .bind(user.id, `${weekStart}T00:00:00.000Z`, `${weekEnd}T00:00:00.000Z`)
+    .all<FocusRow>();
+
+  const sessions = results ?? [];
+  const completed = sessions.filter((session) => session.status === 'completed');
+  const minutes = Math.floor(completed.reduce((sum, session) => sum + session.actual_seconds, 0) / 60);
+  const xp = completed.reduce((sum, session) => sum + session.xp_awarded, 0);
+
+  return json({
+    weekStart,
+    weekEnd,
+    sessions: sessions.map(focusDto),
+    summary: { sessions: completed.length, minutes, xp, cancelled: sessions.filter((s) => s.status === 'cancelled').length },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Yarışmalar                                                         */
+/* ------------------------------------------------------------------ */
+
+type ChallengeRow = {
+  id: string;
+  creator_id: string;
+  title: string;
+  description: string;
+  challenge_type: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  created_at: string;
+};
+
+const nextDay = (dateIso: string): string =>
+  new Date(Date.parse(`${dateIso}T00:00:00Z`) + DAY_SECONDS * 1000).toISOString().slice(0, 10);
+
+async function createChallenge(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const body = await readJson(request);
+  const title = asString(body.title, 'title', 3, 80);
+  const description = body.description === undefined ? '' : asString(body.description, 'description', 0, 500);
+  const startDate = asString(body.startDate, 'startDate', 10, 10);
+  const endDate = asString(body.endDate, 'endDate', 10, 10);
+  const type = body.type === undefined ? 'discipline' : String(body.type);
+  if (!['discipline', 'focus', 'custom'].includes(type)) throw new HttpError(400, 'invalid_type', 'Tür discipline, focus veya custom olmalı');
+
+  const validation = validateChallenge({ title, description, startDate, endDate }, todayIso());
+  if (!validation.ok) throw new HttpError(400, validation.reason, validation.message);
+
+  const id = uuid();
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare(
+      'INSERT INTO challenges (id, creator_id, title, description, challenge_type, start_date, end_date, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(id, user.id, title, description, type, startDate, endDate, 'active', now),
+    env.DB.prepare('INSERT INTO challenge_participants (challenge_id, user_id, completed_tasks, joined_at) VALUES (?, ?, 0, ?)').bind(
+      id,
+      user.id,
+      now,
+    ),
+  ]);
+
+  return json(
+    {
+      challenge: { id, title, description, type, startDate, endDate, status: 'active', creatorId: user.id, createdAt: now },
+    },
+    201,
+  );
+}
+
+async function listChallenges(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const { results } = await env.DB.prepare(
+    `SELECT c.id, c.creator_id, c.title, c.description, c.challenge_type, c.start_date, c.end_date, c.status, c.created_at,
+            (SELECT COUNT(*) FROM challenge_participants p WHERE p.challenge_id = c.id) AS participants,
+            (SELECT COUNT(*) FROM challenge_participants p WHERE p.challenge_id = c.id AND p.user_id = ?) AS joined
+       FROM challenges c
+      WHERE c.creator_id = ? OR EXISTS (SELECT 1 FROM challenge_participants p WHERE p.challenge_id = c.id AND p.user_id = ?)
+      ORDER BY c.end_date DESC, c.created_at DESC`,
+  )
+    .bind(user.id, user.id, user.id)
+    .all<ChallengeRow & { participants: number; joined: number }>();
+
+  const today = todayIso();
+  return json({
+    challenges: (results ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      type: row.challenge_type,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      status: dayDiff(row.end_date, today) < 0 ? 'finished' : row.start_date > today ? 'upcoming' : row.status,
+      creatorId: row.creator_id,
+      participants: Number(row.participants),
+      joined: Number(row.joined) > 0,
+    })),
+  });
+}
+
+async function challengeStandings(
+  db: D1Database,
+  challenge: Pick<ChallengeRow, 'id' | 'start_date' | 'end_date'>,
+): Promise<ReturnType<typeof rankStandings>> {
+  const endExclusive = nextDay(challenge.end_date);
+  const { results } = await db
+    .prepare(
+      `SELECT u.id AS userId, u.username AS username, COALESCE(pr.display_name, u.username) AS displayName,
+              p.completed_tasks AS tasksDone
+         FROM challenge_participants p
+         JOIN users u ON u.id = p.user_id
+         LEFT JOIN profiles pr ON pr.user_id = u.id
+        WHERE p.challenge_id = ?`,
+    )
+    .bind(challenge.id)
+    .all<{ userId: string; username: string; displayName: string; tasksDone: number }>();
+
+  const entries = [];
+  for (const participant of results ?? []) {
+    const days = await db
+      .prepare('SELECT total_seconds, goal_seconds FROM daily_usage WHERE user_id = ? AND usage_date BETWEEN ? AND ?')
+      .bind(participant.userId, challenge.start_date, challenge.end_date)
+      .all<{ total_seconds: number; goal_seconds: number }>();
+    const rows = days.results ?? [];
+    const focus = await db
+      .prepare(
+        "SELECT COALESCE(SUM(actual_seconds), 0) AS seconds FROM focus_sessions WHERE user_id = ? AND status = 'completed' AND started_at >= ? AND started_at < ?",
+      )
+      .bind(participant.userId, `${challenge.start_date}T00:00:00.000Z`, `${endExclusive}T00:00:00.000Z`)
+      .first<{ seconds: number }>();
+
+    const daysTracked = rows.length;
+    const daysGoalMet = rows.filter((day) => day.total_seconds <= day.goal_seconds).length;
+    const focusMinutes = Math.floor(Number(focus?.seconds ?? 0) / 60);
+    const { score } = challengeScore({ daysTracked, daysGoalMet, focusMinutes, tasksDone: participant.tasksDone });
+
+    entries.push({
+      userId: participant.userId,
+      username: participant.username,
+      displayName: participant.displayName,
+      score,
+      daysTracked,
+      daysGoalMet,
+      focusMinutes,
+    });
+  }
+  return rankStandings(entries);
+}
+
+async function challengeDetail(request: Request, env: Env, challengeId: string): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const row = await env.DB.prepare(
+    'SELECT id, creator_id, title, description, challenge_type, start_date, end_date, status, created_at FROM challenges WHERE id = ?',
+  )
+    .bind(challengeId)
+    .first<ChallengeRow>();
+  if (!row) throw new HttpError(404, 'challenge_not_found', 'Yarışma bulunamadı');
+
+  const isMember = await env.DB.prepare('SELECT 1 AS ok FROM challenge_participants WHERE challenge_id = ? AND user_id = ?')
+    .bind(challengeId, user.id)
+    .first<{ ok: number }>();
+  const member = Boolean(isMember) || row.creator_id === user.id;
+
+  // Katılımcı olmayan kullanıcı yalnızca özet görür (gizlilik).
+  if (!member) {
+    return json({
+      challenge: { id: row.id, title: row.title, description: row.description, type: row.challenge_type, startDate: row.start_date, endDate: row.end_date, creatorId: row.creator_id },
+      joined: false,
+      standings: [],
+      note: 'Sıralamayı görmek için yarışmaya katılman gerekir.',
+    });
+  }
+
+  const standings = await challengeStandings(env.DB, row);
+  return json({
+    challenge: {
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      type: row.challenge_type,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      creatorId: row.creator_id,
+      status: dayDiff(row.end_date, todayIso()) < 0 ? 'finished' : row.status,
+    },
+    joined: true,
+    standings,
+    me: standings.find((entry) => entry.userId === user.id) ?? null,
+    note: 'Puan: hedef %50, odak %30, görev %20. Tüm veriler sunucuda doğrulanır.',
+  });
+}
+
+async function joinChallenge(request: Request, env: Env, challengeId: string): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const row = await env.DB.prepare('SELECT end_date FROM challenges WHERE id = ?').bind(challengeId).first<{ end_date: string }>();
+  if (!row) throw new HttpError(404, 'challenge_not_found', 'Yarışma bulunamadı');
+  if (dayDiff(row.end_date, todayIso()) < 0) throw new HttpError(409, 'challenge_finished', 'Yarışma sona ermiş');
+
+  const result = await env.DB.prepare(
+    'INSERT OR IGNORE INTO challenge_participants (challenge_id, user_id, completed_tasks, joined_at) VALUES (?, ?, 0, ?)',
+  )
+    .bind(challengeId, user.id, new Date().toISOString())
+    .run();
+  return json({ ok: true, joined: true, alreadyMember: !result.meta.changes });
+}
+
+async function leaveChallenge(request: Request, env: Env, challengeId: string): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const row = await env.DB.prepare('SELECT creator_id FROM challenges WHERE id = ?').bind(challengeId).first<{ creator_id: string }>();
+  if (!row) throw new HttpError(404, 'challenge_not_found', 'Yarışma bulunamadı');
+  if (row.creator_id === user.id) throw new HttpError(409, 'creator_cannot_leave', 'Yarışmayı oluşturan kişi ayrılamaz');
+  const result = await env.DB.prepare('DELETE FROM challenge_participants WHERE challenge_id = ? AND user_id = ?')
+    .bind(challengeId, user.id)
+    .run();
+  if (!result.meta.changes) throw new HttpError(404, 'not_participant', 'Bu yarışmaya katılmamışsın');
+  return json({ ok: true });
+}
+
 async function health(request: Request, env: Env): Promise<Response> {
   let db = 'ok';
   try {
@@ -575,6 +1388,17 @@ export default {
     };
 
     try {
+      // Yol parametreli uçlar: /v1/challenges/{id} ve /v1/challenges/{id}/join|leave
+      const challengeMatch = path.match(/^\/v1\/challenges\/([A-Za-z0-9_-]{8,64})(?:\/(join|leave))?$/);
+      if (challengeMatch) {
+        const id = challengeMatch[1] ?? '';
+        const action = challengeMatch[2];
+        if (request.method === 'GET' && !action) return withCors(await challengeDetail(request, env, id));
+        if (request.method === 'POST' && action === 'join') return withCors(await joinChallenge(request, env, id));
+        if (request.method === 'POST' && action === 'leave') return withCors(await leaveChallenge(request, env, id));
+        return withCors(json({ error: 'not_found', message: `Bilinmeyen uç nokta: ${route}` }, 404));
+      }
+
       switch (route) {
         case 'GET /':
         case 'GET /healthz':
@@ -609,6 +1433,34 @@ export default {
           return withCors(await acceptFriend(request, env));
         case 'GET /v1/entitlement':
           return withCors(await entitlement(request, env));
+        case 'GET /v1/settings':
+          return withCors(await getSettings(request, env));
+        case 'POST /v1/settings':
+          return withCors(await updateSettings(request, env));
+        case 'POST /v1/usage/apps':
+          return withCors(await syncAppUsage(request, env));
+        case 'GET /v1/usage/apps':
+          return withCors(await getAppUsage(request, env));
+        case 'GET /v1/limits':
+          return withCors(await listLimits(request, env));
+        case 'POST /v1/limits':
+          return withCors(await upsertLimits(request, env));
+        case 'DELETE /v1/limits':
+          return withCors(await deleteLimit(request, env));
+        case 'GET /v1/focus':
+          return withCors(await listFocus(request, env));
+        case 'POST /v1/focus/start':
+          return withCors(await startFocus(request, env));
+        case 'POST /v1/focus/complete':
+          return withCors(await completeFocus(request, env));
+        case 'POST /v1/focus/cancel':
+          return withCors(await cancelFocus(request, env));
+        case 'GET /v1/achievements':
+          return withCors(await listAchievements(request, env));
+        case 'GET /v1/challenges':
+          return withCors(await listChallenges(request, env));
+        case 'POST /v1/challenges':
+          return withCors(await createChallenge(request, env));
         default:
           return withCors(json({ error: 'not_found', message: `Bilinmeyen uç nokta: ${route}` }, 404));
       }

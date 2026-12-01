@@ -164,7 +164,9 @@
     "pomodoro": "Pomodoro",
     "break": "Break",
     "realBlockInfo": "Real blocking only works when the native module is enabled. Otherwise the session is recorded as a timer only.",
-    "noBlock": "Blocking inactive"
+    "noBlock": "Blocking inactive",
+    "xpNotSynced": "The session could not be saved on the server: {{error}}",
+    "xpUnsaved": "This session's XP was not saved (not connected to the server)."
   },
   "challenges": {
     "title": "Challenges",

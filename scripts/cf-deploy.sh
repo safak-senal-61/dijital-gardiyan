@@ -52,7 +52,10 @@ fi
 echo "    D1 id: $DB_ID"
 
 echo "3/6 Şema uygulanıyor…"
-python3 - "$ROOT/workers/api/migrations/0001_init.sql" > /tmp/cf-statements.txt <<'PY'
+# Tüm migration dosyaları sırayla uygulanır; hepsi idempotenttir.
+for migration in "$ROOT"/workers/api/migrations/*.sql; do
+  echo "    $(basename "$migration")"
+  python3 - "$migration" > /tmp/cf-statements.txt <<'PY'
 import sys, re
 sql = open(sys.argv[1]).read()
 sql = re.sub(r'--[^\n]*', '', sql)
@@ -60,12 +63,13 @@ for stmt in [s.strip() for s in sql.split(';')]:
     if stmt:
         print(stmt.replace('\n', ' '))
 PY
-while IFS= read -r stmt; do
-  printf '    → %s…\n' "$(echo "$stmt" | cut -c1-60)"
-  cf POST "/accounts/$ACCOUNT_ID/d1/database/$DB_ID/query" \
-    --data "$(python3 -c 'import json,sys;print(json.dumps({"sql":sys.argv[1]}))' "$stmt")" \
-    | json "'tamam' if d.get('success') else 'HATA: '+str(d.get('errors'))"
-done < /tmp/cf-statements.txt
+  while IFS= read -r stmt; do
+    printf '      → %s…\n' "$(echo "$stmt" | cut -c1-60)"
+    cf POST "/accounts/$ACCOUNT_ID/d1/database/$DB_ID/query" \
+      --data "$(python3 -c 'import json,sys;print(json.dumps({"sql":sys.argv[1]}))' "$stmt")" \
+      | json "'tamam' if d.get('success') else 'HATA: '+str(d.get('errors'))"
+  done < /tmp/cf-statements.txt
+done
 
 echo "4/6 Worker paketleniyor…"
 mkdir -p "$BUILD_DIR"

@@ -164,7 +164,9 @@
     "pomodoro": "Pomodoro",
     "break": "Mola",
     "realBlockInfo": "Gerçek engelleme yalnızca native modül etkinse çalışır. Aksi halde oturum yalnızca sayaç olarak kaydedilir.",
-    "noBlock": "Engelleme pasif"
+    "noBlock": "Engelleme pasif",
+    "xpNotSynced": "Oturum sunucuya kaydedilemedi: {{error}}",
+    "xpUnsaved": "Bu oturumun XP’si kaydedilmedi (sunucuya bağlı değilsin)."
   },
   "challenges": {
     "title": "Yarışmalar",

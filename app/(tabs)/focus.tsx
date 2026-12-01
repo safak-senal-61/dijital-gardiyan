@@ -33,8 +33,17 @@ export default function FocusScreen() {
   const usage = useUsage();
 
   const focus = useFocusStore();
-  const { status, durationSeconds, startedAt, accumulatedMs, completedSessions, totalFocusSeconds, nativeBlockActive } =
-    focus;
+  const {
+    status,
+    durationSeconds,
+    startedAt,
+    accumulatedMs,
+    completedSessions,
+    totalFocusSeconds,
+    nativeBlockActive,
+    lastAwardedXp,
+    syncError,
+  } = focus;
 
   useEffect(() => {
     useFocusStore.getState().restore();
@@ -91,13 +100,20 @@ export default function FocusScreen() {
               </SketchRing>
 
               <View style={styles.badgeRow}>
-                <SketchBadge label={`+${xp} XP`} tone="butter" icon="sparkle" />
+                {/* Yaklaşık: gerçek XP oturum bitince sunucudan gelir. */}
+                <SketchBadge label={`≈${xp} XP`} tone="butter" icon="sparkle" />
                 <SketchBadge
                   label={nativeBlockActive ? t('focus.blocked') : t('focus.noBlock')}
                   tone={nativeBlockActive ? 'mint' : 'blush'}
                   icon={nativeBlockActive ? 'lock' : 'unlock'}
                 />
               </View>
+
+              {syncError ? (
+                <Text style={[design.type.captionItalic, styles.warnNote, { color: design.colors.warning }]}>
+                  {t('focus.xpNotSynced', { error: syncError })}
+                </Text>
+              ) : null}
 
               {!nativeBlockActive ? (
                 <Text style={[design.type.captionItalic, styles.warnNote, { color: design.colors.warning }]}>
@@ -115,7 +131,7 @@ export default function FocusScreen() {
                   label={t('focus.stop')}
                   variant="danger"
                   icon="check"
-                  onPress={() => focus.finish(elapsed, elapsed >= durationSeconds)}
+                  onPress={() => void focus.finish(elapsed, elapsed >= durationSeconds)}
                 />
               </View>
             </View>
@@ -130,8 +146,12 @@ export default function FocusScreen() {
                 <Text style={[design.type.heading, { color: design.colors.ink, marginTop: 6 }]}>
                   {t('focus.completed')}
                 </Text>
-                <Text style={[design.type.body, { color: design.colors.inkSoft }]}>
-                  {t('focus.xpEarned', { xp: Math.floor(durationSeconds / 60) })}
+                <Text style={[design.type.body, { color: design.colors.inkSoft, textAlign: 'center' }]}>
+                  {lastAwardedXp !== null
+                    ? t('focus.xpEarned', { xp: lastAwardedXp })
+                    : syncError
+                      ? t('focus.xpNotSynced', { error: syncError })
+                      : t('focus.xpUnsaved')}
                 </Text>
               </View>
             </SketchCard>
@@ -208,7 +228,7 @@ export default function FocusScreen() {
               icon="play"
               size="lg"
               fullWidth
-              onPress={() => focus.start(minutes, selected, false)}
+              onPress={() => void focus.start(minutes, selected, false)}
             />
           </View>
         </>

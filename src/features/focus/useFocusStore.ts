@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { getCachedSession } from '@/features/cloud/useSession';
+import { api, isApiConfigured } from '@/lib/api';
 import { safeStorage } from '@/store/safeStorage';
 
 export type FocusStatus = 'idle' | 'running' | 'paused' | 'completed';
@@ -18,10 +20,17 @@ type FocusState = {
   nativeBlockActive: boolean;
   completedSessions: number;
   totalFocusSeconds: number;
-  start: (minutes: number, blockedApps: string[], nativeBlockActive: boolean) => void;
+  /** Sunucudaki odak oturumunun kimliği; XP yalnızca sunucu onayıyla yazılır. */
+  sessionId: string | null;
+  /** Sunucudan dönen gerçek XP; istemci kendi XP'sini yazmaz. */
+  lastAwardedXp: number | null;
+  /** Sunucuyla eşitleme hatası (varsa) — kullanıcıya gösterilir, gizlenmez. */
+  syncError: string | null;
+  syncing: boolean;
+  start: (minutes: number, blockedApps: string[], nativeBlockActive: boolean) => Promise<void>;
   pause: () => void;
   resume: () => void;
-  finish: (earnedSeconds: number, completed: boolean) => void;
+  finish: (earnedSeconds: number, completed: boolean) => Promise<void>;
   reset: () => void;
   restore: () => void;
 };
@@ -38,8 +47,32 @@ export const useFocusStore = create<FocusState>()(
       nativeBlockActive: false,
       completedSessions: 0,
       totalFocusSeconds: 0,
+      sessionId: null,
+      lastAwardedXp: null,
+      syncError: null,
+      syncing: false,
 
-      start: (minutes, blockedApps, nativeBlockActive) =>
+      start: async (minutes, blockedApps, nativeBlockActive) => {
+        const session = getCachedSession();
+        const token = session.status === 'signed_in' ? session.accessToken : null;
+        let sessionId: string | null = null;
+
+        if (isApiConfigured && token) {
+          set({ syncing: true, syncError: null });
+          try {
+            const started = await api.startFocus(token, minutes * 60);
+            sessionId = started.session.id;
+          } catch (failure) {
+            // Sunucu oturumu açılamazsa sayaç başlatılmaz: XP'si doğrulanamayan
+            // bir oturum "kazanılmış" gibi gösterilmez.
+            set({
+              syncing: false,
+              syncError: failure instanceof Error ? failure.message : 'Odak oturumu başlatılamadı',
+            });
+            return;
+          }
+        }
+
         set({
           status: 'running',
           durationSeconds: minutes * 60,
@@ -48,7 +81,12 @@ export const useFocusStore = create<FocusState>()(
           pausedAt: null,
           blockedApps,
           nativeBlockActive,
-        }),
+          sessionId,
+          lastAwardedXp: null,
+          syncing: false,
+          syncError: sessionId ? null : 'Sunucuya bağlı değilsin: bu oturumun XP’si kaydedilmez.',
+        });
+      },
 
       pause: () => {
         const { startedAt, accumulatedMs } = get();
@@ -66,7 +104,27 @@ export const useFocusStore = create<FocusState>()(
         set({ status: 'running', startedAt: Date.now(), pausedAt: null });
       },
 
-      finish: (earnedSeconds, completed) =>
+      finish: async (earnedSeconds, completed) => {
+        const { sessionId } = get();
+        const session = getCachedSession();
+        const token = session.status === 'signed_in' ? session.accessToken : null;
+        let awarded: number | null = null;
+        let syncError: string | null = null;
+
+        if (sessionId && token && isApiConfigured) {
+          set({ syncing: true });
+          try {
+            if (earnedSeconds > 0) {
+              const result = await api.completeFocus(token, sessionId, earnedSeconds);
+              awarded = result.awarded;
+            } else {
+              await api.cancelFocus(token, sessionId);
+            }
+          } catch (failure) {
+            syncError = failure instanceof Error ? failure.message : 'Oturum sunucuya kaydedilemedi';
+          }
+        }
+
         set((s) => ({
           status: completed ? 'completed' : 'idle',
           startedAt: null,
@@ -74,7 +132,12 @@ export const useFocusStore = create<FocusState>()(
           accumulatedMs: 0,
           completedSessions: s.completedSessions + (completed ? 1 : 0),
           totalFocusSeconds: s.totalFocusSeconds + Math.max(0, earnedSeconds),
-        })),
+          sessionId: null,
+          lastAwardedXp: awarded,
+          syncing: false,
+          syncError,
+        }));
+      },
 
       reset: () =>
         set({ status: 'idle', startedAt: null, accumulatedMs: 0, pausedAt: null, blockedApps: [], nativeBlockActive: false }),
@@ -95,7 +158,7 @@ export const useFocusStore = create<FocusState>()(
     {
       name: 'gardiyan-focus-v1',
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ status, durationSeconds, startedAt, accumulatedMs, pausedAt, blockedApps, nativeBlockActive, completedSessions, totalFocusSeconds }) => ({
+      partialize: ({
         status,
         durationSeconds,
         startedAt,
@@ -105,6 +168,18 @@ export const useFocusStore = create<FocusState>()(
         nativeBlockActive,
         completedSessions,
         totalFocusSeconds,
+        sessionId,
+      }) => ({
+        status,
+        durationSeconds,
+        startedAt,
+        accumulatedMs,
+        pausedAt,
+        blockedApps,
+        nativeBlockActive,
+        completedSessions,
+        totalFocusSeconds,
+        sessionId,
       }),
     },
   ),

@@ -16,6 +16,33 @@ const STORAGE_KEY = 'dg.api.session';
 const TIMEOUT_MS = 12_000;
 
 export type ApiUser = { id: string; email: string; username: string };
+export type ApiLevel = { level: number; remaining: number; progress: number; isMax: boolean };
+export type ApiSettings = {
+  dailyGoalSeconds: number;
+  language: string;
+  theme: string;
+  notifications: Record<string, boolean>;
+  privacy: Record<string, boolean>;
+  updatedAt: string | null;
+};
+export type ApiLimit = {
+  id: string;
+  appIdentifier: string;
+  appDisplayName: string;
+  dailyLimitSeconds: number;
+  schedule: { days?: number[]; start?: string; end?: string };
+  enabled: boolean;
+  updatedAt: string;
+};
+export type ApiFocusSession = {
+  id: string;
+  plannedSeconds: number;
+  actualSeconds: number;
+  startedAt: string;
+  completedAt: string | null;
+  status: 'running' | 'completed' | 'cancelled';
+  xpAwarded: number;
+};
 export type ApiSession = { token: string; expiresAt: string | null; user: ApiUser };
 
 export class ApiError extends Error {
@@ -139,6 +166,133 @@ export const api = {
       '/v1/entitlement',
       auth(token),
     ),
+
+  settings: (token: string) =>
+    request<{ settings: ApiSettings; stored: boolean }>('/v1/settings', auth(token)),
+
+  updateSettings: (
+    token: string,
+    input: Partial<Pick<ApiSettings, 'dailyGoalSeconds' | 'language' | 'theme'>> & {
+      notifications?: Record<string, boolean>;
+      privacy?: Record<string, boolean>;
+    },
+  ) => request<{ settings: ApiSettings; stored: boolean }>('/v1/settings', { method: 'POST', body: input, ...auth(token) }),
+
+  syncAppUsage: (
+    token: string,
+    days: readonly { date: string; apps: readonly { id: string; name: string; seconds: number }[] }[],
+  ) => request<{ saved: number; rejected: number; apps: number }>('/v1/usage/apps', { method: 'POST', body: { days }, ...auth(token) }),
+
+  appUsage: (token: string, from: string, to: string) =>
+    request<{ days: { date: string; apps: { id: string; name: string; seconds: number }[]; totalSeconds: number }[] }>(
+      `/v1/usage/apps?from=${from}&to=${to}`,
+      auth(token),
+    ),
+
+  limits: (token: string) => request<{ limits: ApiLimit[] }>('/v1/limits', auth(token)),
+
+  saveLimits: (
+    token: string,
+    limits: readonly {
+      appIdentifier: string;
+      appDisplayName?: string;
+      dailyLimitSeconds: number;
+      schedule?: { days?: number[]; start?: string; end?: string };
+      enabled?: boolean;
+    }[],
+  ) => request<{ saved: number }>('/v1/limits', { method: 'POST', body: { limits }, ...auth(token) }),
+
+  deleteLimit: (token: string, appIdentifier: string) =>
+    request<{ ok: true; deleted: number }>(`/v1/limits?app=${encodeURIComponent(appIdentifier)}`, {
+      method: 'DELETE',
+      ...auth(token),
+    }),
+
+  startFocus: (token: string, plannedSeconds: number) =>
+    request<{ session: ApiFocusSession }>('/v1/focus/start', { method: 'POST', body: { plannedSeconds }, ...auth(token) }),
+
+  completeFocus: (token: string, sessionId: string, actualSeconds: number) =>
+    request<{
+      session: ApiFocusSession;
+      awarded: number;
+      total: number;
+      level: ApiLevel;
+      unlocked: string[];
+    }>('/v1/focus/complete', { method: 'POST', body: { sessionId, actualSeconds }, ...auth(token) }),
+
+  cancelFocus: (token: string, sessionId: string) =>
+    request<{ ok: true }>('/v1/focus/cancel', { method: 'POST', body: { sessionId }, ...auth(token) }),
+
+  focusWeek: (token: string, weekStart?: string) =>
+    request<{
+      weekStart: string;
+      weekEnd: string;
+      sessions: ApiFocusSession[];
+      summary: { sessions: number; minutes: number; xp: number; cancelled: number };
+    }>(`/v1/focus${weekStart ? `?week=${weekStart}` : ''}`, auth(token)),
+
+  achievements: (token: string) =>
+    request<{
+      metrics: { goalDays: number; streak: number; focusSessions: number; focusMinutes: number };
+      achievements: {
+        code: string;
+        title: string;
+        description: string;
+        icon: string;
+        target: number;
+        progress: number;
+        unlockedAt: string | null;
+      }[];
+      unlockedCount: number;
+    }>('/v1/achievements', auth(token)),
+
+  challenges: (token: string) =>
+    request<{
+      challenges: {
+        id: string;
+        title: string;
+        description: string;
+        type: string;
+        startDate: string;
+        endDate: string;
+        status: string;
+        creatorId: string;
+        participants: number;
+        joined: boolean;
+      }[];
+    }>('/v1/challenges', auth(token)),
+
+  createChallenge: (
+    token: string,
+    input: { title: string; description?: string; startDate: string; endDate: string; type?: 'discipline' | 'focus' | 'custom' },
+  ) => request<{ challenge: { id: string } }>('/v1/challenges', { method: 'POST', body: input, ...auth(token) }),
+
+  challenge: (token: string, id: string) =>
+    request<{
+      challenge: { id: string; title: string; description: string; startDate: string; endDate: string; status: string };
+      joined: boolean;
+      standings: {
+        userId: string;
+        username: string;
+        displayName: string;
+        score: number;
+        daysTracked: number;
+        daysGoalMet: number;
+        focusMinutes: number;
+        rank: number;
+      }[];
+      me: { rank: number; score: number } | null;
+      note?: string;
+    }>(`/v1/challenges/${id}`, auth(token)),
+
+  joinChallenge: (token: string, id: string) =>
+    request<{ ok: true; joined: boolean; alreadyMember: boolean }>(`/v1/challenges/${id}/join`, {
+      method: 'POST',
+      ...auth(token),
+    }),
+
+  leaveChallenge: (token: string, id: string) =>
+    request<{ ok: true }>(`/v1/challenges/${id}/leave`, { method: 'POST', ...auth(token) }),
 
   /** Saklanan oturumu okur; süresi dolmuş jetonu temizler. */
   async loadStoredSession(): Promise<ApiSession | null> {

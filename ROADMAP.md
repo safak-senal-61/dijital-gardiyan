@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 57 ✓ · 7 ◐ · 39 ✗
+**Özet:** 64 ✓ · 9 ◐ · 37 ✗
 
 ---
 
@@ -54,7 +54,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Hesap silme sunucu fonksiyonu (`delete_my_account`)
 - ✓ Günlük kullanımı buluta yedekleme (`syncDailyUsage`, `user_id+usage_date` upsert, demo veri göndermez)
 - ◐ Bulut yedeğinin canlı testi
-- ✗ Uygulama bazlı kullanımın (`app_usage`) ve odak oturumlarının (`focus_sessions`) senkronu
+- ◐ Uygulama bazlı kullanım ve odak oturumlarının buluta yazılması: API uçları canlı (`/v1/usage/apps`, `/v1/focus/*`); istemcide yalnızca odak akışı bağlı, uygulama bazlı toplu gönderim henüz bağlanmadı
 - ✗ Çevrimdışı kuyruk / çakışma çözümü
 
 ## 4. Ekran süresi ve kilitleme — [#6](https://github.com/safak-senal-61/dijital-gardiyan/issues/6), [#7](https://github.com/safak-senal-61/dijital-gardiyan/issues/7)
@@ -76,10 +76,12 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Seviye hesabı (`levelFromXp`, 250 XP/seviye, 50 seviye tavanı) + testler
 - ✓ Sunucu tarafı XP verme fonksiyonu (`award_xp`) — istemci XP değeri gönderemez
 - ✓ Profilde sunucu XP'si ve cihaz ilerlemesi ayrı ayrı etiketli
-- ◐ XP kazanımını tetikleyen olayların uçtan uca bağlanması (hedef/odak/görev → RPC)
-- ✓ Başarımlar tablosu ve kullanıcı başarımları (şema + RLS)
-- ✗ Başarım kazanma/kutlama arayüzü ve rozet vitrini
-- ✗ Seri (streak) hesabı ve arayüzü
+- ✓ XP olayları: hedef tutma (`/v1/xp/claim`) ve tamamlanan odak oturumu (`/v1/focus/complete`) sunucuda doğrulanıp `xp_ledger`'a yazılıyor; istemci XP miktarı göndermiyor
+- ◐ Görev XP'si: doğrulanabilir görev kaynağı olmadığı için bağlanmadı, sıralamada 0 sayılıyor
+- ✓ Başarım kataloğu ve açılma kuralları sunucuda (`/v1/achievements`, 6 başarım: ilk adım, 3/7 gün seri, odak ustası, 100 saat odak, dengeli ay)
+- ✓ Kullanıcı başarımları (`user_achievements`, migration 0002)
+- ✗ Başarım kazanma/kutlama arayüzü ve rozet vitrini (uç hazır, ekran bağlı değil)
+- ◐ Seri hesabı sunucuda var (`goalStreak`, başarım kuralı); ana ekranda gösterilmiyor
 - ✗ Görev (`user_tasks`) tamamlama akışının canlı doğrulaması
 
 ## 6. Sıralama ve sosyal — [#9](https://github.com/safak-senal-61/dijital-gardiyan/issues/9)
@@ -91,7 +93,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Arkadaş ekleme modalı (canlı arama, durum mesajları)
 - ✗ Gelen istekleri listeleme / kabul etme / reddetme
 - ✗ Arkadaş listesi ve arkadaş silme
-- ✗ Haftalık yarışma (`challenges`) katılım ve puan tablosu arayüzü
+- ◐ Haftalık yarışma: API canlı (`/v1/challenges` oluştur/katıl/ayrıl, puan tablosu hedef %50 + odak %30 + görev %20); ekran henüz API'ye bağlanmadı
 - ✗ Sıralamanın canlı veriyle testi
 
 ## 7. Premium — [#10](https://github.com/safak-senal-61/dijital-gardiyan/issues/10)
@@ -136,7 +138,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 ## 11. Cloudflare API (Workers + D1) — [#15](https://github.com/safak-senal-61/dijital-gardiyan/issues/15)
 
 - ✓ Worker kod tabanı, bağımlılıksız (`workers/api/`, Web Crypto + D1)
-- ✓ D1 şeması: users, sessions, profiles, daily_usage, xp_ledger, friendships, subscriptions
+- ✓ D1 şeması: users, sessions, profiles, daily_usage, xp_ledger, friendships, subscriptions + 0002: user_settings, app_usage, app_limits, focus_sessions, challenges, challenge_participants, user_achievements
 - ✓ Kendi kimlik doğrulaması: PBKDF2 parola türetme + HS256 JWT + iptal edilebilir oturum
 - ✓ Günlük kullanım kaydı: gelecek tarih, 24 saatten uzun gün ve 120 günden eski kayıtlar reddedilir
 - ✓ XP sunucuda: tekrar talep 0 döner, istemci XP miktarı göndermez
@@ -146,11 +148,16 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Hesap silme tüm verileri temizler
 - ✓ İstemci entegrasyonu: oturum, XP, yetki, bulut yedeği, sıralama, arkadaş arama API'ye dönebilir
 - ✓ Yerel D1 üzerinde uçtan uca test (kayıt, XP, sıralama, arkadaşlık, çıkış, silme)
-- ✓ 13 yeni birim testi (JWT, PBKDF2, puan, tarih) — toplam 35
-- ◐ Gerçek Cloudflare hesabına dağıtım — API token bekleniyor
+- ✓ Gerçek Cloudflare hesabına dağıtım: Worker + D1 canlı (`dijital-gardiyan-api.dijital-gardiyan.workers.dev`), migration 0002 uygulandı
+- ✓ Odak oturumu sunucuda doğrulanıyor: süre, oturumun başlangıcından bu yana geçen gerçek zamandan uzun olamaz; XP dakika başına 1, oturum başına bir kez
+- ✓ Ayarlar (`/v1/settings`), uygulama bazlı kullanım (`/v1/usage/apps`), limitler (`/v1/limits`), odak (`/v1/focus/*`), başarımlar (`/v1/achievements`), yarışmalar (`/v1/challenges`)
+- ✓ Sıralamada odak bileşeni artık gerçek: tamamlanmış oturumlardan hesaplanıyor (görev bileşeni 0, yanıtta yazıyor)
+- ✓ 43 birim testi (8 yeni: odak doğrulama, seri, yarışma puanı, başarım kuralları)
+- ✓ 64 adımlı canlı duman testi (`scripts/live-smoke.py`) — yayındaki API üzerinde geçti
 - ✗ E-posta doğrulama ve parola sıfırlama (e-posta servisi gerekir)
 - ✗ Hız sınırlama (rate limiting)
-- ✗ Odak/görev doğrulamasının sunucuya bağlanması (puanın %50'si)
+- ✗ Görev (task) doğrulaması: görev kaynağı olmadığı için puanın %20'si 0
+- ✗ İstemci ekranlarının yeni uçlara bağlanması (odak bağlı; limitler, başarımlar, yarışmalar, ayarlar ekranları bekliyor)
 - ✗ Cron ile haftalık özet / otomatik XP
 - ✗ R2 üzerinde rapor dosyaları
 
@@ -158,7 +165,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 
 ## Sıradaki adımlar (öncelik sırası)
 
-0. **Cloudflare API dağıtımı** — `docs/CLOUDFLARE-API.md` adımları; token gelince D1 oluşturulur, `AUTH_SECRET` eklenir, `EXPO_PUBLIC_API_URL` istemciye verilir. Bu, Supabase anahtarı olmadan da gerçek veriyle çalışmayı sağlar.
+0. **İstemci ekranlarını yeni API uçlarına bağlama** — limitler (`/v1/limits`), başarımlar (`/v1/achievements`), yarışmalar (`/v1/challenges`), ayarlar (`/v1/settings`). Uçlar canlı ve test edildi; eksik olan ekran bağlantısı.
 1. **Supabase bağlantısı (opsiyonel)** — `EXPO_PUBLIC_SUPABASE_URL` ve `EXPO_PUBLIC_SUPABASE_ANON_KEY` girilip `supabase/migrations/*.sql` uygulanınca kısmi olan 9 satır canlıya döner. Adımlar: [`docs/SUPABASE-KURULUM.md`](docs/SUPABASE-KURULUM.md).
 2. **Parola sıfırlama + hesap silme arayüzü** — kimlik doğrulamayı tamamlar (küçük iş, büyük eksik).
 3. **#7 kilitleme** — ürünün asıl vaadi; Android `AccessibilityService` ile başlanır, iOS `ManagedSettings`.
