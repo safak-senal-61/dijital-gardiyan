@@ -165,7 +165,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Görev (task) doğrulaması: görevler istemci beyanıyla değil sunucudaki odak oturumları ve hedef günleriyle ölçülüyor; `challenge_participants.completed_tasks` sütunu kaldırıldı (migration 0006) çünkü beyana açıktı
 - ◐ İstemci ekranlarının yeni uçlara bağlanması: odak, limitler, başarımlar, yarışmalar, ayarlar, arkadaşlar ve veri dışa aktarma bağlı; uygulama bazlı kullanım listesi yalnızca cihazdan okunuyor
 - ✓ Cron ile haftalık özet / otomatik XP: pazartesi 06:00 UTC (`[triggers] crons`), `runWeeklyJob` özet yazıyor ve 5 gün hedefi tutan kullanıcıya 60 XP veriyor; `GET /v1/summary/weekly` canlı doğrulandı — ilk zamanlanmış çalışma henüz gözlenmedi
-- ◐ R2 üzerinde rapor dosyaları: Worker R2 uçları (`POST/GET /v1/reports`) ve istemci API hazır; Cloudflare Dashboard'dan R2 etkinleştirilip `REPORTS_BUCKET` bağlanmayı bekliyor
+- ✓ R2 üzerinde rapor dosyaları: `digitalguardbucket` R2 bucket'ı Worker'a bağlı (`POST/GET /v1/reports`), canlı E2E testiyle doğrulandı
 
 ## 12. Uygulama kimliği ve logolar
 

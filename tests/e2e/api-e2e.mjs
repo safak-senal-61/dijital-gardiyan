@@ -71,10 +71,26 @@ async function run() {
     });
     assert.equal(focusCancel.status, 200);
 
-    const reports = await req('/v1/reports', { token });
-    assert.ok(reports.status === 200 || reports.status === 503, `unexpected /v1/reports status: ${reports.status}`);
+    const saveReport = await req('/v1/reports', {
+      method: 'POST',
+      token,
+      body: { format: 'html', content: '<html><body><h1>E2E Report</h1></body></html>' },
+    });
+    assert.equal(saveReport.status, 201, `POST /v1/reports failed: ${JSON.stringify(saveReport.data)}`);
+    assert.ok(saveReport.data.url);
 
-    console.log(`E2E passed against ${BASE} (reports status: ${reports.status})`);
+    const reports = await req('/v1/reports', { token });
+    assert.equal(reports.status, 200);
+    assert.ok(reports.data.reports.length >= 1);
+
+    const fetchedReport = await fetch(`${BASE}${saveReport.data.url}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(fetchedReport.status, 200);
+    const reportHtml = await fetchedReport.text();
+    assert.match(reportHtml, /E2E Report/);
+
+    console.log(`E2E passed against ${BASE} (R2 report saved & fetched: ${saveReport.data.url})`);
   } finally {
     const del = await req('/v1/me', { method: 'DELETE', token });
     assert.equal(del.status, 200);
