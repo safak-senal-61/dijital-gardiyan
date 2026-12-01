@@ -51,7 +51,7 @@ export default function HomeScreen() {
     [t, usage.week],
   );
 
-  const apps = topApps(usage.today, 4);
+  const apps = topApps(usage.today, 8);
   const loading = usage.status === 'loading';
   const noData = usage.status === 'empty' || usage.status === 'permission-required' || usage.status === 'unavailable';
 
