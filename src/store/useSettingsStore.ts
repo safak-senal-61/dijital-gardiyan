@@ -43,7 +43,7 @@ export const useSettingsStore = create<SettingsState>()(
       language: 'tr',
       dailyGoalSeconds: 4 * 60 * 60,
       defaultFocusMinutes: 25,
-      demoMode: true,
+      demoMode: false,
       logoLookup: true,
       reminderEnabled: false,
       reminderHour: 21,

@@ -68,7 +68,15 @@ class GuardianMonitorService : Service() {
         rawEvents.add(Triple(event.packageName ?: continue, event.eventType, event.timeStamp))
       }
       val day = UsageAggregator.aggregate(rawEvents, start, end, now)
-      val map = day.apps.associate { it.packageName to it.seconds }
+      val map = if (day.apps.isNotEmpty()) {
+        day.apps.associate { it.packageName to it.seconds }
+      } else {
+        usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)
+          .orEmpty()
+          .filter { it.totalTimeInForeground >= 1_000L }
+          .groupBy { it.packageName }
+          .mapValues { (_, list) -> list.maxOf { it.totalTimeInForeground } / 1000L }
+      }
       GuardianPolicyStore.saveTodayUsageMap(this, map)
     }
   }

@@ -19,6 +19,7 @@ import { pullLimits, pushLimit, removeLimitRemote } from '@/features/limits/limi
 import { useLimitsStore, type AppLimit } from '@/features/limits/useLimitsStore';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatDuration } from '@/lib/format';
+import { formatTimeInput, shiftTimeMinutes } from '@/lib/inputMasks';
 import { useDesign } from '@/design-system/theme';
 
 const limitOptions = [15, 20, 30, 45, 60] as const;
@@ -247,11 +248,33 @@ export default function LimitsScreen() {
         </View>
 
         <View style={styles.timeRow}>
-          <View style={{ flex: 1 }}>
-            <SketchInput label={t('limits.from')} value={start} onChangeText={setStart} keyboardType="numbers-and-punctuation" seed={71} />
+          <View style={{ flex: 1, gap: 6 }}>
+            <SketchInput
+              label={t('limits.from')}
+              value={start}
+              onChangeText={(next) => setStart(formatTimeInput(next, start))}
+              keyboardType="number-pad"
+              maxLength={5}
+              seed={71}
+            />
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <SketchButton label="-15'" size="sm" variant="outline" onPress={() => setStart(shiftTimeMinutes(start, -15))} />
+              <SketchButton label="+15'" size="sm" variant="outline" onPress={() => setStart(shiftTimeMinutes(start, 15))} />
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <SketchInput label={t('limits.to')} value={end} onChangeText={setEnd} keyboardType="numbers-and-punctuation" seed={73} />
+          <View style={{ flex: 1, gap: 6 }}>
+            <SketchInput
+              label={t('limits.to')}
+              value={end}
+              onChangeText={(next) => setEnd(formatTimeInput(next, end))}
+              keyboardType="number-pad"
+              maxLength={5}
+              seed={73}
+            />
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <SketchButton label="-15'" size="sm" variant="outline" onPress={() => setEnd(shiftTimeMinutes(end, -15))} />
+              <SketchButton label="+15'" size="sm" variant="outline" onPress={() => setEnd(shiftTimeMinutes(end, 15))} />
+            </View>
           </View>
         </View>
         <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 4 }]}>

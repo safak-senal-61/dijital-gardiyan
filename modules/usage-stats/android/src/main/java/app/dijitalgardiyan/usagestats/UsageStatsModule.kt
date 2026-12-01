@@ -218,7 +218,26 @@ class UsageStatsModule : Module() {
     }
 
     val result = UsageAggregator.aggregate(events, dayStart, dayEnd, System.currentTimeMillis())
-    val apps = result.apps.map { app ->
+    val resolvedApps = if (result.apps.isNotEmpty()) {
+      result.apps
+    } else {
+      // Bazı Android cihazlarda (Xiaomi/Samsung vb.) queryEvents boş veya eksik
+      // dönerse Ayarlar > Uygulamalar ekranındaki günlük foreground toplamını kullan.
+      val stats = runCatching {
+        manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)
+      }.getOrDefault(emptyList())
+      stats
+        .filter { it.totalTimeInForeground >= 1_000L && it.packageName != context.packageName }
+        .groupBy { it.packageName }
+        .map { (pkg, list) ->
+          val sec = list.maxOf { it.totalTimeInForeground } / 1000L
+          UsageAggregator.AppTotal(pkg, sec)
+        }
+        .sortedByDescending { it.seconds }
+    }
+    val totalSec = if (result.totalSeconds > 0L) result.totalSeconds else resolvedApps.sumOf { it.seconds }
+
+    val apps = resolvedApps.map { app ->
       mapOf(
         "appIdentifier" to app.packageName,
         "displayName" to (icons.label(app.packageName) ?: app.packageName),
@@ -230,7 +249,7 @@ class UsageStatsModule : Module() {
 
     return mapOf(
       "date" to dayKey,
-      "totalSeconds" to result.totalSeconds,
+      "totalSeconds" to totalSec,
       "apps" to apps,
       "hourlySeconds" to result.hourlySeconds.toList(),
     )

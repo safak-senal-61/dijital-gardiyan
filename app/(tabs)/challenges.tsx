@@ -4,6 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { SketchBadge, SketchButton, SketchCard, SketchIcon, SketchInput, SketchModal } from '@/components/hand-drawn';
+import { SketchDatePicker } from '@/components/hand-drawn/SketchDatePicker';
+import { formatDateInput } from '@/lib/inputMasks';
 import { EmptyState, LinkAction } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsage } from '@/features/usage/useUsage';
@@ -53,6 +55,7 @@ export default function ChallengesScreen() {
   const [description, setDescription] = useState('');
   const [startDate, setStartDate] = useState(iso(today));
   const [endDate, setEndDate] = useState(iso(defaultEnd));
+  const [activeCalendar, setActiveCalendar] = useState<'start' | 'end' | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -412,9 +415,65 @@ export default function ChallengesScreen() {
         <View style={{ height: 10 }} />
         <SketchInput label={t('challenges.descLabel')} value={description} onChangeText={setDescription} seed={43} />
         <View style={{ height: 10 }} />
-        <SketchInput label={t('challenges.startLabel')} value={startDate} onChangeText={setStartDate} seed={45} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <SketchInput
+              label={t('challenges.startLabel')}
+              value={startDate}
+              onChangeText={(next) => setStartDate(formatDateInput(next, startDate))}
+              keyboardType="number-pad"
+              maxLength={10}
+              seed={45}
+            />
+          </View>
+          <SketchButton
+            label={activeCalendar === 'start' ? 'Kapat' : 'Takvim'}
+            variant="outline"
+            size="sm"
+            onPress={() => setActiveCalendar((c) => (c === 'start' ? null : 'start'))}
+          />
+        </View>
+        {activeCalendar === 'start' ? (
+          <View style={{ marginTop: 8 }}>
+            <SketchDatePicker
+              value={startDate}
+              onSelect={(picked) => {
+                setStartDate(picked);
+                setActiveCalendar(null);
+              }}
+            />
+          </View>
+        ) : null}
         <View style={{ height: 10 }} />
-        <SketchInput label={t('challenges.endLabel')} value={endDate} onChangeText={setEndDate} seed={47} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <SketchInput
+              label={t('challenges.endLabel')}
+              value={endDate}
+              onChangeText={(next) => setEndDate(formatDateInput(next, endDate))}
+              keyboardType="number-pad"
+              maxLength={10}
+              seed={47}
+            />
+          </View>
+          <SketchButton
+            label={activeCalendar === 'end' ? 'Kapat' : 'Takvim'}
+            variant="outline"
+            size="sm"
+            onPress={() => setActiveCalendar((c) => (c === 'end' ? null : 'end'))}
+          />
+        </View>
+        {activeCalendar === 'end' ? (
+          <View style={{ marginTop: 8 }}>
+            <SketchDatePicker
+              value={endDate}
+              onSelect={(picked) => {
+                setEndDate(picked);
+                setActiveCalendar(null);
+              }}
+            />
+          </View>
+        ) : null}
         <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 8 }]}>{t('challenges.dateHint')}</Text>
         {message ? (
           <Text style={[design.type.caption, { color: design.colors.ink, marginTop: 8 }]}>{message}</Text>

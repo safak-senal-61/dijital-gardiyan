@@ -284,8 +284,17 @@ function Donut({
           ))}
         </Svg>
         <View style={styles.donutCenter}>
-          <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 20 }]}>{centerValue ?? ''}</Text>
-          <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{centerLabel ?? ''}</Text>
+          <Text
+            style={[design.type.heading, { color: design.colors.ink, fontSize: 16, textAlign: 'center' }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.65}
+          >
+            {centerValue ?? ''}
+          </Text>
+          <Text style={[design.type.caption, { color: design.colors.inkSoft, fontSize: 12 }]} numberOfLines={1}>
+            {centerLabel ?? ''}
+          </Text>
         </View>
       </View>
 
@@ -311,7 +320,16 @@ const styles = StyleSheet.create({
   label: { flex: 1, textAlign: 'center' },
   donutRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   donutHidden: { opacity: 0 },
-  donutCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  donutCenter: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   legend: { flex: 1, gap: 7 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },

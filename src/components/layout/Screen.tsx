@@ -118,11 +118,11 @@ export function StatTile({
     >
       <View style={styles.statHead}>
         {icon}
-        <Text style={[design.type.label, { color: design.colors.inkSoft, fontSize: 9, flex: 1 }]} numberOfLines={2}>
+        <Text style={[design.type.label, { color: design.colors.inkSoft, fontSize: 10.5, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>
           {label}
         </Text>
       </View>
-      <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 20, marginTop: 3 }]} numberOfLines={1}>
+      <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 20, marginTop: 3 }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
     </SketchCard>

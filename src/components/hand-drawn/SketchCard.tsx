@@ -61,8 +61,14 @@ function SketchCardImpl({
   const cardStyle = [styles.card];
 
   const body = (
-    <Animated.View style={[styles.flex, interactive ? press.animatedStyle : tilt !== 0 ? { transform: [{ rotate: `${tilt}deg` }] } : null]}>
-      <View onLayout={onLayout} style={interactive ? cardStyle : [cardStyle, style]}>
+    <Animated.View
+      style={[
+        styles.flex,
+        !interactive ? style : null,
+        interactive ? press.animatedStyle : tilt !== 0 ? { transform: [{ rotate: `${tilt}deg` }] } : null,
+      ]}
+    >
+      <View onLayout={onLayout} style={cardStyle}>
         <SketchFrame
           width={size.width}
           height={size.height}
