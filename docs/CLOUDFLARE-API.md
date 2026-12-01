@@ -30,6 +30,8 @@ Kod `workers/api/` altındadır; harici paket bağımlılığı yoktur (Web Cryp
 | POST | `/v1/friends/request` | Arkadaşlık isteği |
 | GET | `/v1/friends/requests` | Gelen bekleyen istekler |
 | POST | `/v1/friends/accept` | İsteği kabul eder |
+| GET | `/v1/friends` | Kabul edilmiş arkadaş listesi |
+| DELETE | `/v1/friends?username=` | Arkadaşı çıkarır (bekleyen isteği de iptal eder) |
 | GET | `/v1/entitlement` | Premium yetkisi (sunucu kaydından) |
 | GET | `/v1/settings` | Kullanıcı ayarları (hedef, dil, tema, bildirim/gizlilik) |
 | POST | `/v1/settings` | Ayar günceller; hedef `profiles` tablosuna da yazılır |
@@ -48,6 +50,8 @@ Kod `workers/api/` altındadır; harici paket bağımlılığı yoktur (Web Cryp
 | GET | `/v1/challenges/{id}` | Detay + puan tablosu (üye değilse özet) |
 | POST | `/v1/challenges/{id}/join` | Katılır |
 | POST | `/v1/challenges/{id}/leave` | Ayrılır (kurucu ayrılamaz) |
+| GET | `/v1/apps/lookup?q&package` | Uygulama adı → gerçek ad + logo (D1'de 7 gün önbellek, Apple 429'unda 502 `catalog_unavailable`) |
+| GET | `/v1/me/export` | Kullanıcının tüm verisi tek JSON'da |
 | GET | `/v1/healthz` | Sağlık + D1 kontrolü |
 
 Yanıtlar JSON'dur; hatalar `{ "error": "kod", "message": "açıklama" }` biçiminde
@@ -159,13 +163,22 @@ Betik 64 kontrol çalıştırır ve oluşturduğu test hesaplarını sonunda sil
 - odak: oturum başladı, erken kapanış reddedildi (`duration_exceeds_elapsed`), kısa oturum tamamlandı, aynı oturum ikinci kez 409, bilinmeyen oturum 404, haftalık özet
 - başarımlar: 6 kalem katalog ve kilit alanı
 - yarışmalar: oluşturma, geçersiz tarih 400, katılma, iki kişilik puan tablosu, listede görünme, kurucu ayrılamaz 409, katılımcı ayrılması
+- katalog: jetonsuz arama 401, aramada eşleşme ad + mzstatic logo döndürdü (Apple 429 verirse 502 `catalog_unavailable` — istemci bu durumda cihazdan arıyor)
+- arkadaşlar: liste 200, jetonsuz 401, arkadaş olmayanı silme 404, arkadaşı silme `deleted: 1`, sonrasında liste boş
+- veri dışa aktarma: `GET /v1/me/export` 200 ve `exportedAt, account, dailyUsage, appUsage, limits, focusSessions, xpLedger, achievements` alanları
 - çıkış sonrası 401, hesap silme sonrası 401 ve silinen hesapla giriş 401
 
 **Yerelde (`wrangler dev --local`, gerçek D1):** aynı akışlar ilk geliştirmede
-tek tek denendi; 43 birim testi (`npm test`) ve `tsc --noEmit` temiz.
+tek tek denendi; 61 birim testi (`npm test`) ve `tsc --noEmit` temiz.
 
 Doğrulanmayanlar: e-posta gönderimi, hız sınırlama, mağaza derlemeleri,
 özel alan adı (`ALLOWED_ORIGINS` hâlâ `*`).
+
+Uygulama kataloğu (`GET /v1/apps/lookup`) Apple'ın herkese açık iTunes Search
+API'sini kullanır. Cloudflare'in paylaşılan çıkış IP'leri Apple tarafından sık
+sık 429 ile sınırlandığı için uç nokta yedek yol olarak durur: istemci aramayı
+doğrudan cihazdan yapar (API CORS'a açık), buradaki D1 önbelleği (`app_catalog_cache`)
+7 gün boyunca aynı sorguyu tekrar kullanır.
 
 ## Token kapsamı
 

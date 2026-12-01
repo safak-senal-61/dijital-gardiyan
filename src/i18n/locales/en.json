@@ -227,7 +227,14 @@
     "days": "{{count}} days",
     "listError": "Could not load challenges",
     "needTitle": "Give the challenge a name",
-    "dateHint": "Dates are validated on the server; up to 90 days."
+    "dateHint": "Dates are validated on the server; up to 90 days.",
+    "pendingTitle": "Incoming requests",
+    "pendingEmpty": "No pending requests.",
+    "accept": "Accept",
+    "remove": "Remove",
+    "friendCount": "Friends ({{count}})",
+    "friendsError": "Could not load friends",
+    "ignore": "Ignore"
   },
   "profile": {
     "title": "Profile",
@@ -244,7 +251,7 @@
     "notifications": "Notifications",
     "signOut": "Sign out",
     "deleteAccount": "Delete account",
-    "exportData": "Export my data",
+    "exportData": "Download my data",
     "about": "About",
     "demoMode": "Demo data",
     "guest": "Guest user",
@@ -265,7 +272,16 @@
     "premiumCheckUnavailable": "Could not read entitlement",
     "cloudDoneApps": "{{count}} days and {{apps}} app records uploaded.",
     "achievements": "Achievements",
-    "achievementsHint": "Verified progress from the server"
+    "achievementsHint": "Verified progress from the server",
+    "logoLookup": "Fetch logos from catalog",
+    "logoLookupHint": "Apps without a name or icon are looked up in the Apple catalog (only the app name is sent).",
+    "exportHint": "All records in your account are shared as JSON.",
+    "exportDone": "Data prepared",
+    "deleteHint": "All data is permanently deleted.",
+    "deleteTitle": "Delete account",
+    "deleteBody": "This cannot be undone: usage history, limits, focus sessions, XP and achievements are removed.",
+    "deleteConfirm": "Delete permanently",
+    "deleteError": "Could not delete the account. Try again."
   },
   "limits": {
     "title": "App locks",

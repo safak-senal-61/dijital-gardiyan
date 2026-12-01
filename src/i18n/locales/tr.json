@@ -227,7 +227,14 @@
     "days": "{{count}} gün",
     "listError": "Yarışmalar alınamadı",
     "needTitle": "Yarışmaya bir ad ver",
-    "dateHint": "Tarihler sunucuda doğrulanır; en fazla 90 gün."
+    "dateHint": "Tarihler sunucuda doğrulanır; en fazla 90 gün.",
+    "pendingTitle": "Gelen istekler",
+    "pendingEmpty": "Bekleyen istek yok.",
+    "accept": "Kabul et",
+    "remove": "Çıkar",
+    "friendCount": "Arkadaşlar ({{count}})",
+    "friendsError": "Arkadaş listesi alınamadı",
+    "ignore": "Yok say"
   },
   "profile": {
     "title": "Profil",
@@ -265,7 +272,16 @@
     "premiumCheckUnavailable": "Yetki sunucudan okunamadı",
     "cloudDoneApps": "{{count}} gün ve {{apps}} uygulama kaydı yüklendi.",
     "achievements": "Başarımlar",
-    "achievementsHint": "Sunucudaki doğrulanmış ilerleme"
+    "achievementsHint": "Sunucudaki doğrulanmış ilerleme",
+    "logoLookup": "Logoları katalogdan çek",
+    "logoLookupHint": "Adı ve logosu bilinmeyen uygulamalar Apple kataloğunda aranır (yalnızca uygulama adı gönderilir).",
+    "exportHint": "Hesabınızdaki tüm kayıtlar JSON olarak paylaşılır.",
+    "exportDone": "Veriler hazırlandı",
+    "deleteHint": "Tüm veriler kalıcı olarak silinir.",
+    "deleteTitle": "Hesabı sil",
+    "deleteBody": "Bu işlem geri alınamaz: kullanım geçmişi, limitler, odak oturumları, XP ve başarımlar silinir.",
+    "deleteConfirm": "Kalıcı olarak sil",
+    "deleteError": "Hesap silinemedi. Tekrar deneyin."
   },
   "limits": {
     "title": "Uygulama kilitleri",

@@ -8,6 +8,9 @@ import { formatDurationShort, type Locale } from '@/lib/format';
 
 import type { AppUsageEntry } from '@/features/usage/types';
 
+import { preferDisplayName } from './catalog';
+import { useAppLogos } from './useAppLogos';
+
 /**
  * Uygulama ızgarası: her hücrede uygulamanın görsel kimliği, adı, bugünkü
  * süresi ve toplam içindeki payı. Sıralama gerçek ölçümden gelir; veri yoksa
@@ -23,11 +26,21 @@ export type AppUsageGridProps = {
   locale?: Locale;
   /** Baş harf/ marka simgesi boyutu. */
   iconSize?: number;
+  /** Simgesi olmayanlar için katalogdan ad + logo çekilsin mi (demo modda false). */
+  allowLookup?: boolean;
 };
 
-export function AppUsageGrid({ apps, limit = 8, columns = 4, locale = 'tr', iconSize = 54 }: AppUsageGridProps) {
+export function AppUsageGrid({
+  apps,
+  limit = 8,
+  columns = 4,
+  locale = 'tr',
+  iconSize = 54,
+  allowLookup = false,
+}: AppUsageGridProps) {
   const design = useDesign();
   const { t } = useTranslation();
+  const logos = useAppLogos(apps, allowLookup);
 
   const top = [...apps].sort((a, b) => b.durationSeconds - a.durationSeconds).slice(0, limit);
   if (top.length === 0) return null;
@@ -41,6 +54,9 @@ export function AppUsageGrid({ apps, limit = 8, columns = 4, locale = 'tr', icon
       {top.map((app) => {
         const share = total > 0 ? Math.round((app.durationSeconds / total) * 100) : 0;
         const fill = Math.max(0.06, app.durationSeconds / max);
+        const logo = logos[app.appIdentifier];
+        const displayName = preferDisplayName(app.appIdentifier, app.displayName, logo?.displayName);
+        const iconUri = app.iconUri ?? logo?.iconUri;
         return (
           <View
             key={app.appIdentifier || app.displayName}
@@ -48,19 +64,19 @@ export function AppUsageGrid({ apps, limit = 8, columns = 4, locale = 'tr', icon
             accessible
             accessibilityRole="text"
             accessibilityLabel={t('apps.gridItem', {
-              name: app.displayName,
+              name: displayName,
               time: formatDurationShort(app.durationSeconds, locale),
               share,
             })}
           >
             <AppIcon
               appIdentifier={app.appIdentifier}
-              displayName={app.displayName}
-              iconUri={app.iconUri}
+              displayName={displayName}
+              iconUri={iconUri}
               size={iconSize}
             />
             <Text numberOfLines={1} style={[design.type.caption, styles.name, { color: design.colors.ink }]}>
-              {app.displayName}
+              {displayName}
             </Text>
             <Text style={[design.type.label, styles.time, { color: design.colors.inkSoft }]}>
               {formatDurationShort(app.durationSeconds, locale)}

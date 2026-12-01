@@ -105,6 +105,14 @@ export const api = {
 
   deleteAccount: (token: string) => request<{ ok: true }>('/v1/me', { method: 'DELETE', ...auth(token) }),
 
+  exportMyData: (token: string) => request<Record<string, unknown>>('/v1/me/export', auth(token)),
+
+  lookupAppCatalog: (token: string, query: string, packageId?: string) =>
+    request<{ match: { name: string; artworkUrl: string | null; bundleId: string | null } | null; cached?: boolean }>(
+      `/v1/apps/lookup?q=${encodeURIComponent(query)}${packageId ? `&package=${encodeURIComponent(packageId)}` : ''}`,
+      auth(token),
+    ),
+
   xp: (token: string) =>
     request<{ total: number; level: { level: number; remaining: number; progress: number; isMax: boolean } }>(
       '/v1/xp',
@@ -158,6 +166,18 @@ export const api = {
       '/v1/friends/requests',
       auth(token),
     ),
+
+  friends: (token: string) =>
+    request<{ friends: { userId: string; username: string; displayName: string; since: string }[] }>(
+      '/v1/friends',
+      auth(token),
+    ),
+
+  removeFriend: (token: string, username: string) =>
+    request<{ ok: true; deleted: number }>(`/v1/friends?username=${encodeURIComponent(username)}`, {
+      method: 'DELETE',
+      ...auth(token),
+    }),
 
   acceptFriend: (token: string, username: string) =>
     request<{ ok: true; status: string }>('/v1/friends/accept', { method: 'POST', body: { username }, ...auth(token) }),

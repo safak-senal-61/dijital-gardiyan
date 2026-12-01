@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Share, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -10,6 +10,7 @@ import {
   SketchCard,
   SketchDivider,
   SketchIcon,
+  SketchModal,
   SketchProgressBar,
   SketchSwitch,
 } from '@/components/hand-drawn';
@@ -21,6 +22,7 @@ import { useFocusStore } from '@/features/focus/useFocusStore';
 import { useXp } from '@/features/gamification/useXp';
 import { useEntitlement } from '@/features/premium/useEntitlement';
 import { useUsage } from '@/features/usage/useUsage';
+import { api, isApiConfigured } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { formatDuration } from '@/lib/format';
 import { useLimitsStore } from '@/features/limits/useLimitsStore';
@@ -31,7 +33,17 @@ export default function ProfileScreen() {
   const design = useDesign();
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'tr' ? 'tr' : 'en';
-  const { theme, setTheme, language, setLanguage, dailyGoalSeconds, demoMode, setDemoMode } = useSettingsStore();
+  const {
+    theme,
+    setTheme,
+    language,
+    setLanguage,
+    dailyGoalSeconds,
+    demoMode,
+    setDemoMode,
+    logoLookup,
+    setLogoLookup,
+  } = useSettingsStore();
   const focus = useFocusStore();
   const limits = useLimitsStore((s) => s.limits);
   const usage = useUsage();
@@ -39,6 +51,43 @@ export default function ProfileScreen() {
   const xp = useXp();
   const entitlement = useEntitlement();
   const cloudSync = useUsageSync(usage.week);
+
+  const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteState, setDeleteState] = useState<'idle' | 'busy' | 'error'>('idle');
+
+  const handleExport = async () => {
+    if (session.status !== 'signed_in' || session.source !== 'api' || !session.accessToken) {
+      setExportState('error');
+      return;
+    }
+    setExportState('busy');
+    try {
+      const data = await api.exportMyData(session.accessToken);
+      const payload = JSON.stringify(data, null, 2);
+      await Share.share({ message: payload, title: 'dijital-gardiyan-verilerim.json' });
+      setExportState('done');
+    } catch {
+      setExportState('error');
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (session.status !== 'signed_in' || session.source !== 'api' || !session.accessToken) {
+      setDeleteState('error');
+      return;
+    }
+    setDeleteState('busy');
+    try {
+      await api.deleteAccount(session.accessToken);
+      setDeleteOpen(false);
+      setDeleteState('idle');
+      await clearApiSession();
+      router.replace('/(auth)/sign-in');
+    } catch {
+      setDeleteState('error');
+    }
+  };
 
   // Kullanıcı adı uydurulmaz: yalnızca gerçek oturum varsa e-posta gösterilir.
   const email = session.status === 'signed_in' ? session.email : null;
@@ -174,9 +223,26 @@ export default function ProfileScreen() {
           onPress={cloudSync.run}
         />
         <SketchDivider style={{ marginVertical: 4 }} />
-        <ListRow icon="shield" title={t('profile.exportData')} subtitle={t('profile.exportUnavailable')} />
+        <ListRow
+          icon="share"
+          title={t('profile.logoLookup')}
+          subtitle={t('profile.logoLookupHint')}
+          right={<SketchSwitch value={logoLookup} onChange={setLogoLookup} label={t('profile.logoLookup')} />}
+        />
         <SketchDivider style={{ marginVertical: 4 }} />
-        <ListRow icon="trash" title={t('profile.deleteAccount')} subtitle={t('profile.deleteUnavailable')} />
+        <ListRow
+          icon="shield"
+          title={t('profile.exportData')}
+          subtitle={exportState === 'busy' ? t('common.loading') : exportState === 'done' ? t('profile.exportDone') : t('profile.exportHint')}
+          onPress={() => void handleExport()}
+        />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow
+          icon="trash"
+          title={t('profile.deleteAccount')}
+          subtitle={deleteState === 'busy' ? t('common.loading') : deleteState === 'error' ? t('profile.deleteError') : t('profile.deleteHint')}
+          onPress={() => setDeleteOpen(true)}
+        />
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow icon="lock" title={t('profile.notifications')} subtitle={t('profile.notificationsUnavailable')} />
       </SketchCard>
@@ -203,6 +269,42 @@ export default function ProfileScreen() {
           {t('profile.about')} · v0.2.0
         </Text>
       </View>
+
+      <SketchModal
+        visible={deleteOpen}
+        onClose={() => {
+          setDeleteOpen(false);
+          setDeleteState('idle');
+        }}
+        title={t('profile.deleteTitle')}
+        seed={401}
+      >
+        <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15 }]}>{t('profile.deleteBody')}</Text>
+        {deleteState === 'error' ? (
+          <Text style={[design.type.caption, { color: design.colors.danger, marginTop: 8 }]}>
+            {t('profile.deleteError')}
+          </Text>
+        ) : null}
+        <View style={{ marginTop: 14, gap: 8 }}>
+          <SketchButton
+            label={t('profile.deleteConfirm')}
+            icon="trash"
+            variant="primary"
+            fullWidth
+            onPress={() => void confirmDelete()}
+            disabled={deleteState === 'busy'}
+          />
+          <SketchButton
+            label={t('common.cancel')}
+            variant="ghost"
+            fullWidth
+            onPress={() => {
+              setDeleteOpen(false);
+              setDeleteState('idle');
+            }}
+          />
+        </View>
+      </SketchModal>
     </Screen>
   );
 }

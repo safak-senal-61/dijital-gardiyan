@@ -14,6 +14,7 @@ import { signToken, verifyToken, type TokenClaims } from './lib/jwt';
 import { dayDiff, isIsoDate, levelFromXp, weekStartOf, weeklyScore, XP_REWARDS } from './lib/xp';
 import { ACHIEVEMENTS, unlockedCodes, type AchievementMetrics } from './lib/achievements';
 import { challengeScore, rankStandings, validateChallenge } from './lib/challenges';
+import { pickBestMatch, upscaleArtwork, type CatalogEntry } from './lib/appCatalog';
 import {
   checkFocusCompletion,
   FOCUS_MAX_SECONDS,
@@ -529,6 +530,175 @@ async function listFriendRequests(request: Request, env: Env): Promise<Response>
       createdAt: row.created_at,
     })),
   });
+}
+
+/** Kabul edilmiş arkadaşlıklar; iki yön de tek listede döner. */
+async function listFriends(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const { results } = await env.DB.prepare(
+    `SELECT u.id AS user_id, u.username,
+            COALESCE(p.display_name, u.username) AS display_name,
+            f.created_at
+       FROM friendships f
+       JOIN users u ON u.id = CASE WHEN f.requester_id = ? THEN f.receiver_id ELSE f.requester_id END
+       LEFT JOIN profiles p ON p.user_id = u.id
+      WHERE (f.requester_id = ? OR f.receiver_id = ?) AND f.status = 'accepted'
+      ORDER BY f.created_at DESC`,
+  )
+    .bind(user.id, user.id, user.id)
+    .all<{ user_id: string; username: string; display_name: string; created_at: string }>();
+
+  return json({
+    friends: (results ?? []).map((row) => ({
+      userId: row.user_id,
+      username: row.username,
+      displayName: row.display_name,
+      since: row.created_at,
+    })),
+  });
+}
+
+/** Arkadaşlığı siler (her iki yön). Kurucu/kabul eden ayrımı yapılmaz. */
+async function removeFriend(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const url = new URL(request.url);
+  const username = normalizeUsername(url.searchParams.get('username') ?? '');
+  if (!username) throw new HttpError(400, 'invalid_username', 'Kullanıcı adı gerekli');
+
+  const target = await env.DB.prepare('SELECT id FROM users WHERE username = ?')
+    .bind(username)
+    .first<{ id: string }>();
+  if (!target) throw new HttpError(404, 'not_found', 'Kullanıcı bulunamadı');
+
+  const result = await env.DB.prepare(
+    `DELETE FROM friendships
+      WHERE (requester_id = ? AND receiver_id = ?) OR (requester_id = ? AND receiver_id = ?)`,
+  )
+    .bind(user.id, target.id, target.id, user.id)
+    .run();
+
+  return json({ ok: true, deleted: result.meta.changes ?? 0 });
+}
+
+/** Kullanıcının kendi verisinin tamamı (JSON). Başka kullanıcı verisi yok. */
+async function exportMyData(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const [profile, usage, appUsage, limits, focus, xp, achievements, challenges] = await Promise.all([
+    env.DB.prepare(
+      `SELECT u.username, p.display_name, p.daily_goal_seconds, p.share_usage_with_friends, u.created_at
+         FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?`,
+    )
+      .bind(user.id)
+      .first<Record<string, unknown>>(),
+    env.DB.prepare('SELECT usage_date, total_seconds, goal_seconds FROM daily_usage WHERE user_id = ? ORDER BY usage_date')
+      .bind(user.id)
+      .all(),
+    env.DB.prepare('SELECT usage_date, app_identifier, app_display_name, duration_seconds FROM app_usage WHERE user_id = ? ORDER BY usage_date')
+      .bind(user.id)
+      .all(),
+    env.DB.prepare('SELECT app_identifier, app_display_name, daily_limit_seconds, schedule, enabled FROM app_limits WHERE user_id = ?')
+      .bind(user.id)
+      .all(),
+    env.DB.prepare('SELECT id, planned_seconds, actual_seconds, started_at, completed_at, status, xp_awarded FROM focus_sessions WHERE user_id = ? ORDER BY started_at DESC')
+      .bind(user.id)
+      .all(),
+    env.DB.prepare('SELECT kind, amount, ref, created_at FROM xp_ledger WHERE user_id = ? ORDER BY created_at DESC')
+      .bind(user.id)
+      .all(),
+    env.DB.prepare('SELECT code, unlocked_at FROM user_achievements WHERE user_id = ? ORDER BY unlocked_at DESC')
+      .bind(user.id)
+      .all(),
+    env.DB.prepare(
+      `SELECT c.id, c.title, c.start_date, c.end_date, cp.joined_at
+         FROM challenge_participants cp JOIN challenges c ON c.id = cp.challenge_id
+        WHERE cp.user_id = ? ORDER BY cp.joined_at DESC`,
+    )
+      .bind(user.id)
+      .all(),
+  ]);
+
+  return json({
+    exportedAt: new Date().toISOString(),
+    account: { id: user.id, email: user.email, username: user.username },
+    profile: profile ?? null,
+    dailyUsage: usage.results ?? [],
+    appUsage: appUsage.results ?? [],
+    limits: limits.results ?? [],
+    focusSessions: focus.results ?? [],
+    xpLedger: xp.results ?? [],
+    achievements: achievements.results ?? [],
+    challenges: challenges.results ?? [],
+    note: 'Bu dosya yalnızca size ait verileri içerir; arkadaşlarınızın bilgileri yer almaz.',
+  });
+}
+
+/** Uygulama adı → gerçek ad + logo. Kaynak: Apple iTunes Search API. */
+const CATALOG_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+async function lookupApp(request: Request, env: Env): Promise<Response> {
+  await requireAuth(request, env);
+  const url = new URL(request.url);
+  const query = (url.searchParams.get('q') ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  const packageId = (url.searchParams.get('package') ?? '').trim().slice(0, 120);
+  if (query.length < 2) throw new HttpError(400, 'invalid_query', 'En az 2 karakterlik bir ad gerekli');
+
+  const cacheKey = `${packageId || '-'}:${query.toLocaleLowerCase('tr-TR')}`;
+  const cached = await env.DB.prepare('SELECT payload, fetched_at FROM app_catalog_cache WHERE cache_key = ?')
+    .bind(cacheKey)
+    .first<{ payload: string; fetched_at: string }>();
+  const fresh = cached ? Date.now() - Date.parse(cached.fetched_at) < CATALOG_TTL_MS : false;
+  if (cached && fresh) {
+    return json({ ...(JSON.parse(cached.payload) as Record<string, unknown>), cached: true });
+  }
+
+  const endpoint = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=software&limit=8&country=tr`;
+  let payload: { results?: unknown[] } | null = null;
+  try {
+    const response = await fetch(endpoint, {
+      headers: {
+        accept: 'application/json',
+        'user-agent': 'DijitalGardiyan/1.0 (+https://github.com/safak-senal-61/dijital-gardiyan)',
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) throw new Error(`katalog yanıtı ${response.status}`);
+    payload = (await response.json()) as { results?: unknown[] };
+  } catch (error) {
+    if (cached) return json({ ...(JSON.parse(cached.payload) as Record<string, unknown>), cached: true, stale: true });
+    const detail = error instanceof Error ? error.message : 'bilinmeyen hata';
+    return json({ error: 'catalog_unavailable', message: 'Uygulama kataloğuna ulaşılamadı', detail }, 502);
+  }
+
+  const raw = Array.isArray(payload.results) ? payload.results.slice(0, 8) : [];
+  const entries: (CatalogEntry & { score?: number })[] = raw.map((item) => {
+    const row = item as Record<string, unknown>;
+    return {
+      name: typeof row.trackName === 'string' ? row.trackName : '',
+      bundleId: typeof row.bundleId === 'string' ? row.bundleId : null,
+      artworkUrl: upscaleArtwork(typeof row.artworkUrl512 === 'string' ? row.artworkUrl512 : typeof row.artworkUrl100 === 'string' ? row.artworkUrl100 : null),
+      seller: typeof row.sellerName === 'string' ? row.sellerName : null,
+      genre: typeof row.primaryGenreName === 'string' ? row.primaryGenreName : null,
+      storeUrl: typeof row.trackViewUrl === 'string' ? row.trackViewUrl : null,
+    };
+  }).filter((entry) => entry.name.length > 0);
+
+  const best = pickBestMatch(entries, query, packageId || undefined);
+  const body = {
+    query,
+    match: best ? { ...entries[best.index], score: best.score } : null,
+    results: entries,
+    source: 'itunes',
+    note: 'Ad ve logo Apple uygulama kataloğundan gelir; eşleşme skoru düşükse istemci kendi çizimini kullanır.',
+  };
+
+  await env.DB.prepare(
+    `INSERT INTO app_catalog_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?)
+     ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at`,
+  )
+    .bind(cacheKey, JSON.stringify(body), new Date().toISOString())
+    .run();
+
+  return json(body);
 }
 
 async function acceptFriend(request: Request, env: Env): Promise<Response> {
@@ -1431,6 +1601,14 @@ export default {
           return withCors(await listFriendRequests(request, env));
         case 'POST /v1/friends/accept':
           return withCors(await acceptFriend(request, env));
+        case 'GET /v1/friends':
+          return withCors(await listFriends(request, env));
+        case 'DELETE /v1/friends':
+          return withCors(await removeFriend(request, env));
+        case 'GET /v1/me/export':
+          return withCors(await exportMyData(request, env));
+        case 'GET /v1/apps/lookup':
+          return withCors(await lookupApp(request, env));
         case 'GET /v1/entitlement':
           return withCors(await entitlement(request, env));
         case 'GET /v1/settings':

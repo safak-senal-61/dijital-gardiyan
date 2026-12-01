@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { SketchBadge, SketchButton, SketchCard, SketchIcon, SketchInput, SketchModal } from '@/components/hand-drawn';
-import { EmptyState } from '@/components/layout/Bits';
+import { EmptyState, LinkAction } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsage } from '@/features/usage/useUsage';
 import {
@@ -17,6 +17,7 @@ import {
   type ChallengeSummary,
 } from '@/features/social/challenges';
 import { searchProfiles, sendFriendRequest, type ProfileHit } from '@/features/social/friends';
+import { acceptRequest, fetchFriends, removeFriend } from '@/features/social/friendsList';
 import { useLeaderboard } from '@/features/social/useLeaderboard';
 import { useDesign } from '@/design-system/theme';
 
@@ -40,6 +41,7 @@ export default function ChallengesScreen() {
 
   const queryClient = useQueryClient();
   const challenges = useQuery({ queryKey: ['challenges'], queryFn: fetchChallenges, retry: 0, staleTime: 30_000 });
+  const friendsQuery = useQuery({ queryKey: ['friends'], queryFn: fetchFriends, retry: 0, staleTime: 30_000 });
   const list = challenges.data?.status === 'ready' ? challenges.data.challenges : [];
 
   const today = new Date();
@@ -54,6 +56,7 @@ export default function ChallengesScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const [friendAction, setFriendAction] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<ChallengeDetail | null>(null);
 
@@ -97,6 +100,20 @@ export default function ChallengesScreen() {
     }
     setMessage(
       result.status === 'skipped' ? t('profile.cloudNotConfigured') : `${t('challenges.createError')}: ${result.message}`,
+    );
+  };
+
+  const runFriendAction = async (username: string, action: 'accept' | 'remove') => {
+    setFriendAction(username);
+    setMessage(null);
+    const result = action === 'accept' ? await acceptRequest(username) : await removeFriend(username);
+    setFriendAction(null);
+    if (result.status === 'ok') {
+      void queryClient.invalidateQueries({ queryKey: ['friends'] });
+      return;
+    }
+    setMessage(
+      result.status === 'skipped' ? t('profile.cloudNotConfigured') : `${t('challenges.friendsError')}: ${result.message}`,
     );
   };
 
@@ -292,14 +309,88 @@ export default function ChallengesScreen() {
         </SketchCard>
       )}
 
-      <SectionTitle>{t('challenges.friends')}</SectionTitle>
+      <SectionTitle action={<LinkAction label={t('challenges.addFriend')} onPress={() => setFriendOpen(true)} />}>
+        {t('challenges.friends')}
+      </SectionTitle>
       <SketchCard tone="plain" padding={14} seed={251}>
-        <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 14.5 }]}>
-          {t('challenges.emptyBody')}
-        </Text>
-        <View style={{ marginTop: 10 }}>
-          <SketchButton label={t('challenges.addFriend')} icon="plus" variant="outline" size="sm" onPress={() => setFriendOpen(true)} />
-        </View>
+        {friendsQuery.data?.status === 'ready' ? (
+          <>
+            <Text style={[design.type.label, { color: design.colors.inkSoft, letterSpacing: 1 }]}>
+              {t('challenges.pendingTitle')}
+            </Text>
+            {friendsQuery.data.requests.length === 0 ? (
+              <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 4 }]}>
+                {t('challenges.pendingEmpty')}
+              </Text>
+            ) : (
+              friendsQuery.data.requests.map((request) => (
+                <View key={request.userId} style={styles.friendRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15 }]} numberOfLines={1}>
+                      {request.displayName}
+                    </Text>
+                    <Text style={[design.type.caption, { color: design.colors.inkSoft }]} numberOfLines={1}>
+                      @{request.username}
+                    </Text>
+                  </View>
+                  <SketchButton
+                    label={t('challenges.accept')}
+                    size="sm"
+                    icon="check"
+                    onPress={() => void runFriendAction(request.username, 'accept')}
+                    disabled={friendAction === request.username}
+                  />
+                  <SketchButton
+                    label={t('challenges.ignore')}
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => void runFriendAction(request.username, 'remove')}
+                    disabled={friendAction === request.username}
+                  />
+                </View>
+              ))
+            )}
+
+            <View style={[styles.rankRule, { backgroundColor: design.colors.inkSoft, marginVertical: 10 }]} />
+
+            <Text style={[design.type.label, { color: design.colors.inkSoft, letterSpacing: 1 }]}>
+              {t('challenges.friendCount', { count: friendsQuery.data.friends.length })}
+            </Text>
+            {friendsQuery.data.friends.length === 0 ? (
+              <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 4 }]}>
+                {t('challenges.emptyBody')}
+              </Text>
+            ) : (
+              friendsQuery.data.friends.map((friend) => (
+                <View key={friend.userId} style={styles.friendRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15 }]} numberOfLines={1}>
+                      {friend.displayName}
+                    </Text>
+                    <Text style={[design.type.caption, { color: design.colors.inkSoft }]} numberOfLines={1}>
+                      @{friend.username}
+                    </Text>
+                  </View>
+                  <SketchButton
+                    label={t('challenges.remove')}
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => void runFriendAction(friend.username, 'remove')}
+                    disabled={friendAction === friend.username}
+                  />
+                </View>
+              ))
+            )}
+          </>
+        ) : (
+          <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 14.5 }]}>
+            {friendsQuery.isFetching
+              ? t('common.loading')
+              : friendsQuery.data?.status === 'error'
+                ? `${t('challenges.friendsError')}: ${friendsQuery.data.message}`
+                : t('challenges.signedOutBody')}
+          </Text>
+        )}
       </SketchCard>
 
       <SketchCard tone="sky" seed={201} padding={14} rotate={-0.4} style={{ marginTop: 16 }}>

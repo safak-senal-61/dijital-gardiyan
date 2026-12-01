@@ -16,12 +16,15 @@ type SettingsState = {
   defaultFocusMinutes: number;
   /** Yalnızca önizleme amaçlı ÖRNEK veri gösterimi. Gerçek kullanıcı verisi değildir. */
   demoMode: boolean;
+  /** Simgesi olmayan uygulamalar için ad + logoyu Apple kataloğundan çek. */
+  logoLookup: boolean;
   setOnboarded: (value: boolean) => void;
   setTheme: (theme: ThemeName) => void;
   setLanguage: (language: Language) => void;
   setDailyGoal: (seconds: number) => void;
   setDefaultFocusMinutes: (minutes: number) => void;
   setDemoMode: (value: boolean) => void;
+  setLogoLookup: (value: boolean) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -33,23 +36,34 @@ export const useSettingsStore = create<SettingsState>()(
       dailyGoalSeconds: 4 * 60 * 60,
       defaultFocusMinutes: 25,
       demoMode: true,
+      logoLookup: true,
       setOnboarded: (hasOnboarded) => set({ hasOnboarded }),
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
       setDailyGoal: (dailyGoalSeconds) => set({ dailyGoalSeconds }),
       setDefaultFocusMinutes: (defaultFocusMinutes) => set({ defaultFocusMinutes }),
       setDemoMode: (demoMode) => set({ demoMode }),
+      setLogoLookup: (logoLookup) => set({ logoLookup }),
     }),
     {
       name: 'gardiyan-settings-v1',
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ hasOnboarded, theme, language, dailyGoalSeconds, defaultFocusMinutes, demoMode }) => ({
+      partialize: ({
         hasOnboarded,
         theme,
         language,
         dailyGoalSeconds,
         defaultFocusMinutes,
         demoMode,
+        logoLookup,
+      }) => ({
+        hasOnboarded,
+        theme,
+        language,
+        dailyGoalSeconds,
+        defaultFocusMinutes,
+        demoMode,
+        logoLookup,
       }),
     },
   ),

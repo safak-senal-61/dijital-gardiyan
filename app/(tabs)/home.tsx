@@ -32,6 +32,7 @@ export default function HomeScreen() {
   const locale = i18n.language === 'tr' ? 'tr' : 'en';
   const goalSeconds = useSettingsStore((s) => s.dailyGoalSeconds);
   const demoMode = useSettingsStore((s) => s.demoMode);
+  const logoLookup = useSettingsStore((s) => s.logoLookup);
   const usage = useUsage();
 
   const greeting = useMemo(() => {
@@ -219,7 +220,13 @@ export default function HomeScreen() {
               })}
             </Text>
           </View>
-          <AppUsageGrid apps={apps} limit={8} locale={locale} iconSize={52} />
+          <AppUsageGrid
+            apps={apps}
+            limit={8}
+            locale={locale}
+            iconSize={52}
+            allowLookup={logoLookup && !usage.isDemo}
+          />
           <Text style={[design.type.captionItalic, styles.appsNote, { color: design.colors.inkSoft }]}>
             {t('onboarding.appsDeviceNote')}
           </Text>

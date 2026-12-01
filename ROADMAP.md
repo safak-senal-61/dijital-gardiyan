@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 69 ✓ · 8 ◐ · 36 ✗
+**Özet:** 81 ✓ · 9 ◐ · 34 ✗
 
 ---
 
@@ -50,7 +50,8 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ◐ Canlı proje bağlantısı — **proje anahtarları bu ortamda yok**, kod hazır
 - ✗ Parola sıfırlama akışı (metin var, ekran ve `resetPasswordForEmail` yok)
 - ✗ E-posta doğrulama sonrası yönlendirme ekranı
-- ✗ Çıkış yap / hesabı sil arayüzü (`delete_my_account` fonksiyonu sunucuda hazır, düğme yok)
+- ✓ Çıkış yap ve hesabı sil arayüzü: profil ekranında onay modalı, `DELETE /v1/me` sonrası oturum temizleniyor
+- ✓ Kendi verisini indirme: `/v1/me/export` yanıtı JSON olarak paylaşılıyor (profil → "Verilerimi indir")
 - ✓ Hesap silme sunucu fonksiyonu (`delete_my_account`)
 - ✓ Günlük kullanımı buluta yedekleme (`syncDailyUsage`, `user_id+usage_date` upsert, demo veri göndermez)
 - ◐ Bulut yedeğinin canlı testi
@@ -94,8 +95,8 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ İstemci tarafı: sunucu bağlı değilse dürüst uyarı, uydurma sıra yok
 - ✓ Arkadaş arama (`search_profiles` RPC) ve istek gönderme (tekrar istekte 23505 yakalanıyor)
 - ✓ Arkadaş ekleme modalı (canlı arama, durum mesajları)
-- ✗ Gelen istekleri listeleme / kabul etme / reddetme
-- ✗ Arkadaş listesi ve arkadaş silme
+- ✓ Gelen istekleri listeleme, kabul etme ve yok sayma (`GET /v1/friends/requests`, `POST /v1/friends/accept`, `DELETE /v1/friends`)
+- ✓ Arkadaş listesi ve arkadaş silme (`GET /v1/friends`, `DELETE /v1/friends?username=`)
 - ✓ Haftalık yarışma: oluşturma, katılma/ayrılma ve puan tablosu ekrandan `/v1/challenges` uçlarına bağlı
 - ✗ Sıralamanın canlı veriyle testi
 
@@ -128,12 +129,12 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 ## 10. Kalite ve altyapı — [#12](https://github.com/safak-senal-61/dijital-gardiyan/issues/12), [#13](https://github.com/safak-senal-61/dijital-gardiyan/issues/13)
 
 - ✓ TypeScript strict + `noUncheckedIndexedAccess`
-- ✓ 22 birim testi (`npx tsx --test tests/*.test.ts`) — CSV, tarih, seviye, bulut satırları, profil eşleme
+- ✓ 61 birim testi (`npm test`) — CSV, tarih, seviye, bulut satırları, profil eşleme, uygulama simgeleri, limit modeli, katalog eşleştirme, kimlik doğrulama yardımcıları
 - ✓ Her aşamada `tsc`, test ve `export:web` çalıştırılıyor
 - ✓ GitHub issue'ları ve bu yol haritası ile şeffaf durum takibi
 - ✓ Erişilebilirlik: 44 pt dokunma hedefleri, `accessibilityLabel`/`role`, kontrast
 - ✓ Supabase şeması (14 tablo), RLS politikaları, sunucu fonksiyonları
-- ✗ GitHub Actions CI
+- ✓ GitHub Actions CI (`.github/workflows/ci.yml`): `typecheck`, `npm test`, `wrangler deploy --dry-run`
 - ✗ Bileşen/ekran testleri (React Native Testing Library)
 - ✗ Uçtan uca (E2E) testler
 - ✗ Mağaza derlemeleri (EAS Build) ve sürüm imzalama
@@ -155,14 +156,27 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Odak oturumu sunucuda doğrulanıyor: süre, oturumun başlangıcından bu yana geçen gerçek zamandan uzun olamaz; XP dakika başına 1, oturum başına bir kez
 - ✓ Ayarlar (`/v1/settings`), uygulama bazlı kullanım (`/v1/usage/apps`), limitler (`/v1/limits`), odak (`/v1/focus/*`), başarımlar (`/v1/achievements`), yarışmalar (`/v1/challenges`)
 - ✓ Sıralamada odak bileşeni artık gerçek: tamamlanmış oturumlardan hesaplanıyor (görev bileşeni 0, yanıtta yazıyor)
-- ✓ 43 birim testi (8 yeni: odak doğrulama, seri, yarışma puanı, başarım kuralları)
-- ✓ 64 adımlı canlı duman testi (`scripts/live-smoke.py`) — yayındaki API üzerinde geçti
+- ✓ 61 birim testi (katalog eşleştirme ve simge kuralları dahil)
+- ✓ 81 adımlı canlı duman testi (`scripts/live-smoke.py`) — yayındaki API üzerinde geçti (arkadaş listesi/silme, veri dışa aktarma, katalog araması dahil)
+- ✓ Arkadaş listesi ve silme uçları (`GET /v1/friends`, `DELETE /v1/friends`), veri dışa aktarma (`GET /v1/me/export`)
+- ✓ Uygulama kataloğu (`GET /v1/apps/lookup`): Apple iTunes Search API'sinden gerçek ad ve logo, D1'de 7 günlük önbellek (`app_catalog_cache`)
 - ✗ E-posta doğrulama ve parola sıfırlama (e-posta servisi gerekir)
 - ✗ Hız sınırlama (rate limiting)
 - ✗ Görev (task) doğrulaması: görev kaynağı olmadığı için puanın %20'si 0
-- ✗ İstemci ekranlarının yeni uçlara bağlanması (odak bağlı; limitler, başarımlar, yarışmalar, ayarlar ekranları bekliyor)
+- ◐ İstemci ekranlarının yeni uçlara bağlanması: odak, limitler, başarımlar, yarışmalar, ayarlar, arkadaşlar ve veri dışa aktarma bağlı; uygulama bazlı kullanım listesi yalnızca cihazdan okunuyor
+- ✗ Hız sınırlama (rate limiting)
 - ✗ Cron ile haftalık özet / otomatik XP
 - ✗ R2 üzerinde rapor dosyaları
+
+## 12. Uygulama kimliği ve logolar
+
+- ✓ Cihaz simge vermezse gerçek ad + logo çözümlemesi (`src/features/apps/catalog.ts`): Apple iTunes Search API'ye yalnızca uygulama adı gönderilir, paket kimliği varsa birebir eşleşme önceliklidir
+- ✓ Zayıf eşleşme reddedilir (skor eşiği 55/120) — eşleşme yoksa uygulama kendi çizilmiş rozetini kullanır, isim uydurulmaz
+- ✓ Logo kaynağı yalnızca `*.mzstatic.com` HTTPS; 100×100 logo 512×512'ye yükseltilir (`isAllowedArtwork`, `upscale`)
+- ✓ Logo önbelleği cihazda 30 gün (`gardiyan-app-catalog-v1`), tek render'da en fazla 6 sorgu, ayarlardan kapatılabilir
+- ✓ Sunucu tarafı yedek uç: `GET /v1/apps/lookup` + D1 `app_catalog_cache`; Apple, Cloudflare çıkış IP'lerini 429 ile sınırladığı için varsayılan yol cihazdan doğrudan sorgu
+- ✗ Android `PackageManager` ile kurulu uygulama simgesinin yerelden okunması (`modules/usage-stats` içinde native kod yok) — bu yüzden Android'de de katalog yolu kullanılıyor
+- ✗ iOS'ta üçüncü taraf uygulama simgeleri: platform API'si vermiyor (yalnızca Screen Time / Family Controls kapsamındaki kendi seçimleriniz) — ürün metninde yazılı
 
 ---
 

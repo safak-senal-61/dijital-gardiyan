@@ -185,6 +185,7 @@ function AppsSlide({ item }: { item: Slide }) {
   const design = useDesign();
   const { t, i18n } = useTranslation();
   const usage = useUsage();
+  const logoLookup = useSettingsStore((state) => state.logoLookup);
   const locale: Locale = i18n.language.startsWith('en') ? 'en' : 'tr';
 
   // Gerçek ölçüm varsa o kullanılır; yoksa örnek liste açıkça "demo" etiketlenir.
@@ -212,7 +213,7 @@ function AppsSlide({ item }: { item: Slide }) {
             {t('onboarding.appsTotal', { time: formatDurationShort(total, locale) })}
           </Text>
         </View>
-        <AppUsageGrid apps={apps} limit={8} locale={locale} iconSize={52} />
+        <AppUsageGrid apps={apps} limit={8} locale={locale} iconSize={52} allowLookup={logoLookup && !usage.isDemo} />
       </SketchCard>
 
       <Text style={[design.type.captionItalic, styles.appsNote, { color: design.colors.inkSoft }]}>

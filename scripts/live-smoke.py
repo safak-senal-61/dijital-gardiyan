@@ -197,6 +197,34 @@ check("katilimci ayrildi", c == 200, (c, j))
 c, j, _ = req("GET", f"/v1/challenges/{cid}", token=t1)
 check("ayrildiktan sonra tek katilimci", c == 200 and len(j.get("standings", [])) == 1, (c, j))
 
+print("katalog")
+c, j, _ = req("GET", "/v1/apps/lookup?q=whatsapp", token=t1)
+# Apple, Cloudflare cikis IP'lerini 429 ile sinirlayabiliyor; bu durumda
+# ucnokta 502 catalog_unavailable doner ve istemci cihazdan arama yapar.
+check("jetonsuz katalog aramasi 401", req("GET", "/v1/apps/lookup?q=whatsapp")[0] == 401)
+check("katalog aramasi 200/404/429-tolerans", c in (200, 404) or (c == 502 and isinstance(j, dict) and j.get("error") == "catalog_unavailable"), (c, j))
+if c == 200:
+    hit = j.get("match") or {}
+    check("katalog eslesmesi ad ve mzstatic logo tasir", bool(hit.get("name")) and str(hit.get("artworkUrl", "")).startswith("https://"), hit)
+
+print("arkadaslar ve veri disa aktarma")
+c, j, _ = req("GET", "/v1/friends", token=t1)
+check("arkadas listesi 200", c == 200 and isinstance(j.get("friends"), list), (c, j))
+c, j, _ = req("GET", "/v1/friends")
+check("jetonsuz arkadas listesi 401", c == 401, (c, j))
+c, j, _ = req("DELETE", "/v1/friends?username=olmayan.kullanici", token=t1)
+check("arkadas olmayan silme 404", c == 404, (c, j))
+c, j, _ = req("DELETE", f"/v1/friends?username={u2}", token=t1)
+check("arkadas silindi", c == 200 and j.get("deleted") == 1, (c, j))
+c, j, _ = req("GET", "/v1/friends", token=t1)
+check("silme sonrasi arkadas listesi bos", c == 200 and j.get("friends") == [], (c, j))
+c, j, _ = req("GET", "/v1/me/export", token=t1)
+check("veri disa aktarma 200", c == 200, (c, j))
+if c == 200:
+    for key in ("exportedAt", "account", "dailyUsage", "appUsage", "limits", "focusSessions", "xpLedger", "achievements"):
+        check(f"disa aktarmada {key} alani", key in j, list(j.keys()))
+    check("disa aktarma kullanici adini tasir", (j.get("account") or {}).get("username") == u1, j.get("account"))
+
 print("oturum iptali / silme")
 c, j, _ = req("POST", "/v1/auth/logout", {}, token=t1)
 check("logout 200", c in (200, 204), (c, j))
