@@ -17,7 +17,7 @@ TOKEN_TTL_DAYS = "30"
 [[d1_databases]]
 binding = "DB"
 database_name = "dijital-gardiyan"
-database_id = "BURAYA_D1_DATABASE_ID"
+database_id = "f481f41a-d6d5-4dee-a3df-fd5efadfd404"
 migrations_dir = "migrations"
 
 [observability]

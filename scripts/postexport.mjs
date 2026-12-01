@@ -20,9 +20,15 @@ for (const file of await readdir(jsDir)) {
   if (!file.endsWith('.js')) continue;
   const full = path.join(jsDir, file);
   const src = await readFile(full, 'utf8');
-  const next = src.replaceAll('"/assets/', '"assets/').replaceAll('"/_expo/static/js/web/', '"_expo/static/js/web/');
+  let next = src.replaceAll('"/assets/', '"assets/').replaceAll('"/_expo/static/js/web/', '"_expo/static/js/web/');
+  // Rota parçaları tembel yüklenirken taban adres `location.pathname`'den canlı
+  // okunuyordu; yönlendirme sonrası ("/welcome") bu mutlak kök yol üretip 404
+  // veriyordu. İlk yüklemedeki taban adresi sabitleyip onu kullanıyoruz.
+  const before = next;
+  next = next.replaceAll('location.origin+location.pathname', '(globalThis.__DG_BASE__||location.origin+location.pathname)');
   if (next === src) continue;
   patched += src.split('"/assets/').length - 1 + src.split('"/_expo/static/js/web/').length - 1;
+  if (next !== before) patched += 1;
   await writeFile(full, next);
 }
 
@@ -46,7 +52,12 @@ async function fontCss() {
 }
 
 const css = await fontCss();
+// İlk yüklemedeki dizin: yol öneki altında servis edilirken rota parçalarının
+// doğru yere gitmesi için. Kök alan adında sonuç "/" olur, davranış değişmez.
+const baseScript = `<script>globalThis.__DG_BASE__=(location.origin+location.pathname).replace(/[^/]*$/,'');</script>`;
+
 const finalHtml = html
+  .replace('<head>', `<head>${baseScript}`)
   .replaceAll('src="/_expo/', 'src="./_expo/')
   .replaceAll('href="/favicon.ico"', 'href="./favicon.ico"')
   .replace('</head>', `<style id="hand-fonts">\n${css}\n</style></head>`);

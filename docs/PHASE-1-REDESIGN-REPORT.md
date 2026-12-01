@@ -167,11 +167,13 @@ Silinenler: `src/theme/`, `src/components/sketch/`, `src/components/ui/`,
   `localStorage` engellenerek test edildi, arayüz çizildi). Fontların kendisi
   bu kutuda yüklenemediği için tipografi tam kimliğinde görünmez; cihazda ve
   normal tarayıcıda sorun yok.
-- Barındırma bir **yol öneki** altında servis edilirse (`/sites/proxy/.../dist-web/`),
-  `scripts/postexport.mjs` varlık yollarını göreli yapar ve ilk açılış çalışır;
-  ancak yönlendirme sonrası tembel yüklenen rota parçaları mutlak yol üretiyor.
-  Kök alan adında (normal dağıtım) sorun yok; yol önekli barındırma için
-  `expo-router` taban yolu ayarı ileride ele alınmalı.
+- **Yol önekli barındırma düzeltildi.** Önizleme bir alt dizin altında servis
+  edilirken tembel yüklenen rota parçaları taban adresi canlı `location.pathname`
+  üzerinden okuyordu; yönlendirme sonrası (`/welcome`) mutlak kök yol üretip 404
+  veriyor ve sayfa boş kalıyordu. `scripts/postexport.mjs` artık ilk yüklemedeki
+  dizini `__DG_BASE__` olarak sabitliyor ve rota parçaları bunu kullanıyor. Kök
+  alan adında davranış değişmez. Yol öneki altında `/welcome` ve `/home` açılıyor,
+  kayıt akışı canlı API'ye ulaşıyor.
 
 ## 7. Henüz tamamlanmayan özellikler
 
