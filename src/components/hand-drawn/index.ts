@@ -1,3 +1,4 @@
+export { AppIcon, type AppIconProps } from './AppIcon';
 export { SketchBadge } from './SketchBadge';
 export { SketchBackground } from './SketchBackground';
 export { SketchBottomSheet } from './SketchBottomSheet';

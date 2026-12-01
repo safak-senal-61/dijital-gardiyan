@@ -137,6 +137,7 @@ export const api = {
         displayName: string;
         daysTracked: number;
         daysGoalMet: number;
+        focusMinutes: number;
         score: number;
         rank: number;
       }[];

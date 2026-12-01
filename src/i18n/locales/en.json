@@ -57,7 +57,14 @@
     "permissionNote": "Without permission the app still runs, but usage and blocking stay off. No fake data is shown.",
     "openScreenTime": "Open Screen Time permission",
     "openUsageAccess": "Open usage access",
-    "privacyNote": "You can change this later from your profile."
+    "privacyNote": "You can change this later from your profile.",
+    "appsTitle": "Your apps",
+    "appsBody": "Once you allow access, the apps you use most are listed here with their real times.",
+    "appsToday": "TODAY",
+    "appsTotal": "{{time}} total",
+    "appsPreviewNote": "Preview only: usage permission is needed for real times.",
+    "appsDeviceNote": "Times are measured on your device; app names are not uploaded.",
+    "step": "{{current}} / {{total}}"
   },
   "auth": {
     "welcome": "Welcome back",
@@ -200,7 +207,27 @@
     "friendRequestSent": "Request sent",
     "friendRequestError": "Could not send request",
     "friendSearchEmpty": "No matching user",
-    "friendSignedOut": "Sign in to add friends"
+    "friendSignedOut": "Sign in to add friends",
+    "join": "Join",
+    "leave": "Leave",
+    "participants": "{{count}} participants",
+    "standings": "Standings",
+    "createTitle": "New challenge",
+    "titleLabel": "Challenge name",
+    "descLabel": "Description (optional)",
+    "startLabel": "Start (YYYY-MM-DD)",
+    "endLabel": "End (YYYY-MM-DD)",
+    "save": "Create",
+    "created": "Challenge created.",
+    "createError": "Could not create the challenge",
+    "detailTitle": "Challenge detail",
+    "noStandings": "No scores yet. Standings fill up as members hit their goals.",
+    "joined": "Joined",
+    "notJoined": "Not joined",
+    "days": "{{count}} days",
+    "listError": "Could not load challenges",
+    "needTitle": "Give the challenge a name",
+    "dateHint": "Dates are validated on the server; up to 90 days."
   },
   "profile": {
     "title": "Profile",
@@ -235,7 +262,10 @@
     "cloudNotConfigured": "Server not connected",
     "premiumPro": "Premium active",
     "premiumNone": "Not premium",
-    "premiumCheckUnavailable": "Could not read entitlement"
+    "premiumCheckUnavailable": "Could not read entitlement",
+    "cloudDoneApps": "{{count}} days and {{apps}} app records uploaded.",
+    "achievements": "Achievements",
+    "achievementsHint": "Verified progress from the server"
   },
   "limits": {
     "title": "App locks",
@@ -257,7 +287,10 @@
     "to": "To",
     "focusLockHint": "Keep it locked during focus sessions too.",
     "active": "Active locks",
-    "disabled": "Off"
+    "disabled": "Off",
+    "remoteSynced": "Saved to server",
+    "remoteLocal": "This device only",
+    "remoteError": "Could not save to server"
   },
   "weekdays": {
     "mon": "Mon",
@@ -295,5 +328,20 @@
     "unavailableBody": "Store billing (App Store / Play) is not connected in this build. Purchases will open once the store build and product IDs exist; no fake checkout is shown.",
     "expires": "Ends: {{date}}",
     "checking": "Reading entitlement from the server"
+  },
+  "apps": {
+    "gridItem": "{{name}}, {{time}}, {{share}}% of your total"
+  },
+  "achievements": {
+    "title": "Achievements",
+    "subtitle": "Your progress is computed from server-verified data.",
+    "unlocked": "{{count}} / {{total}} unlocked",
+    "done": "Unlocked",
+    "progress": "{{percent}}%",
+    "metricsNote": "Goal days: {{goalDays}} · streak: {{streak}} days · focus: {{minutes}} min",
+    "offlineTitle": "Achievements come from the server",
+    "offlineBody": "Progress cannot be shown while the server is unreachable.",
+    "loadError": "Could not load achievements",
+    "retry": "Try again"
   }
 }

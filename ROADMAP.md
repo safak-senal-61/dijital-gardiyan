@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 64 ✓ · 9 ◐ · 37 ✗
+**Özet:** 69 ✓ · 8 ◐ · 36 ✗
 
 ---
 
@@ -54,7 +54,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Hesap silme sunucu fonksiyonu (`delete_my_account`)
 - ✓ Günlük kullanımı buluta yedekleme (`syncDailyUsage`, `user_id+usage_date` upsert, demo veri göndermez)
 - ◐ Bulut yedeğinin canlı testi
-- ◐ Uygulama bazlı kullanım ve odak oturumlarının buluta yazılması: API uçları canlı (`/v1/usage/apps`, `/v1/focus/*`); istemcide yalnızca odak akışı bağlı, uygulama bazlı toplu gönderim henüz bağlanmadı
+- ✓ Uygulama bazlı kullanım ve odak oturumlarının buluta yazılması: `/v1/usage/apps` ve `/v1/focus/*` canlı; bulut yedeği hem günlük toplamı hem uygulama bazlı süreleri gönderiyor (simge dosyaları gönderilmiyor)
 - ✗ Çevrimdışı kuyruk / çakışma çözümü
 
 ## 4. Ekran süresi ve kilitleme — [#6](https://github.com/safak-senal-61/dijital-gardiyan/issues/6), [#7](https://github.com/safak-senal-61/dijital-gardiyan/issues/7)
@@ -64,6 +64,9 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ◐ Gerçek cihaz ölçümü — bu ortamda native derleme alınamıyor, cihazda test edilmedi
 - ✓ Veri alınamadığında sahte veri üretilmiyor; demo mod açıkça etiketli
 - ✓ Günlük hedef, uygulama limitleri ve odak oturumu arayüzü
+- ✓ Limitler sunucuya yazılıyor (`/v1/limits`): aç/kapat, sil ve açılışta birleştirme; sunucu yoksa "yalnızca bu cihazda" etiketi
+- ✓ Kullanıcının kendi uygulamaları için otomatik görsel: gerçek simge varsa o, yoksa marka işareti, tanınmayanlar için ad baş harfleri + kalıcı pastel renk (`AppIcon`, `AppUsageGrid`)
+- ◐ Ekran görselinde uygulama simgelerinin cihazdan okunması: iOS üçüncü taraf simgesi vermiyor; Android `PackageManager` aktarımı native modülde henüz yazılmadı, bu yüzden simgeler çizim/baş harf olarak üretiliyor
 - ✗ Uygulama kilitleme (Android `AccessibilityService` / `DeviceAdmin`, iOS `ManagedSettings`)
 - ✗ Engel aktif değilse oturumu başarısız sayan doğrulama döngüsü
 - ✗ Arka plan servisi ve yeniden başlatma sonrası devamlılık (Android)
@@ -80,7 +83,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ◐ Görev XP'si: doğrulanabilir görev kaynağı olmadığı için bağlanmadı, sıralamada 0 sayılıyor
 - ✓ Başarım kataloğu ve açılma kuralları sunucuda (`/v1/achievements`, 6 başarım: ilk adım, 3/7 gün seri, odak ustası, 100 saat odak, dengeli ay)
 - ✓ Kullanıcı başarımları (`user_achievements`, migration 0002)
-- ✗ Başarım kazanma/kutlama arayüzü ve rozet vitrini (uç hazır, ekran bağlı değil)
+- ✓ Başarım vitrini (`/achievements`): sunucudan gelen 6 başarım, ilerleme çubuğu ve açılma durumu
 - ◐ Seri hesabı sunucuda var (`goalStreak`, başarım kuralı); ana ekranda gösterilmiyor
 - ✗ Görev (`user_tasks`) tamamlama akışının canlı doğrulaması
 
@@ -93,7 +96,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Arkadaş ekleme modalı (canlı arama, durum mesajları)
 - ✗ Gelen istekleri listeleme / kabul etme / reddetme
 - ✗ Arkadaş listesi ve arkadaş silme
-- ◐ Haftalık yarışma: API canlı (`/v1/challenges` oluştur/katıl/ayrıl, puan tablosu hedef %50 + odak %30 + görev %20); ekran henüz API'ye bağlanmadı
+- ✓ Haftalık yarışma: oluşturma, katılma/ayrılma ve puan tablosu ekrandan `/v1/challenges` uçlarına bağlı
 - ✗ Sıralamanın canlı veriyle testi
 
 ## 7. Premium — [#10](https://github.com/safak-senal-61/dijital-gardiyan/issues/10)

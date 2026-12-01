@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -15,7 +15,8 @@ import {
 } from '@/components/hand-drawn';
 import { EmptyState } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
-import { useLimitsStore } from '@/features/limits/useLimitsStore';
+import { pullLimits, pushLimit, removeLimitRemote } from '@/features/limits/limitSync';
+import { useLimitsStore, type AppLimit } from '@/features/limits/useLimitsStore';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatDuration } from '@/lib/format';
 import { useDesign } from '@/design-system/theme';
@@ -28,7 +29,30 @@ export default function LimitsScreen() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'tr' ? 'tr' : 'en';
   const usage = useUsage();
-  const { limits, upsert, remove, toggle } = useLimitsStore();
+  const { limits, upsert, remove, toggle, merge } = useLimitsStore();
+  const [remote, setRemote] = useState<'idle' | 'synced' | 'local' | 'error'>('idle');
+
+  // Sunucuda kayıtlı limitler varsa yerel listeyle birleştirilir.
+  useEffect(() => {
+    let alive = true;
+    void pullLimits().then((server) => {
+      if (!alive) return;
+      if (server === null) {
+        setRemote('local');
+        return;
+      }
+      if (server.length > 0) merge(server);
+      setRemote('synced');
+    });
+    return () => {
+      alive = false;
+    };
+  }, [merge]);
+
+  const persist = async (limit: AppLimit) => {
+    const result = await pushLimit(limit);
+    setRemote(result === 'synced' ? 'synced' : result === 'skipped' ? 'local' : 'error');
+  };
 
   const [selectedApp, setSelectedApp] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(30);
@@ -40,9 +64,9 @@ export default function LimitsScreen() {
   const apps = usage.today?.apps.slice(0, 8) ?? [];
   const current = apps.find((app) => app.appIdentifier === selectedApp);
 
-  const save = () => {
+  const save = async () => {
     if (!current) return;
-    upsert({
+    const next: AppLimit = {
       appIdentifier: current.appIdentifier,
       displayName: current.displayName,
       dailyLimitSeconds: minutes * 60,
@@ -51,8 +75,10 @@ export default function LimitsScreen() {
       weekdays,
       lockDuringFocus: focusLock,
       enabled: true,
-    });
+    };
+    upsert(next);
     setSelectedApp(null);
+    await persist(next);
   };
 
   return (
@@ -65,6 +91,25 @@ export default function LimitsScreen() {
           </Text>
         </View>
         <SketchButton label={t('common.close')} variant="ghost" size="sm" onPress={() => router.back()} />
+      </View>
+
+      {remote !== 'idle' ? (
+        <View style={{ marginTop: 6 }}>
+          <SketchBadge
+            label={
+              remote === 'synced'
+                ? t('limits.remoteSynced')
+                : remote === 'error'
+                  ? t('limits.remoteError')
+                  : t('limits.remoteLocal')
+            }
+            tone={remote === 'synced' ? 'mint' : remote === 'error' ? 'blush' : 'plain'}
+            dot
+            dotColor={remote === 'synced' ? design.colors.success : remote === 'error' ? design.colors.danger : design.colors.inkSoft}
+          />
+        </View>
+      ) : null}
+      <View style={{ height: 0 }}>
       </View>
 
       {limits.length > 0 ? (
@@ -86,7 +131,15 @@ export default function LimitsScreen() {
                       </Text>
                     </View>
                   </View>
-                  <SketchSwitch value={limit.enabled} onChange={() => toggle(limit.appIdentifier)} label={limit.displayName} />
+                  <SketchSwitch
+                    value={limit.enabled}
+                    onChange={() => {
+                      toggle(limit.appIdentifier);
+                      const updated = useLimitsStore.getState().limits.find((l) => l.appIdentifier === limit.appIdentifier);
+                      if (updated) void persist(updated);
+                    }}
+                    label={limit.displayName}
+                  />
                 </View>
 
                 <View style={{ marginTop: 10 }}>
@@ -113,7 +166,10 @@ export default function LimitsScreen() {
                     dotColor={limit.enabled ? design.colors.success : design.colors.inkSoft}
                   />
                   <Text
-                    onPress={() => remove(limit.appIdentifier)}
+                    onPress={() => {
+                      remove(limit.appIdentifier);
+                      void removeLimitRemote(limit.appIdentifier);
+                    }}
                     accessibilityRole="button"
                     style={[design.type.body, { color: design.colors.danger, fontSize: 14 }]}
                   >

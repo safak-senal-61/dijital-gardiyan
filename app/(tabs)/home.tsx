@@ -15,11 +15,12 @@ import {
   SketchSkeleton,
   type SketchIconName,
 } from '@/components/hand-drawn';
-import { AppUsageRow, DemoTag, EmptyState, IconButton, LinkAction } from '@/components/layout/Bits';
+import { DemoTag, EmptyState, IconButton, LinkAction } from '@/components/layout/Bits';
+import { AppUsageGrid } from '@/features/apps/AppUsageGrid';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { totalSeconds, topApps } from '@/features/usage/analytics';
 import { useUsage } from '@/features/usage/useUsage';
-import { formatDuration } from '@/lib/format';
+import { formatDuration, formatDurationShort } from '@/lib/format';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useDesign } from '@/design-system/theme';
 
@@ -51,7 +52,6 @@ export default function HomeScreen() {
   );
 
   const apps = topApps(usage.today, 4);
-  const maxAppSeconds = apps[0]?.durationSeconds ?? 1;
   const loading = usage.status === 'loading';
   const noData = usage.status === 'empty' || usage.status === 'permission-required' || usage.status === 'unavailable';
 
@@ -208,17 +208,21 @@ export default function HomeScreen() {
       </SectionTitle>
 
       {apps.length > 0 ? (
-        <SketchCard tone="plain" seed={43} padding={14}>
-          {apps.map((app) => (
-            <AppUsageRow
-              key={app.appIdentifier}
-              name={app.displayName}
-              seconds={app.durationSeconds}
-              maxSeconds={maxAppSeconds}
-              label={formatDuration(app.durationSeconds, locale)}
-              tone={app.category === 'social' ? 'blush' : app.category === 'video' ? 'lavender' : 'mint'}
-            />
-          ))}
+        <SketchCard tone="plain" seed={43} padding={16}>
+          <View style={styles.appsMeta}>
+            <Text style={[design.type.label, { color: design.colors.inkSoft, letterSpacing: 1 }]}>
+              {t('onboarding.appsToday')}
+            </Text>
+            <Text style={[design.type.label, { color: design.colors.inkSoft }]}>
+              {t('onboarding.appsTotal', {
+                time: formatDurationShort(apps.reduce((sum, app) => sum + app.durationSeconds, 0), locale),
+              })}
+            </Text>
+          </View>
+          <AppUsageGrid apps={apps} limit={8} locale={locale} iconSize={52} />
+          <Text style={[design.type.captionItalic, styles.appsNote, { color: design.colors.inkSoft }]}>
+            {t('onboarding.appsDeviceNote')}
+          </Text>
         </SketchCard>
       ) : (
         <EmptyState
@@ -294,6 +298,8 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
   statRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  appsMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  appsNote: { marginTop: 12, fontSize: 12.5, lineHeight: 17 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   quick: { width: '47.9%', minHeight: 96, justifyContent: 'space-between', gap: 8 },
   coachRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

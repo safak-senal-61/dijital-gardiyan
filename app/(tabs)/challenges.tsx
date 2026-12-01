@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -6,14 +7,22 @@ import { SketchBadge, SketchButton, SketchCard, SketchIcon, SketchInput, SketchM
 import { EmptyState } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsage } from '@/features/usage/useUsage';
+import {
+  createChallenge,
+  fetchChallengeDetail,
+  fetchChallenges,
+  joinChallenge,
+  leaveChallenge,
+  type ChallengeDetail,
+  type ChallengeSummary,
+} from '@/features/social/challenges';
 import { searchProfiles, sendFriendRequest, type ProfileHit } from '@/features/social/friends';
 import { useLeaderboard } from '@/features/social/useLeaderboard';
 import { useDesign } from '@/design-system/theme';
 
 /**
- * Yarışmalar ekranı Faz 6'ya kadar salt okunur: gerçek katılımcı verisi
- * olmadığı için sıralama listesi UYDURULMAZ, bunun yerine boş durum ve
- * puanlama açıklaması gösterilir.
+ * Yarışmalar ekranı. Liste, katılım ve sıralama yalnızca sunucudan gelir;
+ * çevrimdışıyken hiçbir sıralama uydurulmaz.
  */
 export default function ChallengesScreen() {
   const design = useDesign();
@@ -28,6 +37,79 @@ export default function ChallengesScreen() {
   const [friendBusy, setFriendBusy] = useState(false);
   const [friendMessage, setFriendMessage] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string[]>([]);
+
+  const queryClient = useQueryClient();
+  const challenges = useQuery({ queryKey: ['challenges'], queryFn: fetchChallenges, retry: 0, staleTime: 30_000 });
+  const list = challenges.data?.status === 'ready' ? challenges.data.challenges : [];
+
+  const today = new Date();
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const defaultEnd = new Date(today.getTime() + 14 * 86_400_000);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [startDate, setStartDate] = useState(iso(today));
+  const [endDate, setEndDate] = useState(iso(defaultEnd));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detail, setDetail] = useState<ChallengeDetail | null>(null);
+
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['challenges'] });
+
+  const submitChallenge = async () => {
+    if (title.trim().length < 3) {
+      setMessage(t('challenges.needTitle'));
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const result = await createChallenge({
+      title: title.trim(),
+      description: description.trim() || undefined,
+      startDate,
+      endDate,
+    });
+    setBusy(false);
+    if (result.status === 'ok') {
+      setCreateOpen(false);
+      setTitle('');
+      setDescription('');
+      setMessage(t('challenges.created'));
+      refresh();
+      return;
+    }
+    setMessage(
+      result.status === 'skipped'
+        ? t('profile.cloudNotConfigured')
+        : `${t('challenges.createError')}: ${result.message}`,
+    );
+  };
+
+  const toggleJoin = async (challenge: ChallengeSummary) => {
+    setMessage(null);
+    const result = challenge.joined ? await leaveChallenge(challenge.id) : await joinChallenge(challenge.id);
+    if (result.status === 'ok') {
+      refresh();
+      return;
+    }
+    setMessage(
+      result.status === 'skipped' ? t('profile.cloudNotConfigured') : `${t('challenges.createError')}: ${result.message}`,
+    );
+  };
+
+  const openDetail = async (challenge: ChallengeSummary) => {
+    setDetailOpen(true);
+    setDetail(null);
+    const result = await fetchChallengeDetail(challenge.id);
+    if ('error' in result) {
+      setMessage(`${t('challenges.listError')}: ${result.error}`);
+      return;
+    }
+    setDetail(result);
+  };
 
   const runFriendSearch = async (value: string) => {
     setFriendQuery(value);
@@ -78,18 +160,78 @@ export default function ChallengesScreen() {
           <Text style={[design.type.label, { color: design.colors.inkSoft }]}>{t('challenges.active')}</Text>
           <SketchBadge label={t('challenges.week')} tone="mint" icon="calendar" />
         </View>
-        <Text style={[design.type.title, { color: design.colors.ink, fontSize: 30, marginTop: 2 }]}>
-          {t('challenges.empty')}
-        </Text>
-        <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 15 }]}>
-          {t('challenges.emptyBody')}
-        </Text>
+
+        {challenges.isFetching && challenges.data === undefined ? (
+          <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 15, marginTop: 6 }]}>
+            {t('common.loading')}
+          </Text>
+        ) : list.length > 0 ? (
+          <View style={{ gap: 10, marginTop: 8 }}>
+            {list.map((challenge) => (
+              <SketchCard key={challenge.id} tone="plain" padding={12} seed={challenge.title.length + 3} radius={14}>
+                <View style={styles.rowBetween}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[design.type.body, { color: design.colors.ink, fontSize: 16 }]} numberOfLines={1}>
+                      {challenge.title}
+                    </Text>
+                    <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                      {challenge.startDate} → {challenge.endDate} · {t('challenges.participants', { count: challenge.participants })}
+                    </Text>
+                  </View>
+                  <SketchBadge
+                    label={challenge.joined ? t('challenges.joined') : t('challenges.notJoined')}
+                    tone={challenge.joined ? 'mint' : 'plain'}
+                    dot
+                    dotColor={challenge.joined ? design.colors.success : design.colors.inkSoft}
+                  />
+                </View>
+                <View style={styles.buttonRow}>
+                  <SketchButton
+                    label={challenge.joined ? t('challenges.leave') : t('challenges.join')}
+                    size="sm"
+                    variant={challenge.joined ? 'outline' : 'primary'}
+                    onPress={() => void toggleJoin(challenge)}
+                  />
+                  <SketchButton
+                    label={t('challenges.standings')}
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => void openDetail(challenge)}
+                  />
+                </View>
+              </SketchCard>
+            ))}
+          </View>
+        ) : (
+          <>
+            <Text style={[design.type.title, { color: design.colors.ink, fontSize: 30, marginTop: 2 }]}>
+              {t('challenges.empty')}
+            </Text>
+            <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 15 }]}>
+              {challenges.data?.status === 'not_configured' || challenges.data?.status === 'signed_out'
+                ? t('challenges.signedOutBody')
+                : challenges.data?.status === 'error'
+                  ? `${t('challenges.listError')}: ${challenges.data.message}`
+                  : t('challenges.emptyBody')}
+            </Text>
+          </>
+        )}
+
         <View style={styles.buttonRow}>
-          <SketchButton label={t('challenges.create')} icon="plus" size="sm" onPress={() => {}} disabled />
-          <SketchButton label={t('challenges.invite')} icon="users" size="sm" variant="outline" onPress={() => {}} disabled />
+          <SketchButton label={t('challenges.create')} icon="plus" size="sm" onPress={() => setCreateOpen(true)} />
+          <SketchButton
+            label={t('challenges.invite')}
+            icon="users"
+            size="sm"
+            variant="outline"
+            onPress={() => setFriendOpen(true)}
+          />
         </View>
+        {message ? (
+          <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 8 }]}>{message}</Text>
+        ) : null}
         <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 8 }]}>
-          {t('challenges.unavailable')}
+          {t('challenges.criteria')}
         </Text>
       </SketchCard>
 
@@ -151,14 +293,14 @@ export default function ChallengesScreen() {
       )}
 
       <SectionTitle>{t('challenges.friends')}</SectionTitle>
-      <EmptyState
-        aiArt="ai-challenge"
-        title={t('challenges.empty')}
-        body={t('challenges.emptyBody')}
-        action={
+      <SketchCard tone="plain" padding={14} seed={251}>
+        <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 14.5 }]}>
+          {t('challenges.emptyBody')}
+        </Text>
+        <View style={{ marginTop: 10 }}>
           <SketchButton label={t('challenges.addFriend')} icon="plus" variant="outline" size="sm" onPress={() => setFriendOpen(true)} />
-        }
-      />
+        </View>
+      </SketchCard>
 
       <SketchCard tone="sky" seed={201} padding={14} rotate={-0.4} style={{ marginTop: 16 }}>
         <View style={styles.ruleRow}>
@@ -173,6 +315,67 @@ export default function ChallengesScreen() {
           </Text>
         ) : null}
       </SketchCard>
+
+      <SketchModal visible={createOpen} onClose={() => setCreateOpen(false)} title={t('challenges.createTitle')} seed={231}>
+        <SketchInput label={t('challenges.titleLabel')} value={title} onChangeText={setTitle} seed={41} />
+        <View style={{ height: 10 }} />
+        <SketchInput label={t('challenges.descLabel')} value={description} onChangeText={setDescription} seed={43} />
+        <View style={{ height: 10 }} />
+        <SketchInput label={t('challenges.startLabel')} value={startDate} onChangeText={setStartDate} seed={45} />
+        <View style={{ height: 10 }} />
+        <SketchInput label={t('challenges.endLabel')} value={endDate} onChangeText={setEndDate} seed={47} />
+        <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 8 }]}>{t('challenges.dateHint')}</Text>
+        {message ? (
+          <Text style={[design.type.caption, { color: design.colors.ink, marginTop: 8 }]}>{message}</Text>
+        ) : null}
+        <View style={{ marginTop: 12 }}>
+          <SketchButton label={t('challenges.save')} icon="check" fullWidth onPress={() => void submitChallenge()} disabled={busy} />
+        </View>
+      </SketchModal>
+
+      <SketchModal visible={detailOpen} onClose={() => { setDetailOpen(false); setDetail(null); }} title={t('challenges.detailTitle')} seed={241}>
+        {detail === null ? (
+          <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 15 }]}>{t('common.loading')}</Text>
+        ) : (
+          <>
+            <Text style={[design.type.title, { color: design.colors.ink, fontSize: 22 }]}>{detail.challenge.title}</Text>
+            <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 2 }]}>
+              {detail.challenge.startDate} → {detail.challenge.endDate}
+            </Text>
+            <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 6 }]}>
+              {detail.joined ? t('challenges.joined') : t('challenges.notJoined')}
+              {detail.me ? ` · #${detail.me.rank} · ${t('challenges.points', { count: detail.me.score })}` : ''}
+            </Text>
+            {detail.standings.length === 0 ? (
+              <Text style={[design.type.body, { color: design.colors.inkSoft, fontSize: 14.5, marginTop: 10 }]}>
+                {t('challenges.noStandings')}
+              </Text>
+            ) : (
+              <View style={{ marginTop: 10, gap: 8 }}>
+                {detail.standings.map((row) => (
+                  <View key={row.userId} style={styles.rankRow}>
+                    <Text style={[design.type.heading, styles.rankNo, { color: design.colors.inkSoft }]}>{row.rank}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15 }]} numberOfLines={1}>
+                        {row.displayName}
+                      </Text>
+                      <Text style={[design.type.caption, { color: design.colors.inkSoft }]} numberOfLines={1}>
+                        {t('challenges.rankFocus', { minutes: row.focusMinutes })} · {t('challenges.days', { count: row.daysTracked })}
+                      </Text>
+                    </View>
+                    <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 17 }]}>
+                      {t('challenges.points', { count: row.score })}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            {detail.note ? (
+              <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 8 }]}>{detail.note}</Text>
+            ) : null}
+          </>
+        )}
+      </SketchModal>
 
       <SketchModal visible={friendOpen} onClose={() => setFriendOpen(false)} title={t('challenges.friendSearchTitle')} seed={211}>
         <SketchInput

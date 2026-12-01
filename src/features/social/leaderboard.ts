@@ -38,7 +38,7 @@ export async function fetchWeeklyLeaderboard(weekStart?: string): Promise<Leader
           avatar_url: null,
           points: entry.score,
           goal_rate: entry.daysTracked === 0 ? 0 : Math.round((entry.daysGoalMet / entry.daysTracked) * 100),
-          focus_minutes: 0,
+          focus_minutes: entry.focusMinutes,
           screen_minutes: 0,
           is_self: entry.userId === session.userId,
         })),

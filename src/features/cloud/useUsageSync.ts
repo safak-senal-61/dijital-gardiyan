@@ -5,7 +5,7 @@ import { useSettingsStore } from '@/store/useSettingsStore';
 
 import type { DayUsage } from '@/features/usage/types';
 
-import { syncDailyUsage } from './usageSync';
+import { syncAppUsage, syncDailyUsage } from './usageSync';
 
 type Phase = 'idle' | 'busy' | 'done' | 'empty' | 'signed_out' | 'not_configured' | 'error' | 'demo';
 
@@ -19,6 +19,7 @@ export function useUsageSync(days: readonly DayUsage[]) {
   const demoMode = useSettingsStore((s) => s.demoMode);
   const [phase, setPhase] = useState<Phase>('idle');
   const [count, setCount] = useState(0);
+  const [appCount, setAppCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(async () => {
@@ -30,6 +31,9 @@ export function useUsageSync(days: readonly DayUsage[]) {
     setError(null);
     const result = await syncDailyUsage(days, goalSeconds);
     if (result.status === 'synced') {
+      // Günlük toplamlar yazıldıktan sonra uygulama bazlı süreler de gönderilir.
+      const appsResult = await syncAppUsage(days);
+      setAppCount(appsResult.status === 'synced' ? appsResult.count : 0);
       setCount(result.count);
       setPhase('done');
       return;
@@ -43,7 +47,7 @@ export function useUsageSync(days: readonly DayUsage[]) {
       case 'busy':
         return t('common.loading');
       case 'done':
-        return t('profile.cloudDone', { count });
+        return appCount > 0 ? t('profile.cloudDoneApps', { count, apps: appCount }) : t('profile.cloudDone', { count });
       case 'empty':
         return t('profile.cloudEmpty');
       case 'signed_out':

@@ -26,7 +26,13 @@ import {
   type SketchIconName,
 } from '@/components/hand-drawn';
 import { useDesign } from '@/design-system/theme';
+import { formatDurationShort, type Locale } from '@/lib/format';
 import { useSettingsStore } from '@/store/useSettingsStore';
+
+import { AppUsageGrid } from '@/features/apps/AppUsageGrid';
+import { getDemoToday } from '@/features/usage/demo';
+import { useUsage } from '@/features/usage/useUsage';
+import { DemoTag } from '@/components/layout/Bits';
 
 const { width } = Dimensions.get('window');
 
@@ -39,8 +45,10 @@ type Slide = {
   art?: IllustrationName;
   /** Yapay zekâ ile üretilmiş büyük sahne görseli (varsa `art` yerine kullanılır). */
   aiArt?: AiArtName;
-  tone: 'lavender' | 'mint' | 'butter' | 'blush' | 'sky';
+  tone: 'lavender' | 'mint' | 'butter' | 'blush' | 'sky' | 'plain';
   rotate: number;
+  /** 'apps' ise slayt illüstrasyon yerine canlı uygulama ızgarasını gösterir. */
+  variant?: 'apps';
 };
 
 export default function WelcomeScreen() {
@@ -51,6 +59,7 @@ export default function WelcomeScreen() {
   const listRef = useRef<FlatList<Slide>>(null);
 
   const slides: Slide[] = [
+    { key: 'apps', title: t('onboarding.appsTitle'), body: t('onboarding.appsBody'), icon: 'apps', accent: 'chart', tone: 'plain', rotate: -0.4, variant: 'apps' },
     { key: 's1', title: t('onboarding.s1Title'), body: t('onboarding.s1Body'), icon: 'shield', accent: 'lock', aiArt: 'ai-guardian', tone: 'lavender', rotate: -1 },
     { key: 's2', title: t('onboarding.s2Title'), body: t('onboarding.s2Body'), icon: 'chart', accent: 'clock', art: 'onboarding-time', tone: 'mint', rotate: 0.8 },
     { key: 's3', title: t('onboarding.s3Title'), body: t('onboarding.s3Body'), icon: 'target', accent: 'check', art: 'onboarding-goal', tone: 'butter', rotate: -0.7 },
@@ -108,6 +117,11 @@ export default function WelcomeScreen() {
           scrollEventThrottle={16}
           renderItem={({ item, index: slideIndex }) => (
             <View style={[styles.slide, { width }]}>
+              {item.variant === 'apps' ? (
+                <Animated.View entering={FadeInDown.duration(320)}>
+                  <AppsSlide item={item} />
+                </Animated.View>
+              ) : (
               <Animated.View entering={FadeInDown.duration(320)}>
                 <SketchCard tone={item.tone} padding={22} radius={24} seed={12 + slideIndex * 5} rotate={item.rotate} hatch>
                   <View style={styles.art}>
@@ -127,11 +141,15 @@ export default function WelcomeScreen() {
                   <Text style={[design.type.body, styles.body, { color: design.colors.inkSoft }]}>{item.body}</Text>
                 </SketchCard>
               </Animated.View>
+              )}
             </View>
           )}
         />
 
         <View style={styles.footer}>
+          <Text style={[design.type.captionItalic, styles.step, { color: design.colors.inkSoft }]}>
+            {t('onboarding.step', { current: index + 1, total: slides.length })}
+          </Text>
           <View style={styles.dots}>
             {slides.map((slide, dotIndex) => (
               <View
@@ -163,8 +181,56 @@ export default function WelcomeScreen() {
   );
 }
 
+function AppsSlide({ item }: { item: Slide }) {
+  const design = useDesign();
+  const { t, i18n } = useTranslation();
+  const usage = useUsage();
+  const locale: Locale = i18n.language.startsWith('en') ? 'en' : 'tr';
+
+  // Gerçek ölçüm varsa o kullanılır; yoksa örnek liste açıkça "demo" etiketlenir.
+  const measured = usage.isDemo ? [] : (usage.today?.apps ?? []);
+  const apps = measured.length > 0 ? measured : getDemoToday().apps;
+  const isPreview = usage.isDemo || measured.length === 0;
+  const total = apps.reduce((sum, app) => sum + app.durationSeconds, 0);
+
+  return (
+    <SketchCard tone="plain" padding={18} radius={24} seed={9} rotate={item.rotate} hatch>
+      <View>
+        <Text style={[design.type.title, styles.appsTitle, { color: design.colors.ink }]}>{item.title}</Text>
+        <Text style={[design.type.body, styles.appsBody, { color: design.colors.inkSoft }]}>{item.body}</Text>
+      </View>
+
+      <SketchCard tone="plain" seed={31} padding={12} radius={18} style={{ marginTop: 14 }}>
+        <View style={styles.appsMeta}>
+          <View style={styles.appsMetaLeft}>
+            <Text style={[design.type.label, { color: design.colors.inkSoft, letterSpacing: 1 }]}>
+              {t('onboarding.appsToday')}
+            </Text>
+            {isPreview ? <DemoTag label={t('common.demo')} /> : null}
+          </View>
+          <Text style={[design.type.label, { color: design.colors.inkSoft }]}>
+            {t('onboarding.appsTotal', { time: formatDurationShort(total, locale) })}
+          </Text>
+        </View>
+        <AppUsageGrid apps={apps} limit={8} locale={locale} iconSize={52} />
+      </SketchCard>
+
+      <Text style={[design.type.captionItalic, styles.appsNote, { color: design.colors.inkSoft }]}>
+        {isPreview ? t('onboarding.appsPreviewNote') : t('onboarding.appsDeviceNote')}
+      </Text>
+    </SketchCard>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  appsHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  appsMetaLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  appsTitle: { fontSize: 28, lineHeight: 32 },
+  appsBody: { marginTop: 6, fontSize: 15.5, lineHeight: 22 },
+  appsMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  appsNote: { marginTop: 10, fontSize: 12.5, lineHeight: 17 },
+  step: { textAlign: 'center', fontSize: 12 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'flex-start',

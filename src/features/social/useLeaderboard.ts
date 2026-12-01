@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { isSupabaseConfigured } from '@/lib/env';
+import { anyAuthConfigured } from '@/features/cloud/useSession';
 
 import { fetchWeeklyLeaderboard } from './leaderboard';
 
@@ -12,7 +12,7 @@ export function useLeaderboard() {
   return useQuery({
     queryKey: ['leaderboard', 'weekly'],
     queryFn: () => fetchWeeklyLeaderboard(),
-    enabled: isSupabaseConfigured,
+    enabled: anyAuthConfigured,
     staleTime: 60_000,
     retry: 0,
   });

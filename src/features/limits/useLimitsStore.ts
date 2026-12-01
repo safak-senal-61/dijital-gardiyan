@@ -19,6 +19,8 @@ type LimitsState = {
   upsert: (limit: AppLimit) => void;
   remove: (appIdentifier: string) => void;
   toggle: (appIdentifier: string) => void;
+  /** Sunucudan gelen limitleri yerel listeyle birleştirir (sunucu kazanır). */
+  merge: (incoming: AppLimit[]) => void;
 };
 
 export const useLimitsStore = create<LimitsState>()(
@@ -34,6 +36,12 @@ export const useLimitsStore = create<LimitsState>()(
         set((s) => ({
           limits: s.limits.map((l) => (l.appIdentifier === appIdentifier ? { ...l, enabled: !l.enabled } : l)),
         })),
+      merge: (incoming) =>
+        set((s) => {
+          const remote = new Map(incoming.map((limit) => [limit.appIdentifier, limit]));
+          const extras = s.limits.filter((limit) => !remote.has(limit.appIdentifier));
+          return { limits: [...incoming, ...extras] };
+        }),
     }),
     { name: 'gardiyan-limits-v1', storage: createJSONStorage(() => safeStorage) },
   ),

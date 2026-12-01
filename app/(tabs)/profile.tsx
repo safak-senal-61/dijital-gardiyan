@@ -144,6 +144,13 @@ export default function ProfileScreen() {
         />
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow
+          icon="trophy"
+          title={t('profile.achievements')}
+          subtitle={t('profile.achievementsHint')}
+          onPress={() => router.push('/achievements')}
+        />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow
           icon="star"
           title={t('profile.premium')}
           subtitle={premiumLabel}

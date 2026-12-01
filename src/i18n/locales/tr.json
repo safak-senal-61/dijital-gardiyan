@@ -57,7 +57,14 @@
     "permissionNote": "İzin verilmezse uygulama çalışır ama kullanım verisi ve engelleme devre dışı kalır. Sahte veri gösterilmez.",
     "openScreenTime": "Ekran Süresi iznine geç",
     "openUsageAccess": "Kullanım erişimini aç",
-    "privacyNote": "Hedefini sonra profilinden değiştirebilirsin."
+    "privacyNote": "Hedefini sonra profilinden değiştirebilirsin.",
+    "appsTitle": "Uygulamaların",
+    "appsBody": "İzin verdiğinde en çok kullandığın uygulamalar gerçek süreleriyle burada listelenir.",
+    "appsToday": "BUGÜN",
+    "appsTotal": "{{time}} toplam",
+    "appsPreviewNote": "Örnek görünüm: gerçek süreler için kullanım izni gerekiyor.",
+    "appsDeviceNote": "Süreler cihazında ölçülür; uygulama adları sunucuya gönderilmez.",
+    "step": "{{current}} / {{total}}"
   },
   "auth": {
     "welcome": "Tekrar hoş geldin",
@@ -200,7 +207,27 @@
     "friendRequestSent": "İstek gönderildi",
     "friendRequestError": "İstek gönderilemedi",
     "friendSearchEmpty": "Eşleşen kullanıcı yok",
-    "friendSignedOut": "Arkadaş eklemek için giriş yap"
+    "friendSignedOut": "Arkadaş eklemek için giriş yap",
+    "join": "Katıl",
+    "leave": "Ayrıl",
+    "participants": "{{count}} katılımcı",
+    "standings": "Sıralama",
+    "createTitle": "Yeni yarışma",
+    "titleLabel": "Yarışma adı",
+    "descLabel": "Açıklama (isteğe bağlı)",
+    "startLabel": "Başlangıç (YYYY-AA-GG)",
+    "endLabel": "Bitiş (YYYY-AA-GG)",
+    "save": "Oluştur",
+    "created": "Yarışma oluşturuldu.",
+    "createError": "Yarışma oluşturulamadı",
+    "detailTitle": "Yarışma detayı",
+    "noStandings": "Henüz puan yok. Katılımcılar hedef tuttukça sıralama dolar.",
+    "joined": "Katıldın",
+    "notJoined": "Katılmadın",
+    "days": "{{count}} gün",
+    "listError": "Yarışmalar alınamadı",
+    "needTitle": "Yarışmaya bir ad ver",
+    "dateHint": "Tarihler sunucuda doğrulanır; en fazla 90 gün."
   },
   "profile": {
     "title": "Profil",
@@ -235,7 +262,10 @@
     "cloudNotConfigured": "Sunucu bağlı değil",
     "premiumPro": "Premium etkin",
     "premiumNone": "Premium değil",
-    "premiumCheckUnavailable": "Yetki sunucudan okunamadı"
+    "premiumCheckUnavailable": "Yetki sunucudan okunamadı",
+    "cloudDoneApps": "{{count}} gün ve {{apps}} uygulama kaydı yüklendi.",
+    "achievements": "Başarımlar",
+    "achievementsHint": "Sunucudaki doğrulanmış ilerleme"
   },
   "limits": {
     "title": "Uygulama kilitleri",
@@ -257,7 +287,10 @@
     "to": "Bitiş",
     "focusLockHint": "Odak oturumu sırasında da kilitli kalsın.",
     "active": "Etkin kilitler",
-    "disabled": "Kapalı"
+    "disabled": "Kapalı",
+    "remoteSynced": "Sunucuya kayıtlı",
+    "remoteLocal": "Yalnızca bu cihazda",
+    "remoteError": "Sunucuya yazılamadı"
   },
   "weekdays": {
     "mon": "Pzt",
@@ -295,5 +328,20 @@
     "unavailableBody": "Ödeme altyapısı (App Store / Play faturalandırma) bu derlemede bağlı değil. Mağaza derlemesi ve ürün kimlikleri tanımlandığında satın alma açılacak; şu an sahte bir satın alma akışı gösterilmiyor.",
     "expires": "Bitiş: {{date}}",
     "checking": "Yetki sunucudan okunuyor"
+  },
+  "apps": {
+    "gridItem": "{{name}}, {{time}}, toplam sürenin %{{share}}'i"
+  },
+  "achievements": {
+    "title": "Başarımlar",
+    "subtitle": "İlerlemen sunucuda doğrulanmış verilerden hesaplanır.",
+    "unlocked": "{{count}} / {{total}} açıldı",
+    "done": "Açıldı",
+    "progress": "%{{percent}}",
+    "metricsNote": "Hedef tutulan gün: {{goalDays}} · seri: {{streak}} gün · odak: {{minutes}} dk",
+    "offlineTitle": "Başarımlar sunucudan gelir",
+    "offlineBody": "Sunucu bağlı olmadığı için ilerleme gösterilemiyor.",
+    "loadError": "Başarımlar alınamadı",
+    "retry": "Yeniden dene"
   }
 }
