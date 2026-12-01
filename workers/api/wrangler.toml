@@ -26,3 +26,9 @@ crons = ["0 6 * * 1"]
 
 [observability]
 enabled = true
+
+# R2 rapor dosyaları: Cloudflare Dashboard > R2 etkinleştirildikten sonra
+# `npx wrangler r2 bucket create dijital-gardiyan-reports` çalıştırıp aşağıyı açın:
+# [[r2_buckets]]
+# binding = "REPORTS_BUCKET"
+# bucket_name = "dijital-gardiyan-reports"

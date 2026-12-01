@@ -14,6 +14,20 @@ export type D1Database = {
   batch<T = unknown>(statements: D1Statement[]): Promise<D1Result<T>[]>;
 };
 
+export type R2ObjectBody = {
+  body: ReadableStream | null;
+  httpMetadata?: { contentType?: string };
+  size: number;
+  uploaded: Date;
+};
+
+export type R2Bucket = {
+  put(key: string, value: string | ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+  get(key: string): Promise<R2ObjectBody | null>;
+  list(options?: { prefix?: string; limit?: number }): Promise<{ objects: { key: string; size: number; uploaded: Date }[] }>;
+  delete(key: string): Promise<void>;
+};
+
 export type Env = {
   DB: D1Database;
   AUTH_SECRET: string;
@@ -24,6 +38,7 @@ export type Env = {
   ONESIGNAL_REST_API_KEY?: string;
   ONESIGNAL_EMAIL_FROM?: string;
   ONESIGNAL_EMAIL_FROM_NAME?: string;
+  REPORTS_BUCKET?: R2Bucket;
 };
 
 export type ExecutionContext = {

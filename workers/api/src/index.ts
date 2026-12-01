@@ -370,6 +370,56 @@ async function verifyEmail(request: Request, env: Env): Promise<Response> {
   return json({ ok: true, emailVerified: true, emailVerifiedAt: now });
 }
 
+function requireReportsBucket(env: Env) {
+  if (!env.REPORTS_BUCKET) {
+    throw new HttpError(503, 'r2_not_configured', 'R2 rapor depolaması Cloudflare Dashboard üzerinden henüz etkinleştirilmedi');
+  }
+  return env.REPORTS_BUCKET;
+}
+
+async function saveReport(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const bucket = requireReportsBucket(env);
+  const body = await readJson(request);
+  const format = body.format === 'json' ? 'json' : 'html';
+  const content = asString(body.content, 'content', 10, 60_000);
+  const id = `${new Date().toISOString().slice(0, 10)}_${uuid().slice(0, 8)}`;
+  const key = `reports/${user.id}/${id}.${format}`;
+  const contentType = format === 'json' ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8';
+
+  await bucket.put(key, content, { httpMetadata: { contentType } });
+  return json({ ok: true, id, key, format, url: `/v1/reports/${id}.${format}` }, 201);
+}
+
+async function listReports(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const bucket = requireReportsBucket(env);
+  const prefix = `reports/${user.id}/`;
+  const listed = await bucket.list({ prefix, limit: 30 });
+  const items = listed.objects.map((obj) => ({
+    name: obj.key.slice(prefix.length),
+    size: obj.size,
+    uploadedAt: obj.uploaded.toISOString(),
+  }));
+  return json({ reports: items });
+}
+
+async function getReport(request: Request, env: Env, fileName: string): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const bucket = requireReportsBucket(env);
+  if (!/^[A-Za-z0-9._-]{4,64}$/.test(fileName)) {
+    throw new HttpError(400, 'invalid_report_name', 'Geçersiz rapor dosya adı');
+  }
+  const object = await bucket.get(`reports/${user.id}/${fileName}`);
+  if (!object || !object.body) throw new HttpError(404, 'report_not_found', 'Rapor bulunamadı');
+  return new Response(object.body, {
+    status: 200,
+    headers: {
+      'content-type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+    },
+  });
+}
+
 async function login(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   const email = normalizeEmail(body.email);
@@ -1821,6 +1871,14 @@ export default {
         }
       }
 
+      // Yol parametreli uçlar: /v1/reports/{fileName}
+      const reportMatch = path.match(/^\/v1\/reports\/([A-Za-z0-9._-]{4,64})$/);
+      if (reportMatch) {
+        const fileName = reportMatch[1] ?? '';
+        if (request.method === 'GET') return withCors(await getReport(request, env, fileName));
+        return withCors(json({ error: 'not_found', message: `Bilinmeyen uç nokta: ${route}` }, 404));
+      }
+
       // Yol parametreli uçlar: /v1/challenges/{id} ve /v1/challenges/{id}/join|leave
       const challengeMatch = path.match(/^\/v1\/challenges\/([A-Za-z0-9_-]{8,64})(?:\/(join|leave))?$/);
       if (challengeMatch) {
@@ -1850,6 +1908,10 @@ export default {
           return withCors(await sendVerificationEmail(request, env));
         case 'POST /v1/auth/email/verify':
           return withCors(await verifyEmail(request, env));
+        case 'POST /v1/reports':
+          return withCors(await saveReport(request, env));
+        case 'GET /v1/reports':
+          return withCors(await listReports(request, env));
         case 'GET /v1/me':
           return withCors(await me(request, env));
         case 'DELETE /v1/me':

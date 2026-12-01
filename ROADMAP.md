@@ -135,8 +135,8 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Erişilebilirlik: 44 pt dokunma hedefleri, `accessibilityLabel`/`role`, kontrast
 - ✓ Supabase şeması (14 tablo), RLS politikaları, sunucu fonksiyonları
 - ✓ GitHub Actions CI (`.github/workflows/ci.yml`): `typecheck`, `npm test`, `wrangler deploy --dry-run`
-- ✗ Bileşen/ekran testleri (React Native Testing Library)
-- ✗ Uçtan uca (E2E) testler
+- ✓ Bileşen/ekran testleri (`npm run test:components`, React Native Testing Library + Jest — `tests/components/SketchComponents.test.tsx`)
+- ◐ Uçtan uca (E2E) testler: `npm run test:e2e` canlı API E2E testi çalışıyor; `.maestro/auth-and-focus.yaml` mobil akışı hazır (cihazda çalıştırılmadı)
 - ✗ Mağaza derlemeleri (EAS Build) ve sürüm imzalama
 
 ## 11. Cloudflare API (Workers + D1) — [#15](https://github.com/safak-senal-61/dijital-gardiyan/issues/15)
@@ -160,12 +160,12 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ 98 adımlı canlı duman testi (`scripts/live-smoke.py`) — yayındaki API üzerinde geçti (arkadaş listesi/silme, veri dışa aktarma, katalog araması, haftalık özet, görevler ve hız sınırlama dahil)
 - ✓ Arkadaş listesi ve silme uçları (`GET /v1/friends`, `DELETE /v1/friends`), veri dışa aktarma (`GET /v1/me/export`)
 - ✓ Uygulama kataloğu (`GET /v1/apps/lookup`): Apple iTunes Search API'sinden gerçek ad ve logo, D1'de 7 günlük önbellek (`app_catalog_cache`)
-- ✗ E-posta doğrulama ve parola sıfırlama (e-posta servisi gerekir)
+- ◐ E-posta doğrulama ve parola sıfırlama: OneSignal Email + Worker uçları (`/v1/auth/password/*`, `/v1/auth/email/*`) ve uygulama ekranları canlıda (gerçek gelen kutusu testi bekleniyor)
 - ✓ Hız sınırlama (rate limiting): D1 sayaçları, uç bazlı kurallar, 429 + `retry-after` (`workers/api/src/lib/rateLimit.ts`, migration 0004) — canlıda doğrulandı
 - ✓ Görev (task) doğrulaması: görevler istemci beyanıyla değil sunucudaki odak oturumları ve hedef günleriyle ölçülüyor; `challenge_participants.completed_tasks` sütunu kaldırıldı (migration 0006) çünkü beyana açıktı
 - ◐ İstemci ekranlarının yeni uçlara bağlanması: odak, limitler, başarımlar, yarışmalar, ayarlar, arkadaşlar ve veri dışa aktarma bağlı; uygulama bazlı kullanım listesi yalnızca cihazdan okunuyor
 - ✓ Cron ile haftalık özet / otomatik XP: pazartesi 06:00 UTC (`[triggers] crons`), `runWeeklyJob` özet yazıyor ve 5 gün hedefi tutan kullanıcıya 60 XP veriyor; `GET /v1/summary/weekly` canlı doğrulandı — ilk zamanlanmış çalışma henüz gözlenmedi
-- ✗ R2 üzerinde rapor dosyaları
+- ◐ R2 üzerinde rapor dosyaları: Worker R2 uçları (`POST/GET /v1/reports`) ve istemci API hazır; Cloudflare Dashboard'dan R2 etkinleştirilip `REPORTS_BUCKET` bağlanmayı bekliyor
 
 ## 12. Uygulama kimliği ve logolar
 

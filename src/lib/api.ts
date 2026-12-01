@@ -165,6 +165,16 @@ export const api = {
 
   exportMyData: (token: string) => request<Record<string, unknown>>('/v1/me/export', auth(token)),
 
+  saveReportToCloud: (token: string, format: 'html' | 'json', content: string) =>
+    request<{ ok: boolean; id: string; key: string; format: string; url: string }>('/v1/reports', {
+      method: 'POST',
+      body: { format, content },
+      ...auth(token),
+    }),
+
+  listCloudReports: (token: string) =>
+    request<{ reports: { name: string; size: number; uploadedAt: string }[] }>('/v1/reports', auth(token)),
+
   lookupAppCatalog: (token: string, query: string, packageId?: string) =>
     request<{ match: { name: string; artworkUrl: string | null; bundleId: string | null } | null; cached?: boolean }>(
       `/v1/apps/lookup?q=${encodeURIComponent(query)}${packageId ? `&package=${encodeURIComponent(packageId)}` : ''}`,

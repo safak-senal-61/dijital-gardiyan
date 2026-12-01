@@ -1,0 +1,12 @@
+appId: app.dijitalgardiyan.mobile
+---
+- launchApp
+- assertVisible: "Dijital Gardiyan"
+- tapOn:
+    text: "Giriş Yap|Devam Et|Başla"
+    optional: true
+- assertVisible:
+    text: "Bugün|Odak|Raporlar|Profil"
+- tapOn:
+    text: "Odak"
+- assertVisible: "Odak"
