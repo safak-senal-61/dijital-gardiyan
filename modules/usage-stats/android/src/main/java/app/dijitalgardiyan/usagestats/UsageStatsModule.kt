@@ -117,6 +117,28 @@ class UsageStatsModule : Module() {
       GuardianPolicyStore.clearFocusSession(context)
       GuardianMonitorService.syncServiceState(context)
     }
+
+    AsyncFunction("setShakePeekEnabled") { enabled: Boolean ->
+      GuardianPolicyStore.setShakePeekEnabled(context, enabled)
+      GuardianAccessibilityService.refreshShakeState()
+    }
+
+    AsyncFunction("getTodaySocialStats") {
+      val snap = SocialStatsStore.snapshot(context)
+      mapOf(
+        "date" to snap.date,
+        "totalScrolls" to snap.totalScrolls,
+        "totalTransitions" to snap.totalTransitions,
+        "byApp" to snap.byApp.map { app ->
+          mapOf(
+            "packageName" to app.packageName,
+            "displayName" to app.displayName,
+            "scrolls" to app.scrolls,
+            "transitions" to app.transitions,
+          )
+        },
+      )
+    }
   }
 
   /** Dijital Gardiyan AccessibilityService'i ayarlardan etkinleştirilmiş mi? */

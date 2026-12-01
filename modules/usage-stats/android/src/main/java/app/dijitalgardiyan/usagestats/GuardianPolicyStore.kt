@@ -16,6 +16,7 @@ object GuardianPolicyStore {
   private const val KEY_FOCUS_END_MS = "focus_end_ms"
   private const val KEY_FOCUS_APPS = "focus_apps_json"
   private const val KEY_USAGE_MAP = "usage_map_json"
+  private const val KEY_SHAKE_PEEK = "shake_peek_enabled"
 
   private fun prefs(context: Context) =
     context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -119,4 +120,11 @@ object GuardianPolicyStore {
     val hasFocus = loadFocusRule(context).active
     return hasEnabledLimits || hasFocus
   }
+
+  fun setShakePeekEnabled(context: Context, enabled: Boolean) {
+    prefs(context).edit().putBoolean(KEY_SHAKE_PEEK, enabled).apply()
+  }
+
+  fun isShakePeekEnabled(context: Context): Boolean =
+    prefs(context).getBoolean(KEY_SHAKE_PEEK, true)
 }

@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 94 ✓ · 20 ◐ · 9 ✗
+**Özet:** 94 ✓ · 21 ◐ · 9 ✗
 
 ---
 
@@ -73,6 +73,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ◐ Arka plan servisi ve yeniden başlatma sonrası devamlılık (Android): `GuardianMonitorService` (`ForegroundService`) ve `GuardianBootReceiver` (`BOOT_COMPLETED`) kodu hazır (cihazda test edilmedi)
 - ✗ iOS Screen Time yetki akışı ve aile paylaşımı
 - ◐ Zamanlanmış (programlı) kilitleme: Android `LimitEvaluator` içinde gün + saat aralığı (gece yarısını aşan pencereler dahil) kodu hazır (cihazda test edilmedi)
+- ◐ Sallayınca açılan sosyal medya özet kartı (Android): `ShakeDetector` + `SocialStatsStore` + `TopPeekOverlay` eklendi; uygulama kapalıyken ve diğer uygulamaların üzerinde çalışır (cihazda test edilmedi)
 
 ## 5. Oyunlaştırma — [#8](https://github.com/safak-senal-61/dijital-gardiyan/issues/8)
 

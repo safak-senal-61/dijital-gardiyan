@@ -14,6 +14,7 @@ import { fontAssets } from '@/design-system/fonts';
 import { DesignProvider, useDesign } from '@/design-system/theme';
 import { useSession } from '@/features/cloud/useSession';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
+import { setShakePeekEnabled } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
 
 void SplashScreen.preventAutoHideAsync();
@@ -51,11 +52,18 @@ function RootStack() {
 export default function RootLayout() {
   const themeMode = useSettingsStore((s) => s.theme);
   const language = useSettingsStore((s) => s.language);
+  const shakePeekEnabled = useSettingsStore((s) => s.shakePeekEnabled);
   const session = useSession();
 
   useEffect(() => {
     initOneSignal();
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      void setShakePeekEnabled(shakePeekEnabled).catch(() => {});
+    }
+  }, [shakePeekEnabled]);
 
   const signedInUserId = session.status === 'signed_in' ? session.userId : null;
 

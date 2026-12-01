@@ -22,6 +22,8 @@ type SettingsState = {
   reminderEnabled: boolean;
   reminderHour: number;
   reminderMinute: number;
+  /** Android'de telefonu sallayınca üst özet kartı gösterilsin mi. */
+  shakePeekEnabled: boolean;
   setOnboarded: (value: boolean) => void;
   setTheme: (theme: ThemeName) => void;
   setLanguage: (language: Language) => void;
@@ -30,6 +32,7 @@ type SettingsState = {
   setDemoMode: (value: boolean) => void;
   setLogoLookup: (value: boolean) => void;
   setReminder: (enabled: boolean, hour?: number, minute?: number) => void;
+  setShakePeekEnabled: (value: boolean) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -45,6 +48,7 @@ export const useSettingsStore = create<SettingsState>()(
       reminderEnabled: false,
       reminderHour: 21,
       reminderMinute: 0,
+      shakePeekEnabled: true,
       setOnboarded: (hasOnboarded) => set({ hasOnboarded }),
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
@@ -58,6 +62,7 @@ export const useSettingsStore = create<SettingsState>()(
           reminderHour: reminderHour ?? state.reminderHour,
           reminderMinute: reminderMinute ?? state.reminderMinute,
         })),
+      setShakePeekEnabled: (shakePeekEnabled) => set({ shakePeekEnabled }),
     }),
     {
       name: 'gardiyan-settings-v1',

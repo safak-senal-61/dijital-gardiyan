@@ -19,6 +19,20 @@ type UsageStatsNativeModule = {
   syncBlockingRules?: (rulesJson: string) => Promise<void>;
   startFocusBlock?: (blockedApps: string[], durationSeconds: number) => Promise<boolean>;
   stopFocusBlock?: () => Promise<void>;
+  setShakePeekEnabled?: (enabled: boolean) => Promise<void>;
+  getTodaySocialStats?: () => Promise<SocialStatsSnapshot>;
+};
+
+export type SocialStatsSnapshot = {
+  date: string;
+  totalScrolls: number;
+  totalTransitions: number;
+  byApp: {
+    packageName: string;
+    displayName: string;
+    scrolls: number;
+    transitions: number;
+  }[];
 };
 
 const native = (NativeModules.UsageStats ?? NativeModules.UsageStatsModule) as UsageStatsNativeModule | undefined;
@@ -79,6 +93,16 @@ export async function startFocusBlock(blockedApps: string[], durationSeconds: nu
 export async function stopFocusBlock(): Promise<void> {
   if (!native?.stopFocusBlock) return;
   await native.stopFocusBlock();
+}
+
+export async function setShakePeekEnabled(enabled: boolean): Promise<void> {
+  if (!native?.setShakePeekEnabled) return;
+  await native.setShakePeekEnabled(enabled);
+}
+
+export async function getTodaySocialStats(): Promise<SocialStatsSnapshot | null> {
+  if (!native?.getTodaySocialStats) return null;
+  return native.getTodaySocialStats();
 }
 
 export function toAppUsageRows(day: DayUsage | null): AppUsageEntry[] {

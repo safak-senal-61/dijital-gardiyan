@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -48,6 +48,8 @@ export default function ProfileScreen() {
     setDemoMode,
     logoLookup,
     setLogoLookup,
+    shakePeekEnabled,
+    setShakePeekEnabled,
   } = useSettingsStore();
   const focus = useFocusStore();
   const limits = useLimitsStore((s) => s.limits);
@@ -299,6 +301,23 @@ export default function ProfileScreen() {
             />
           }
         />
+        {Platform.OS === 'android' ? (
+          <>
+            <SketchDivider style={{ marginVertical: 4 }} />
+            <ListRow
+              icon="apps"
+              title="Sallayınca özet kartı"
+              subtitle="Başka uygulamalardayken telefonu sallayınca süre, kilit ve sosyal medya kartını gösterir"
+              right={
+                <SketchSwitch
+                  value={shakePeekEnabled}
+                  label="Sallayınca özet kartı"
+                  onChange={setShakePeekEnabled}
+                />
+              }
+            />
+          </>
+        ) : null}
       </SketchCard>
 
       <View style={{ marginTop: 18, gap: 10 }}>

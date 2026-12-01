@@ -139,4 +139,48 @@ object LimitEvaluator {
     if (hour !in 0..23 || minute !in 0..59) return null
     return hour * 60 + minute
   }
+
+  /**
+   * Sallama özet kartı için ön plandaki uygulamanın kilitlenmesine kalan süreyi
+   * veya aktif odak oturumu durumunu metin olarak döndürür.
+   */
+  fun describeRemainingLock(
+    packageName: String,
+    nowEpochMs: Long,
+    zone: TimeZone,
+    focus: FocusRule,
+    limits: List<LimitRule>,
+    todayUsageSecondsByPackage: Map<String, Long>,
+  ): String {
+    if (focus.active && nowEpochMs < focus.endEpochMs && packageName in focus.blockedApps) {
+      val remMin = ((focus.endEpochMs - nowEpochMs) / 60_000L).coerceAtLeast(1L)
+      return "Odak kilidi aktif · $remMin dk kaldı"
+    }
+
+    val rule = limits.firstOrNull { it.appIdentifier == packageName && it.enabled }
+      ?: return "Bu uygulama için aktif limit yok"
+
+    val cal = Calendar.getInstance(zone).apply { timeInMillis = nowEpochMs }
+    val isoWeekday = toIsoWeekday(cal.get(Calendar.DAY_OF_WEEK))
+    if (rule.weekdays.isNotEmpty() && isoWeekday !in rule.weekdays) {
+      return "Bugün bu limit pasif"
+    }
+
+    if (rule.dailyLimitSeconds > 0) {
+      val used = todayUsageSecondsByPackage[packageName] ?: 0L
+      val remSec = (rule.dailyLimitSeconds - used).coerceAtLeast(0L)
+      if (remSec == 0L) return "Günlük limit doldu"
+      val remMin = (remSec / 60L).coerceAtLeast(1L)
+      return "Günlük limite $remMin dk kaldı"
+    }
+
+    val startMin = parseHhMm(rule.scheduleStart)
+    if (startMin != null) {
+      val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+      val diff = if (startMin >= nowMin) startMin - nowMin else (24 * 60 - nowMin) + startMin
+      if (diff > 0) return "Zamanlanmış kilide $diff dk kaldı"
+    }
+
+    return "Limit izleniyor"
+  }
 }

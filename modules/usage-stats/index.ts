@@ -16,6 +16,18 @@ export type NativeDayUsage = {
   hourlySeconds: number[];
 };
 
+export type SocialStatsSnapshot = {
+  date: string;
+  totalScrolls: number;
+  totalTransitions: number;
+  byApp: {
+    packageName: string;
+    displayName: string;
+    scrolls: number;
+    transitions: number;
+  }[];
+};
+
 export type NativeUsageStatsModule = {
   getPermissionStatus(): Promise<'granted' | 'denied' | 'unavailable'>;
   requestUsagePermission(): Promise<void>;
@@ -28,6 +40,8 @@ export type NativeUsageStatsModule = {
   syncBlockingRules(rulesJson: string): Promise<void>;
   startFocusBlock(blockedApps: string[], durationSeconds: number): Promise<boolean>;
   stopFocusBlock(): Promise<void>;
+  setShakePeekEnabled(enabled: boolean): Promise<void>;
+  getTodaySocialStats(): Promise<SocialStatsSnapshot>;
 };
 
 export default requireNativeModule<NativeUsageStatsModule>('UsageStats');
