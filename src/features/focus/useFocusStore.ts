@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { getCachedSession } from '@/features/cloud/useSession';
+import { stopFocusBlock } from '@/features/usage/usageModule';
 import { api, isApiConfigured } from '@/lib/api';
 import { safeStorage } from '@/store/safeStorage';
 
@@ -111,6 +112,7 @@ export const useFocusStore = create<FocusState>()(
       },
 
       finish: async (earnedSeconds, completed) => {
+        void stopFocusBlock().catch(() => {});
         const { sessionId } = get();
         const session = getCachedSession();
         const token = session.status === 'signed_in' ? session.accessToken : null;
@@ -148,8 +150,10 @@ export const useFocusStore = create<FocusState>()(
         }));
       },
 
-      reset: () =>
-        set({ status: 'idle', startedAt: null, accumulatedMs: 0, pausedAt: null, blockedApps: [], nativeBlockActive: false }),
+      reset: () => {
+        void stopFocusBlock().catch(() => {});
+        set({ status: 'idle', startedAt: null, accumulatedMs: 0, pausedAt: null, blockedApps: [], nativeBlockActive: false });
+      },
 
       /**
        * Uygulama kapanıp açıldığında oturumu kurtarır. Cihaz yeniden başlatıldıysa

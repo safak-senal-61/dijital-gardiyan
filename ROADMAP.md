@@ -68,11 +68,11 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Limitler sunucuya yazılıyor (`/v1/limits`): aç/kapat, sil ve açılışta birleştirme; sunucu yoksa "yalnızca bu cihazda" etiketi
 - ✓ Kullanıcının kendi uygulamaları için otomatik görsel: gerçek simge varsa o, yoksa marka işareti, tanınmayanlar için ad baş harfleri + kalıcı pastel renk (`AppIcon`, `AppUsageGrid`)
 - ◐ Ekran görselinde uygulama simgelerinin cihazdan okunması: Android'de `PackageManager`/`LauncherApps` ile yerel okuma kodu hazır (derlenmedi); iOS üçüncü taraf simgesi vermediği için orada katalog/baş harf kullanılıyor ve ürün metninde yazılı
-- ✗ Uygulama kilitleme (Android `AccessibilityService` / `DeviceAdmin`, iOS `ManagedSettings`)
-- ◐ Engel aktif değilse oturum "korumalı" sayılmıyor: sayaçlar ayrı tutuluyor, odak ekranı bunu yazıyor (`protectedSessions` / `unprotectedSessions`). Native engellemenin gerçekten çalıştığını doğrulayan döngü cihazda test edilmedi
-- ✗ Arka plan servisi ve yeniden başlatma sonrası devamlılık (Android)
+- ◐ Uygulama kilitleme: Android `AccessibilityService` (`GuardianAccessibilityService`), `LimitEvaluator` ve `BlockOverlayActivity` kodu hazır (cihazda test edilmedi); iOS `ManagedSettings` henüz yok
+- ◐ Engel aktif değilse oturum "korumalı" sayılmıyor: sayaçlar ayrı tutuluyor, odak ekranı `startFocusBlock` sonucunu aktarıyor (`protectedSessions` / `unprotectedSessions`). Native engellemenin gerçekten çalıştığını doğrulayan döngü cihazda test edilmedi
+- ◐ Arka plan servisi ve yeniden başlatma sonrası devamlılık (Android): `GuardianMonitorService` (`ForegroundService`) ve `GuardianBootReceiver` (`BOOT_COMPLETED`) kodu hazır (cihazda test edilmedi)
 - ✗ iOS Screen Time yetki akışı ve aile paylaşımı
-- ✗ Zamanlanmış (programlı) kilitleme
+- ◐ Zamanlanmış (programlı) kilitleme: Android `LimitEvaluator` içinde gün + saat aralığı (gece yarısını aşan pencereler dahil) kodu hazır (cihazda test edilmedi)
 
 ## 5. Oyunlaştırma — [#8](https://github.com/safak-senal-61/dijital-gardiyan/issues/8)
 

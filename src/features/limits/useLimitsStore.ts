@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { syncBlockingRules } from '@/features/usage/usageModule';
 import { safeStorage } from '@/store/safeStorage';
 
 export type AppLimit = {
@@ -28,19 +29,30 @@ export const useLimitsStore = create<LimitsState>()(
     (set) => ({
       limits: [],
       upsert: (limit) =>
-        set((s) => ({
-          limits: [...s.limits.filter((l) => l.appIdentifier !== limit.appIdentifier), limit],
-        })),
-      remove: (appIdentifier) => set((s) => ({ limits: s.limits.filter((l) => l.appIdentifier !== appIdentifier) })),
+        set((s) => {
+          const limits = [...s.limits.filter((l) => l.appIdentifier !== limit.appIdentifier), limit];
+          void syncBlockingRules(limits).catch(() => {});
+          return { limits };
+        }),
+      remove: (appIdentifier) =>
+        set((s) => {
+          const limits = s.limits.filter((l) => l.appIdentifier !== appIdentifier);
+          void syncBlockingRules(limits).catch(() => {});
+          return { limits };
+        }),
       toggle: (appIdentifier) =>
-        set((s) => ({
-          limits: s.limits.map((l) => (l.appIdentifier === appIdentifier ? { ...l, enabled: !l.enabled } : l)),
-        })),
+        set((s) => {
+          const limits = s.limits.map((l) => (l.appIdentifier === appIdentifier ? { ...l, enabled: !l.enabled } : l));
+          void syncBlockingRules(limits).catch(() => {});
+          return { limits };
+        }),
       merge: (incoming) =>
         set((s) => {
           const remote = new Map(incoming.map((limit) => [limit.appIdentifier, limit]));
           const extras = s.limits.filter((limit) => !remote.has(limit.appIdentifier));
-          return { limits: [...incoming, ...extras] };
+          const limits = [...incoming, ...extras];
+          void syncBlockingRules(limits).catch(() => {});
+          return { limits };
         }),
     }),
     { name: 'gardiyan-limits-v1', storage: createJSONStorage(() => safeStorage) },

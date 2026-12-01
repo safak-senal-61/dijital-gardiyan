@@ -23,6 +23,11 @@ export type NativeUsageStatsModule = {
   getTodayUsage(): Promise<NativeDayUsage>;
   getUsageByDate(date: string): Promise<NativeDayUsage>;
   getWeeklyUsage(): Promise<NativeDayUsage[]>;
+  getBlockingPermissionStatus(): Promise<'granted' | 'denied' | 'unavailable'>;
+  requestBlockingPermission(): Promise<void>;
+  syncBlockingRules(rulesJson: string): Promise<void>;
+  startFocusBlock(blockedApps: string[], durationSeconds: number): Promise<boolean>;
+  stopFocusBlock(): Promise<void>;
 };
 
 export default requireNativeModule<NativeUsageStatsModule>('UsageStats');

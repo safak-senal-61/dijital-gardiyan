@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Illustration, SketchBadge, SketchButton, SketchCard, SketchIcon, type SketchIconName } from '@/components/hand-drawn';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
-import { getPermissionStatus, requestUsagePermission } from '@/features/usage/usageModule';
+import { getPermissionStatus, requestBlockingPermission, requestUsagePermission } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useDesign } from '@/design-system/theme';
 
@@ -81,6 +81,16 @@ export default function PermissionsScreen() {
           fullWidth
           icon="lock"
         />
+        {Platform.OS === 'android' ? (
+          <SketchButton
+            label="Uygulama Kilidi İzni (Erişilebilirlik)"
+            variant="outline"
+            size="lg"
+            fullWidth
+            icon="shield"
+            onPress={() => void requestBlockingPermission()}
+          />
+        ) : null}
         <SketchButton label={t('onboarding.allowLater')} variant="ghost" onPress={finish} />
       </View>
     </Screen>

@@ -1,0 +1,122 @@
+package app.dijitalgardiyan.usagestats
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Kuralları, aktif odak oturumunu ve günlük kullanım önbelleğini SharedPreferences'ta saklar.
+ * AccessibilityService, ForegroundService ve BootReceiver süreç yeniden başlasa bile buradan okur.
+ */
+object GuardianPolicyStore {
+
+  private const val PREFS_NAME = "dijital_gardiyan_policy_v1"
+  private const val KEY_LIMITS = "limits_json"
+  private const val KEY_FOCUS_ACTIVE = "focus_active"
+  private const val KEY_FOCUS_END_MS = "focus_end_ms"
+  private const val KEY_FOCUS_APPS = "focus_apps_json"
+  private const val KEY_USAGE_MAP = "usage_map_json"
+
+  private fun prefs(context: Context) =
+    context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+  fun saveLimitsJson(context: Context, json: String) {
+    prefs(context).edit().putString(KEY_LIMITS, json).apply()
+  }
+
+  fun loadLimits(context: Context): List<LimitEvaluator.LimitRule> {
+    val raw = prefs(context).getString(KEY_LIMITS, null) ?: return emptyList()
+    return runCatching {
+      val array = JSONArray(raw)
+      buildList {
+        for (i in 0 until array.length()) {
+          val obj = array.optJSONObject(i) ?: continue
+          val weekdaysArray = obj.optJSONArray("weekdays")
+          val weekdays = buildList {
+            if (weekdaysArray != null) {
+              for (j in 0 until weekdaysArray.length()) {
+                add(weekdaysArray.optInt(j))
+              }
+            }
+          }
+          add(
+            LimitEvaluator.LimitRule(
+              appIdentifier = obj.optString("appIdentifier"),
+              displayName = obj.optString("displayName"),
+              dailyLimitSeconds = obj.optLong("dailyLimitSeconds", 0L),
+              scheduleStart = obj.optString("scheduleStart").takeIf { it.isNotBlank() && it != "null" },
+              scheduleEnd = obj.optString("scheduleEnd").takeIf { it.isNotBlank() && it != "null" },
+              weekdays = weekdays,
+              lockDuringFocus = obj.optBoolean("lockDuringFocus", true),
+              enabled = obj.optBoolean("enabled", true),
+            ),
+          )
+        }
+      }
+    }.getOrDefault(emptyList())
+  }
+
+  fun saveFocusSession(context: Context, blockedApps: List<String>, durationSeconds: Long) {
+    val endEpochMs = System.currentTimeMillis() + (durationSeconds.coerceAtLeast(0L) * 1000L)
+    val appsJson = JSONArray(blockedApps).toString()
+    prefs(context).edit()
+      .putBoolean(KEY_FOCUS_ACTIVE, true)
+      .putLong(KEY_FOCUS_END_MS, endEpochMs)
+      .putString(KEY_FOCUS_APPS, appsJson)
+      .apply()
+  }
+
+  fun clearFocusSession(context: Context) {
+    prefs(context).edit()
+      .putBoolean(KEY_FOCUS_ACTIVE, false)
+      .putLong(KEY_FOCUS_END_MS, 0L)
+      .putString(KEY_FOCUS_APPS, "[]")
+      .apply()
+  }
+
+  fun loadFocusRule(context: Context): LimitEvaluator.FocusRule {
+    val p = prefs(context)
+    val active = p.getBoolean(KEY_FOCUS_ACTIVE, false)
+    val endMs = p.getLong(KEY_FOCUS_END_MS, 0L)
+    if (!active || endMs <= System.currentTimeMillis()) {
+      return LimitEvaluator.FocusRule(active = false, endEpochMs = 0L, blockedApps = emptySet())
+    }
+    val rawApps = p.getString(KEY_FOCUS_APPS, "[]") ?: "[]"
+    val blocked = runCatching {
+      val arr = JSONArray(rawApps)
+      buildSet {
+        for (i in 0 until arr.length()) {
+          val pkg = arr.optString(i)
+          if (pkg.isNotBlank()) add(pkg)
+        }
+      }
+    }.getOrDefault(emptySet())
+    return LimitEvaluator.FocusRule(active = true, endEpochMs = endMs, blockedApps = blocked)
+  }
+
+  fun saveTodayUsageMap(context: Context, map: Map<String, Long>) {
+    val obj = JSONObject()
+    map.forEach { (k, v) -> obj.put(k, v) }
+    prefs(context).edit().putString(KEY_USAGE_MAP, obj.toString()).apply()
+  }
+
+  fun loadTodayUsageMap(context: Context): Map<String, Long> {
+    val raw = prefs(context).getString(KEY_USAGE_MAP, null) ?: return emptyMap()
+    return runCatching {
+      val obj = JSONObject(raw)
+      buildMap {
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+          val key = keys.next()
+          put(key, obj.optLong(key, 0L))
+        }
+      }
+    }.getOrDefault(emptyMap())
+  }
+
+  fun hasActiveProtection(context: Context): Boolean {
+    val hasEnabledLimits = loadLimits(context).any { it.enabled }
+    val hasFocus = loadFocusRule(context).active
+    return hasEnabledLimits || hasFocus
+  }
+}

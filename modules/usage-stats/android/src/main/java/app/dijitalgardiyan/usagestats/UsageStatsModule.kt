@@ -3,6 +3,7 @@ package app.dijitalgardiyan.usagestats
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -85,6 +86,47 @@ class UsageStatsModule : Module() {
       }
       days
     }
+
+    AsyncFunction("getBlockingPermissionStatus") {
+      when {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP -> "unavailable"
+        isAccessibilityEnabled() -> "granted"
+        else -> "denied"
+      }
+    }
+
+    AsyncFunction("requestBlockingPermission") {
+      val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      context.startActivity(intent)
+    }
+
+    AsyncFunction("syncBlockingRules") { rulesJson: String ->
+      GuardianPolicyStore.saveLimitsJson(context, rulesJson)
+      GuardianMonitorService.syncServiceState(context)
+    }
+
+    AsyncFunction("startFocusBlock") { blockedApps: List<String>, durationSeconds: Int ->
+      GuardianPolicyStore.saveFocusSession(context, blockedApps, durationSeconds.toLong())
+      GuardianMonitorService.syncServiceState(context)
+      isAccessibilityEnabled()
+    }
+
+    AsyncFunction("stopFocusBlock") {
+      GuardianPolicyStore.clearFocusSession(context)
+      GuardianMonitorService.syncServiceState(context)
+    }
+  }
+
+  /** Dijital Gardiyan AccessibilityService'i ayarlardan etkinleştirilmiş mi? */
+  private fun isAccessibilityEnabled(): Boolean {
+    val expected = ComponentName(context, GuardianAccessibilityService::class.java).flattenToString()
+    val enabled = Settings.Secure.getString(
+      context.contentResolver,
+      Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+    ) ?: return false
+    return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
   }
 
   /** Ayarlar'daki "kullanım erişimi" izni verilmiş mi? */

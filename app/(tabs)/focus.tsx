@@ -15,6 +15,7 @@ import {
 import { DemoTag, EmptyState, ListRow } from '@/components/layout/Bits';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { remainingMs, useFocusStore } from '@/features/focus/useFocusStore';
+import { startFocusBlock } from '@/features/usage/usageModule';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatClock } from '@/lib/format';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -236,7 +237,11 @@ export default function FocusScreen() {
               icon="play"
               size="lg"
               fullWidth
-              onPress={() => void focus.start(minutes, selected, false)}
+              onPress={async () => {
+                const blockActive =
+                  selected.length > 0 ? await startFocusBlock(selected, minutes * 60).catch(() => false) : false;
+                await focus.start(minutes, selected, blockActive);
+              }}
             />
           </View>
         </>

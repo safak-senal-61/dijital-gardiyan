@@ -14,6 +14,11 @@ type UsageStatsNativeModule = {
   getTodayUsage(): Promise<DayUsage>;
   getUsageByDate(date: string): Promise<DayUsage>;
   getWeeklyUsage(): Promise<DayUsage[]>;
+  getBlockingPermissionStatus?: () => Promise<UsagePermissionStatus>;
+  requestBlockingPermission?: () => Promise<void>;
+  syncBlockingRules?: (rulesJson: string) => Promise<void>;
+  startFocusBlock?: (blockedApps: string[], durationSeconds: number) => Promise<boolean>;
+  stopFocusBlock?: () => Promise<void>;
 };
 
 const native = (NativeModules.UsageStats ?? NativeModules.UsageStatsModule) as UsageStatsNativeModule | undefined;
@@ -48,6 +53,32 @@ export async function getTodayUsage(): Promise<DayUsage | null> {
 export async function getWeeklyUsage(): Promise<DayUsage[] | null> {
   if (!native) return null;
   return native.getWeeklyUsage();
+}
+
+export async function getBlockingPermissionStatus(): Promise<UsagePermissionStatus> {
+  if (!native?.getBlockingPermissionStatus) return 'unavailable';
+  return native.getBlockingPermissionStatus();
+}
+
+export async function requestBlockingPermission(): Promise<boolean> {
+  if (!native?.requestBlockingPermission) return false;
+  await native.requestBlockingPermission();
+  return (await getBlockingPermissionStatus()) === 'granted';
+}
+
+export async function syncBlockingRules(rules: unknown[]): Promise<void> {
+  if (!native?.syncBlockingRules) return;
+  await native.syncBlockingRules(JSON.stringify(rules));
+}
+
+export async function startFocusBlock(blockedApps: string[], durationSeconds: number): Promise<boolean> {
+  if (!native?.startFocusBlock) return false;
+  return native.startFocusBlock(blockedApps, durationSeconds);
+}
+
+export async function stopFocusBlock(): Promise<void> {
+  if (!native?.stopFocusBlock) return;
+  await native.stopFocusBlock();
 }
 
 export function toAppUsageRows(day: DayUsage | null): AppUsageEntry[] {
