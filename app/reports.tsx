@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -16,10 +16,12 @@ import { AppUsageRow, DemoTag, EmptyState } from '@/components/layout/Bits';
 import { TabBarOverlay } from '@/components/layout/TabBarOverlay';
 import { Screen, SectionTitle, StatList } from '@/components/layout/Screen';
 import { byCategory, totalSeconds, weeklyAverage } from '@/features/usage/analytics';
+import { useSession } from '@/features/cloud/useSession';
 import { buildReportHtml, exportReportPdf } from '@/features/reports/pdf';
 import { useServerWeeklySummary } from '@/features/reports/useServerWeeklySummary';
 import { buildUsageCsv, exportUsageCsv } from '@/features/usage/exportCsv';
 import { useUsage } from '@/features/usage/useUsage';
+import { api, isApiConfigured } from '@/lib/api';
 import { formatDuration } from '@/lib/format';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useDesign } from '@/design-system/theme';
@@ -37,6 +39,56 @@ export default function ReportsScreen() {
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'downloaded' | 'shared' | 'unsupported' | 'empty'>('idle');
   const serverWeekly = useServerWeeklySummary();
   const [pdfState, setPdfState] = useState<'idle' | 'busy' | 'shared' | 'saved' | 'empty' | 'error'>('idle');
+  const session = useSession();
+  const token = session.status === 'signed_in' ? session.accessToken : null;
+  const [cloudState, setCloudState] = useState<'idle' | 'busy' | 'saved' | 'error'>('idle');
+  const [cloudReports, setCloudReports] = useState<{ name: string; size: number; uploadedAt: string }[]>([]);
+
+  useEffect(() => {
+    if (!token || !isApiConfigured) return;
+    let alive = true;
+    void api
+      .listCloudReports(token)
+      .then((res) => {
+        if (alive) setCloudReports(res.reports);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+
+  const onSaveCloudReport = async () => {
+    if (!token || !isApiConfigured || usage.week.length === 0) return;
+    setCloudState('busy');
+    try {
+      const html = buildReportHtml(usage.week, {
+        goalSeconds,
+        locale,
+        generatedAt: new Date(),
+        labels: {
+          title: t('reports.pdfTitle'),
+          period: t('reports.pdfPeriod'),
+          generated: t('reports.pdfGenerated'),
+          total: t('reports.weekTotal'),
+          dailyAverage: t('reports.dailyAverage'),
+          goal: t('home.goal'),
+          days: t('reports.days'),
+          app: t('reports.app'),
+          duration: t('reports.duration'),
+          share: t('reports.share'),
+          empty: t('reports.exportEmpty'),
+          footer: t('reports.pdfFooter'),
+        },
+      });
+      await api.saveReportToCloud(token, 'html', html);
+      const list = await api.listCloudReports(token);
+      setCloudReports(list.reports);
+      setCloudState('saved');
+    } catch {
+      setCloudState('error');
+    }
+  };
 
   const onExport = async () => {
     if (usage.week.length === 0) {
@@ -295,6 +347,38 @@ export default function ReportsScreen() {
               {t('reports.pdfUnavailable')}
             </Text>
           </SketchCard>
+
+          {token && isApiConfigured ? (
+            <>
+              <SectionTitle>Bulut Raporları (R2)</SectionTitle>
+              <SketchCard tone="plain" padding={14} seed={291}>
+                <SketchButton
+                  label={
+                    cloudState === 'busy'
+                      ? t('common.loading')
+                      : cloudState === 'saved'
+                        ? 'Rapor R2 buluta kaydedildi'
+                        : cloudState === 'error'
+                          ? 'Bulut kaydı başarısız'
+                          : 'Raporu Buluta Kaydet (R2)'
+                  }
+                  onPress={() => void onSaveCloudReport()}
+                  loading={cloudState === 'busy'}
+                  variant="outline"
+                  fullWidth
+                />
+                {cloudReports.length > 0 ? (
+                  <View style={{ marginTop: 10, gap: 6 }}>
+                    {cloudReports.slice(0, 5).map((item) => (
+                      <Text key={item.name} style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                        • {item.name} ({Math.max(1, Math.round(item.size / 1024))} KB)
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
+              </SketchCard>
+            </>
+          ) : null}
         </>
       )}
     </Screen>

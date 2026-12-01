@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -15,6 +15,7 @@ import {
 import { AppUsageRow, DemoTag, EmptyState } from '@/components/layout/Bits';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { byCategory, hourlyBuckets, topApps, totalSeconds } from '@/features/usage/analytics';
+import { getTodaySocialStats, type SocialStatsSnapshot } from '@/features/usage/usageModule';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatDuration } from '@/lib/format';
 import { useDesign } from '@/design-system/theme';
@@ -24,6 +25,20 @@ export default function UsageScreen() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'tr' ? 'tr' : 'en';
   const usage = useUsage();
+  const [social, setSocial] = useState<SocialStatsSnapshot | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let alive = true;
+    void getTodaySocialStats()
+      .then((snap) => {
+        if (alive && snap) setSocial(snap);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [usage.usedSeconds]);
 
   const apps = topApps(usage.today, 8);
   const maxSeconds = apps[0]?.durationSeconds ?? 1;
@@ -148,6 +163,24 @@ export default function UsageScreen() {
           ) : (
             <EmptyState art="state-chart" title={t('usage.empty')} body={t('usage.emptyBody')} />
           )}
+
+          {Platform.OS === 'android' && social && (social.totalScrolls > 0 || social.totalTransitions > 0) ? (
+            <>
+              <SectionTitle>Sosyal Medya Etkileşimi</SectionTitle>
+              <SketchCard tone="butter" seed={73} padding={14}>
+                <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 17 }]}>
+                  {`~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} geçiş`}
+                </Text>
+                <View style={{ marginTop: 8, gap: 4 }}>
+                  {social.byApp.map((item) => (
+                    <Text key={item.packageName} style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                      • {item.displayName}: ~{item.scrolls} kaydırma · {item.transitions} geçiş
+                    </Text>
+                  ))}
+                </View>
+              </SketchCard>
+            </>
+          ) : null}
         </>
       )}
     </Screen>
