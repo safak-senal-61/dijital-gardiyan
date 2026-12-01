@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import {
-  Dimensions,
   FlatList,
   Pressable,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -25,6 +25,7 @@ import {
   type IllustrationName,
   type SketchIconName,
 } from '@/components/hand-drawn';
+import { breakpointFor } from '@/design-system/breakpoints';
 import { useDesign } from '@/design-system/theme';
 import { formatDurationShort, type Locale } from '@/lib/format';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -33,8 +34,6 @@ import { AppUsageGrid } from '@/features/apps/AppUsageGrid';
 import { getDemoToday } from '@/features/usage/demo';
 import { useUsage } from '@/features/usage/useUsage';
 import { DemoTag } from '@/components/layout/Bits';
-
-const { width } = Dimensions.get('window');
 
 type Slide = {
   key: string;
@@ -54,6 +53,10 @@ type Slide = {
 export default function WelcomeScreen() {
   const design = useDesign();
   const { t } = useTranslation();
+  const { width: windowWidth } = useWindowDimensions();
+  // Geniş ekranda slaytlar ortalanır; kaydırma adımı gerçek slayt genişliğidir.
+  const { contentMaxWidth } = breakpointFor(windowWidth);
+  const slideWidth = Math.min(windowWidth, contentMaxWidth);
   const setOnboarded = useSettingsStore((s) => s.setOnboarded);
   const [index, setIndex] = useState(0);
   const listRef = useRef<FlatList<Slide>>(null);
@@ -73,17 +76,17 @@ export default function WelcomeScreen() {
       router.push('/goal');
       return;
     }
-    listRef.current?.scrollToOffset({ offset: (index + 1) * width, animated: true });
+    listRef.current?.scrollToOffset({ offset: (index + 1) * slideWidth, animated: true });
   };
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const next = Math.round(event.nativeEvent.contentOffset.x / width);
+    const next = Math.round(event.nativeEvent.contentOffset.x / slideWidth);
     if (next !== index) setIndex(next);
   };
 
   return (
     <SketchBackground>
-      <View style={[styles.root, { paddingTop: 18 }]}>
+      <View style={[styles.root, { paddingTop: 18, maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' }]}>
         <View style={styles.topBar}>
           <View>
             <Text style={[design.type.display, { color: design.colors.ink, fontSize: 34, lineHeight: 36 }]}>
@@ -116,7 +119,7 @@ export default function WelcomeScreen() {
           onScroll={onScroll}
           scrollEventThrottle={16}
           renderItem={({ item, index: slideIndex }) => (
-            <View style={[styles.slide, { width }]}>
+            <View style={[styles.slide, { width: slideWidth }]}>
               {item.variant === 'apps' ? (
                 <Animated.View entering={FadeInDown.duration(320)}>
                   <AppsSlide item={item} />
