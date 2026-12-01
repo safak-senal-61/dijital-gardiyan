@@ -12,6 +12,8 @@ import '@/i18n';
 import i18n from '@/i18n';
 import { fontAssets } from '@/design-system/fonts';
 import { DesignProvider, useDesign } from '@/design-system/theme';
+import { useSession } from '@/features/cloud/useSession';
+import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
 import { useSettingsStore } from '@/store/useSettingsStore';
 
 void SplashScreen.preventAutoHideAsync();
@@ -49,6 +51,17 @@ function RootStack() {
 export default function RootLayout() {
   const themeMode = useSettingsStore((s) => s.theme);
   const language = useSettingsStore((s) => s.language);
+  const session = useSession();
+
+  useEffect(() => {
+    initOneSignal();
+  }, []);
+
+  const signedInUserId = session.status === 'signed_in' ? session.userId : null;
+
+  useEffect(() => {
+    identifyPushUser(signedInUserId);
+  }, [signedInUserId]);
 
   // Türkçe büyük harf dönüşümü doğru çalışsın diye belge dili senkronlanır.
   useEffect(() => {

@@ -121,7 +121,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 
 ## 9. Bildirim, analitik, hata izleme
 
-- ✗ Anlık bildirimler (OneSignal anahtarı `.env.example` içinde, kod yok)
+- ◐ Anlık bildirimler: `react-native-onesignal` + `onesignal-expo-plugin` ve Worker gönderim yardımcısı (`workers/api/src/lib/onesignal.ts`) eklendi; EAS/cihaz derlemesinde uçtan uca push testi bekleniyor
 - ✗ Analitik (PostHog)
 - ✗ Hata izleme (Sentry)
 - ◐ Hatırlatma bildirimleri: günlük yerel bildirim, varsayılan 21:00, profil ekranında anahtar; izin yoksa hiçbir şey zamanlanmaz ve arayüz bunu söyler (`src/features/notifications/*`) — cihazda denenmedi

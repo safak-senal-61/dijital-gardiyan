@@ -18,6 +18,13 @@
       "expo-font",
       "expo-secure-store",
       "expo-localization",
+      "expo-notifications",
+      [
+        "onesignal-expo-plugin",
+        {
+          "mode": "development"
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -53,8 +60,15 @@
     },
     "extra": {
       "router": {
-        "origin": false
-      }
+        "origin": false,
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "fbe9c4b3-9329-4af7-bf67-d09e7c83c591"
+      },
+      "oneSignalAppId": "e69aae36-4f0b-4481-8d85-4ca5a5ae4790"
     }
   }
 }
