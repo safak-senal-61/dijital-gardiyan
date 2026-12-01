@@ -20,6 +20,10 @@ export type Env = {
   ALLOWED_ORIGINS?: string;
   PBKDF2_ITERATIONS?: string;
   TOKEN_TTL_DAYS?: string;
+  ONESIGNAL_APP_ID?: string;
+  ONESIGNAL_REST_API_KEY?: string;
+  ONESIGNAL_EMAIL_FROM?: string;
+  ONESIGNAL_EMAIL_FROM_NAME?: string;
 };
 
 export type ExecutionContext = {
@@ -34,6 +38,7 @@ export type UserRow = {
   password_salt: string;
   iterations: number;
   token_version: number;
+  email_verified_at?: string | null;
   created_at: string;
 };
 

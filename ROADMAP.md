@@ -48,8 +48,8 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ✓ Oturum durumu (`useSession`: not_configured / loading / signed_out / signed_in)
 - ✓ Anahtar yoksa dürüst "Supabase bağlı değil" hatası (sahte giriş yok)
 - ◐ Canlı proje bağlantısı — **proje anahtarları bu ortamda yok**, kod hazır
-- ✗ Parola sıfırlama akışı (metin var, ekran ve `resetPasswordForEmail` yok)
-- ✗ E-posta doğrulama sonrası yönlendirme ekranı
+- ◐ Parola sıfırlama akışı: Worker (`/v1/auth/password/forgot`, `/v1/auth/password/reset`), OneSignal Email ve `/(auth)/forgot-password` ekranı hazır (canlıda e-posta testi bekleniyor)
+- ◐ E-posta doğrulama sonrası yönlendirme ekranı: Worker (`/v1/auth/email/send`, `/v1/auth/email/verify`), OneSignal Email ve `/(auth)/verify-email` ekranı hazır (canlıda e-posta testi bekleniyor)
 - ✓ Çıkış yap ve hesabı sil arayüzü: profil ekranında onay modalı, `DELETE /v1/me` sonrası oturum temizleniyor
 - ✓ Kendi verisini indirme: `/v1/me/export` yanıtı JSON olarak paylaşılıyor (profil → "Verilerimi indir")
 - ✓ Hesap silme sunucu fonksiyonu (`delete_my_account`)

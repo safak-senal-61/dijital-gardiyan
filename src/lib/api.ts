@@ -15,7 +15,13 @@ export { isApiConfigured };
 const STORAGE_KEY = 'dg.api.session';
 const TIMEOUT_MS = 12_000;
 
-export type ApiUser = { id: string; email: string; username: string };
+export type ApiUser = {
+  id: string;
+  email: string;
+  username: string;
+  emailVerified?: boolean;
+  emailVerifiedAt?: string | null;
+};
 export type ApiLevel = { level: number; remaining: number; progress: number; isMax: boolean };
 export type ApiSettings = {
   dailyGoalSeconds: number;
@@ -132,6 +138,25 @@ export const api = {
     request<ApiSession>('/v1/auth/login', { method: 'POST', body: input }),
 
   logout: (token: string) => request<{ ok: true }>('/v1/auth/logout', { method: 'POST', ...auth(token) }),
+
+  forgotPassword: (email: string) =>
+    request<{ ok: boolean; message: string }>('/v1/auth/password/forgot', { method: 'POST', body: { email } }),
+
+  resetPassword: (input: { email: string; code: string; newPassword: string }) =>
+    request<{ ok: boolean; message: string }>('/v1/auth/password/reset', { method: 'POST', body: input }),
+
+  sendVerificationEmail: (token: string) =>
+    request<{ ok: boolean; alreadyVerified?: boolean; message?: string }>('/v1/auth/email/send', {
+      method: 'POST',
+      ...auth(token),
+    }),
+
+  verifyEmail: (token: string, code: string) =>
+    request<{ ok: boolean; emailVerified?: boolean; emailVerifiedAt?: string }>('/v1/auth/email/verify', {
+      method: 'POST',
+      body: { code },
+      ...auth(token),
+    }),
 
   me: (token: string) =>
     request<{ user: ApiUser; profile: { daily_goal_seconds: number } | null }>('/v1/me', auth(token)),

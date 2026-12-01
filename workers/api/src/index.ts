@@ -16,6 +16,13 @@ import { ACHIEVEMENTS, unlockedCodes, type AchievementMetrics } from './lib/achi
 import { challengeScore, rankStandings, validateChallenge } from './lib/challenges';
 import { pickBestMatch, upscaleArtwork, type CatalogEntry } from './lib/appCatalog';
 import { bucketFor, clientIp, consume, ruleFor } from './lib/rateLimit';
+import {
+  buildEmailVerificationEmail,
+  buildPasswordResetEmail,
+  generateSixDigitCode,
+  hashAuthCode,
+  sendOneSignalEmail,
+} from './lib/onesignal';
 import { completedTaskCount, taskProgress, type TaskMetrics } from './lib/tasks';
 import {
   earnedWeeklyGoal,
@@ -176,9 +183,94 @@ async function requireAuth(request: Request, env: Env): Promise<Authed> {
   return { user, claims };
 }
 
-const publicUser = (user: UserRow) => ({ id: user.id, email: user.email, username: user.username });
+const publicUser = (user: UserRow) => ({
+  id: user.id,
+  email: user.email,
+  username: user.username,
+  emailVerified: Boolean(user.email_verified_at),
+  emailVerifiedAt: user.email_verified_at ?? null,
+});
 
-async function signup(request: Request, env: Env): Promise<Response> {
+const CODE_TTL_MS = 15 * 60 * 1000;
+const MAX_CODE_ATTEMPTS = 5;
+
+async function createAndSendAuthCode(
+  env: Env,
+  user: UserRow,
+  kind: 'password_reset' | 'email_verify',
+): Promise<void> {
+  if (!env.AUTH_SECRET) throw new HttpError(500, 'server_misconfigured', 'AUTH_SECRET tanımlı değil');
+  const codeId = uuid();
+  const code = generateSixDigitCode();
+  const codeHash = await hashAuthCode(code, codeId, env.AUTH_SECRET);
+  const now = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
+
+  await env.DB.batch([
+    env.DB.prepare('UPDATE auth_codes SET used_at = ? WHERE user_id = ? AND kind = ? AND used_at IS NULL').bind(
+      now,
+      user.id,
+      kind,
+    ),
+    env.DB.prepare(
+      'INSERT INTO auth_codes (id, user_id, kind, code_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+    ).bind(codeId, user.id, kind, codeHash, expiresAt, now),
+  ]);
+
+  const mail =
+    kind === 'password_reset'
+      ? buildPasswordResetEmail(code, user.username)
+      : buildEmailVerificationEmail(code, user.username);
+
+  const sent = await sendOneSignalEmail(env, { to: user.email, subject: mail.subject, html: mail.html });
+  if (!sent.ok) {
+    await env.DB.prepare('DELETE FROM auth_codes WHERE id = ?').bind(codeId).run();
+    throw new HttpError(
+      502,
+      'email_delivery_failed',
+      sent.skipped
+        ? 'E-posta gönderim servisi (OneSignal) yapılandırılmamış'
+        : 'E-posta şu anda gönderilemedi, lütfen biraz sonra tekrar dene',
+    );
+  }
+}
+
+async function consumeAuthCode(
+  env: Env,
+  userId: string,
+  kind: 'password_reset' | 'email_verify',
+  rawCode: string,
+): Promise<string> {
+  if (!env.AUTH_SECRET) throw new HttpError(500, 'server_misconfigured', 'AUTH_SECRET tanımlı değil');
+  const code = rawCode.trim();
+  if (!/^\d{6}$/.test(code)) {
+    throw new HttpError(400, 'invalid_code', 'Doğrulama kodu 6 haneli olmalı');
+  }
+
+  const row = await env.DB.prepare(
+    'SELECT id, code_hash, expires_at, attempts FROM auth_codes WHERE user_id = ? AND kind = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1',
+  )
+    .bind(userId, kind)
+    .first<{ id: string; code_hash: string; expires_at: string; attempts: number }>();
+
+  if (!row) throw new HttpError(400, 'code_not_found', 'Geçerli bir kod bulunamadı, lütfen yeni kod iste');
+  if (Date.parse(row.expires_at) <= Date.now()) {
+    throw new HttpError(400, 'code_expired', 'Kodun süresi doldu, lütfen yeni kod iste');
+  }
+  if (row.attempts >= MAX_CODE_ATTEMPTS) {
+    throw new HttpError(429, 'too_many_attempts', 'Çok fazla hatalı deneme, lütfen yeni kod iste');
+  }
+
+  const expectedHash = await hashAuthCode(code, row.id, env.AUTH_SECRET);
+  if (expectedHash !== row.code_hash) {
+    await env.DB.prepare('UPDATE auth_codes SET attempts = attempts + 1 WHERE id = ?').bind(row.id).run();
+    throw new HttpError(400, 'invalid_code', 'Doğrulama kodu hatalı');
+  }
+
+  return row.id;
+}
+
+async function signup(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const body = await readJson(request);
   const email = normalizeEmail(body.email);
   const username = normalizeUsername(body.username);
@@ -208,7 +300,74 @@ async function signup(request: Request, env: Env): Promise<Response> {
   if (!user) throw new HttpError(500, 'signup_failed', 'Kullanıcı oluşturulamadı');
 
   const session = await issueSession(env.DB, env, user);
+  if (env.ONESIGNAL_APP_ID && env.ONESIGNAL_REST_API_KEY) {
+    ctx.waitUntil(createAndSendAuthCode(env, user, 'email_verify').catch(() => {}));
+  }
   return json({ user: publicUser(user), ...session }, 201);
+}
+
+async function forgotPassword(request: Request, env: Env): Promise<Response> {
+  const body = await readJson(request);
+  const email = normalizeEmail(body.email);
+  const user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first<UserRow>();
+  if (user) {
+    await createAndSendAuthCode(env, user, 'password_reset');
+  }
+  return json({
+    ok: true,
+    message: 'E-posta adresin sistemde kayıtlıysa 6 haneli şifre sıfırlama kodu gönderildi.',
+  });
+}
+
+async function resetPassword(request: Request, env: Env): Promise<Response> {
+  const body = await readJson(request);
+  const email = normalizeEmail(body.email);
+  const code = asString(body.code, 'code', 6, 12);
+  const newPassword = asString(body.newPassword, 'newPassword', 8, 128);
+
+  const user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first<UserRow>();
+  if (!user) throw new HttpError(400, 'invalid_code', 'Doğrulama kodu hatalı veya süresi doldu');
+
+  const codeId = await consumeAuthCode(env, user.id, 'password_reset', code);
+  const { hash, salt, iterations } = await hashPassword(newPassword, iterationsOf(env));
+  const now = new Date().toISOString();
+
+  await env.DB.batch([
+    env.DB.prepare(
+      'UPDATE users SET password_hash = ?, password_salt = ?, iterations = ?, token_version = token_version + 1 WHERE id = ?',
+    ).bind(hash, salt, iterations, user.id),
+    env.DB.prepare('UPDATE auth_codes SET used_at = ? WHERE id = ?').bind(now, codeId),
+    env.DB.prepare('UPDATE sessions SET revoked = 1 WHERE user_id = ?').bind(user.id),
+  ]);
+
+  return json({ ok: true, message: 'Şifren güncellendi. Yeni şifrenle giriş yapabilirsin.' });
+}
+
+async function sendVerificationEmail(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  if (user.email_verified_at) {
+    return json({ ok: true, alreadyVerified: true, emailVerifiedAt: user.email_verified_at });
+  }
+  await createAndSendAuthCode(env, user, 'email_verify');
+  return json({ ok: true, message: 'Doğrulama kodu e-posta adresine gönderildi.' });
+}
+
+async function verifyEmail(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  if (user.email_verified_at) {
+    return json({ ok: true, alreadyVerified: true, emailVerifiedAt: user.email_verified_at });
+  }
+  const body = await readJson(request);
+  const code = asString(body.code, 'code', 6, 12);
+  const codeId = await consumeAuthCode(env, user.id, 'email_verify', code);
+  const now = new Date().toISOString();
+
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET email_verified_at = ? WHERE id = ?').bind(now, user.id),
+    env.DB.prepare('UPDATE auth_codes SET used_at = ? WHERE id = ?').bind(now, codeId),
+  ]);
+
+  return json({ ok: true, emailVerified: true, emailVerifiedAt: now });
 }
 
 async function login(request: Request, env: Env): Promise<Response> {
@@ -1632,7 +1791,7 @@ async function health(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
@@ -1678,11 +1837,19 @@ export default {
         case 'GET /healthz':
           return withCors(await health(request, env));
         case 'POST /v1/auth/signup':
-          return withCors(await signup(request, env));
+          return withCors(await signup(request, env, ctx));
         case 'POST /v1/auth/login':
           return withCors(await login(request, env));
         case 'POST /v1/auth/logout':
           return withCors(await logout(request, env));
+        case 'POST /v1/auth/password/forgot':
+          return withCors(await forgotPassword(request, env));
+        case 'POST /v1/auth/password/reset':
+          return withCors(await resetPassword(request, env));
+        case 'POST /v1/auth/email/send':
+          return withCors(await sendVerificationEmail(request, env));
+        case 'POST /v1/auth/email/verify':
+          return withCors(await verifyEmail(request, env));
         case 'GET /v1/me':
           return withCors(await me(request, env));
         case 'DELETE /v1/me':

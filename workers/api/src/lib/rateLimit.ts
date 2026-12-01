@@ -18,6 +18,8 @@ export type RateRule = {
 
 /** Parola denemeleri: kısa pencere, düşük kota (kaba kuvvet koruması). */
 export const LOGIN_RULE: RateRule = { windowSeconds: 60, limit: 10 };
+/** E-posta ve parola sıfırlama uçları: kötüye kullanım/spam koruması. */
+export const EMAIL_RULE: RateRule = { windowSeconds: 60, limit: 5 };
 /** Kayıt, çıkış gibi diğer kimlik işlemleri. */
 export const AUTH_RULE: RateRule = { windowSeconds: 60, limit: 30 };
 /** Katalog araması Apple'a dış çağrı yapar; daha dar kota. */
@@ -30,6 +32,7 @@ export const READ_RULE: RateRule = { windowSeconds: 60, limit: 300 };
 /** İsteğin hangi kovaya düştüğünü belirler. */
 export function bucketFor(method: string, path: string): string {
   if (path === '/v1/auth/login') return 'login';
+  if (path.startsWith('/v1/auth/password/') || path.startsWith('/v1/auth/email/')) return 'email';
   if (path.startsWith('/v1/auth/')) return 'auth';
   if (path === '/v1/apps/lookup') return 'catalog';
   if (method === 'GET' || method === 'HEAD') return 'read';
@@ -40,6 +43,8 @@ export function ruleFor(bucket: string): RateRule {
   switch (bucket) {
     case 'login':
       return LOGIN_RULE;
+    case 'email':
+      return EMAIL_RULE;
     case 'auth':
       return AUTH_RULE;
     case 'catalog':

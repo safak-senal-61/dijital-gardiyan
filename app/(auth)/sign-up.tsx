@@ -55,7 +55,7 @@ export default function SignUpScreen() {
           setServerError(outcome.message || t('auth.errorGeneric'));
           return;
         }
-        router.replace('/permissions');
+        router.replace('/(auth)/verify-email');
         return;
       }
       if (!isSupabaseConfigured) throw new Error(t('auth.notConfigured'));

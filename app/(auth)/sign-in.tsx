@@ -94,6 +94,7 @@ export default function SignInScreen() {
           <SketchButton label={t('auth.continueWithoutAccount')} variant="ghost" onPress={() => router.replace('/home')} />
         </View>
 
+        <LinkAction label="Şifremi unuttum" onPress={() => router.push('/(auth)/forgot-password')} />
         <LinkAction label={t('auth.noAccount')} onPress={() => router.push('/(auth)/sign-up')} />
       </KeyboardAvoidingView>
     </Screen>
