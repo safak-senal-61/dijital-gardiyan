@@ -40,7 +40,7 @@ export default function UsageScreen() {
     };
   }, [usage.usedSeconds]);
 
-  const apps = topApps(usage.today, 8);
+  const apps = topApps(usage.today, 12);
   const maxSeconds = apps[0]?.durationSeconds ?? 1;
   const categories = useMemo(() => byCategory(usage.today), [usage.today]);
   const categoryTotal = categories.reduce((sum, c) => sum + c.seconds, 0) || 1;
@@ -146,6 +146,8 @@ export default function UsageScreen() {
               {apps.map((app, index) => (
                 <View key={app.appIdentifier}>
                   <AppUsageRow
+                    appIdentifier={app.appIdentifier}
+                    iconUri={app.iconUri}
                     name={app.displayName}
                     seconds={app.durationSeconds}
                     maxSeconds={maxSeconds}

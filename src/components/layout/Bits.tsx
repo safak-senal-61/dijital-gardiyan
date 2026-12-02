@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import type { AiArtName } from '@/assets/illustrations/ai';
 import { AiArt, Illustration, SketchBadge, SketchCard, SketchIcon, SketchProgressBar, type IllustrationName, type SketchIconName } from '@/components/hand-drawn';
+import { AppIcon } from '@/components/hand-drawn/AppIcon';
 import { sketchCircle } from '@/design-system/pencil';
 import { useDesign } from '@/design-system/theme';
 
@@ -105,7 +106,11 @@ export function AppUsageRow({
   label,
   icon = 'apps',
   tone = 'mint',
+  appIdentifier,
+  iconUri,
 }: {
+  appIdentifier?: string;
+  iconUri?: string | null;
   name: string;
   seconds: number;
   maxSeconds: number;
@@ -117,9 +122,13 @@ export function AppUsageRow({
   return (
     <View style={styles.appRow}>
       <View style={styles.appHead}>
-        <View style={[styles.iconWell, { backgroundColor: design.colors[tone] }]}>
-          <SketchIcon name={icon} size={17} color={design.colors.ink} strokeWidth={1.6} />
-        </View>
+        {appIdentifier ? (
+          <AppIcon appIdentifier={appIdentifier} displayName={name} iconUri={iconUri ?? undefined} size={34} />
+        ) : (
+          <View style={[styles.iconWell, { backgroundColor: design.colors[tone] }]}>
+            <SketchIcon name={icon} size={17} color={design.colors.ink} strokeWidth={1.6} />
+          </View>
+        )}
         <Text style={[design.type.body, { color: design.colors.ink, flex: 1 }]} numberOfLines={1}>
           {name}
         </Text>

@@ -20,8 +20,16 @@ type UsageStatsNativeModule = {
   syncBlockingRules?: (rulesJson: string) => Promise<void>;
   startFocusBlock?: (blockedApps: string[], durationSeconds: number) => Promise<boolean>;
   stopFocusBlock?: () => Promise<void>;
+  getFocusLockStatus?: () => Promise<FocusLockStatus>;
   setShakePeekEnabled?: (enabled: boolean) => Promise<void>;
   getTodaySocialStats?: () => Promise<SocialStatsSnapshot>;
+};
+
+export type FocusLockStatus = {
+  active: boolean;
+  endEpochMs: number;
+  apps: string[];
+  accessibilityEnabled: boolean;
 };
 
 export type SocialStatsSnapshot = {
@@ -95,6 +103,11 @@ export async function startFocusBlock(blockedApps: string[], durationSeconds: nu
 export async function stopFocusBlock(): Promise<void> {
   if (!native?.stopFocusBlock) return;
   await native.stopFocusBlock();
+}
+
+export async function getFocusLockStatus(): Promise<FocusLockStatus | null> {
+  if (!native?.getFocusLockStatus) return null;
+  return native.getFocusLockStatus();
 }
 
 export async function setShakePeekEnabled(enabled: boolean): Promise<void> {

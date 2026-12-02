@@ -394,5 +394,22 @@
       "goal_3": "Stay on goal 3 days",
       "goal_all": "Every tracked day on goal"
     }
+  },
+  "lock": {
+    "title": "App lock",
+    "hint": "Pick the apps to lock and type the duration in minutes. The lock keeps running even if you close the app; shake the phone to see the time left.",
+    "search": "Search apps",
+    "noApps": "The app list needs usage access permission.",
+    "noMatch": "No matching apps.",
+    "minutes": "Lock duration (minutes)",
+    "minutesHint": "Enter a value between 1 and 1440.",
+    "minutesError": "Enter a valid number of minutes (1-1440).",
+    "set": "Set ({{count}} apps)",
+    "activeTitle": "Lock active · time left",
+    "release": "Remove lock",
+    "applied": "Lock set. The selected apps stay closed until the time is up.",
+    "needsAccessibility": "Accessibility permission is required to enforce the lock. On Android 13+ you may first need App info > ⋮ > Allow restricted settings.",
+    "openAccessibility": "Open accessibility settings",
+    "failed": "Could not set the lock."
   }
 }

@@ -80,6 +80,8 @@ class GuardianAccessibilityService : AccessibilityService() {
     }
 
     if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+    // Bildirim paneli ve klavye pencereleri "ön plandaki uygulama" sayılmaz.
+    if (pkg == "com.android.systemui" || pkg.contains("inputmethod") || pkg.contains("honeyboard") || pkg.contains("keyboard")) return
 
     if (pkg != currentForegroundPkg) {
       currentForegroundPkg = pkg
@@ -116,43 +118,63 @@ class GuardianAccessibilityService : AccessibilityService() {
   private fun showPeekCard() {
     if (!GuardianPolicyStore.isShakePeekEnabled(this)) return
     val pkg = currentForegroundPkg.orEmpty()
-    val now = System.currentTimeMillis()
-    val usageMap = GuardianPolicyStore.loadTodayUsageMap(this)
+    val ownPkg = packageName
+    val hidden = UsageSnapshot.hiddenPackages(this)
+    // Kart açıldığı anda güncel kullanım okunur (limit/odak olmasa da).
+    val usageMap = runCatching { UsageSnapshot.todayMap(this) }.getOrDefault(emptyMap())
     val limits = GuardianPolicyStore.loadLimits(this)
-    val focus = GuardianPolicyStore.loadFocusRule(this)
     val social = SocialStatsStore.snapshot(this)
+    val isApp = pkg.isNotBlank() && pkg != ownPkg && pkg !in hidden
+    val appName = if (isApp) resolveAppName(pkg, limits) else "Ana Ekran"
 
-    val appName = resolveAppName(pkg, limits)
-    val usedMin = ((usageMap[pkg] ?: 0L) / 60L).toInt()
-    val totalMin = (usageMap.values.sum() / 60L).toInt()
+    overlay.show {
+      val now = System.currentTimeMillis()
+      val focus = GuardianPolicyStore.loadFocusRule(this)
+      val usedSec = if (isApp) (usageMap[pkg] ?: 0L) else 0L
+      val totalSec = usageMap.values.sum()
 
-    val usageLine = if (pkg.isNotBlank() && pkg != packageName) {
-      "$appName · Bugün $usedMin dk (Toplam $totalMin dk)"
-    } else {
-      "Bugün toplam ekran süresi: $totalMin dk"
+      val usageLine = if (isApp) {
+        "$appName · bugün ${fmtDuration(usedSec)}\nToplam ekran süresi: ${fmtDuration(totalSec)}"
+      } else {
+        "Bugün toplam ekran süresi: ${fmtDuration(totalSec)}"
+      }
+
+      val lockLine = when {
+        focus.active && now < focus.endEpochMs -> {
+          val names = focus.blockedApps.joinToString(", ") { resolveAppName(it, limits) }
+          val remaining = fmtClock((focus.endEpochMs - now) / 1000L)
+          if (isApp && pkg in focus.blockedApps) {
+            "Bu uygulama kilitli · kalan $remaining"
+          } else {
+            "Kilitli: $names · kalan $remaining"
+          }
+        }
+        isApp -> LimitEvaluator.describeRemainingLock(pkg, now, TimeZone.getDefault(), focus, limits, usageMap)
+        else -> "Aktif uygulama kilidi yok"
+      }
+
+      val pkgSocial = social.byApp.firstOrNull { it.packageName == pkg }
+      val socialLine = if (pkgSocial != null) {
+        "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} geçiş"
+      } else {
+        "Sosyal medya bugün: ~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} geçiş"
+      }
+
+      TopPeekOverlay.CardData(title = appName, usageLine = usageLine, lockLine = lockLine, socialLine = socialLine)
     }
+  }
 
-    val lockLine = if (pkg.isNotBlank()) {
-      LimitEvaluator.describeRemainingLock(pkg, now, TimeZone.getDefault(), focus, limits, usageMap)
-    } else {
-      "Koruma aktif"
-    }
+  private fun fmtDuration(seconds: Long): String {
+    val m = seconds / 60L
+    return if (m >= 60) "${m / 60} sa ${m % 60} dk" else "$m dk"
+  }
 
-    val pkgSocial = social.byApp.firstOrNull { it.packageName == pkg }
-    val socialLine = if (pkgSocial != null) {
-      "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} geçiş"
-    } else {
-      "Bugün sosyal medya: ~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} geçiş"
-    }
-
-    overlay.show(
-      TopPeekOverlay.CardData(
-        title = appName,
-        usageLine = usageLine,
-        lockLine = lockLine,
-        socialLine = socialLine,
-      ),
-    )
+  private fun fmtClock(seconds: Long): String {
+    val s = seconds.coerceAtLeast(0L)
+    val h = s / 3600L
+    val m = (s % 3600L) / 60L
+    val sec = s % 60L
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
   }
 
   private fun resolveAppName(pkg: String, limits: List<LimitEvaluator.LimitRule>): String {

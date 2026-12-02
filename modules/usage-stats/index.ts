@@ -40,6 +40,7 @@ export type NativeUsageStatsModule = {
   syncBlockingRules(rulesJson: string): Promise<void>;
   startFocusBlock(blockedApps: string[], durationSeconds: number): Promise<boolean>;
   stopFocusBlock(): Promise<void>;
+  getFocusLockStatus(): Promise<{ active: boolean; endEpochMs: number; apps: string[]; accessibilityEnabled: boolean }>;
   setShakePeekEnabled(enabled: boolean): Promise<void>;
   getTodaySocialStats(): Promise<SocialStatsSnapshot>;
 };

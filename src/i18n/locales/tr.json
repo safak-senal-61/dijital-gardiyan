@@ -394,5 +394,22 @@
       "goal_3": "3 gün hedefi tut",
       "goal_all": "Ölçülen her gün hedefte"
     }
+  },
+  "lock": {
+    "title": "Uygulama kilidi",
+    "hint": "Kilitlenecek uygulamaları seç, süreyi dakika olarak yaz. Uygulamayı kapatsan bile kilit sürer; telefonu sallayınca kalan süreyi görürsün.",
+    "search": "Uygulama ara",
+    "noApps": "Uygulama listesi için kullanım erişimi izni gerekir.",
+    "noMatch": "Eşleşen uygulama yok.",
+    "minutes": "Kilit süresi (dakika)",
+    "minutesHint": "1 ile 1440 arasında bir değer yaz.",
+    "minutesError": "Geçerli bir dakika gir (1-1440).",
+    "set": "Ayarla ({{count}} uygulama)",
+    "activeTitle": "Kilit aktif · kalan süre",
+    "release": "Kilidi kaldır",
+    "applied": "Kilit ayarlandı. Seçili uygulamalar süre bitene kadar açılmaz.",
+    "needsAccessibility": "Kilidin uygulanması için Erişilebilirlik izni gerekli. Android 13 ve üstünde önce Uygulama bilgisi > ⋮ > Kısıtlanmış ayarlara izin ver adımını yapman gerekebilir.",
+    "openAccessibility": "Erişilebilirlik ayarlarını aç",
+    "failed": "Kilit ayarlanamadı."
   }
 }

@@ -14,6 +14,7 @@ import {
 } from '@/components/hand-drawn';
 import { EmptyState, ListRow } from '@/components/layout/Bits';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
+import { AppLockCard } from '@/features/focus/AppLockCard';
 import { remainingMs, useFocusStore } from '@/features/focus/useFocusStore';
 import { startFocusBlock } from '@/features/usage/usageModule';
 import { useUsage } from '@/features/usage/useUsage';
@@ -80,6 +81,8 @@ export default function FocusScreen() {
           <Text style={[design.type.body, { color: design.colors.inkSoft, marginTop: -4 }]}>{t('focus.subtitle')}</Text>
         </View>
       </View>
+
+      <AppLockCard />
 
       {isActive ? (
         <Animated.View entering={FadeInDown.duration(320)}>

@@ -56,29 +56,7 @@ class GuardianMonitorService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   private fun refreshUsageSnapshot() {
-    val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
-    val now = System.currentTimeMillis()
-    val (start, end) = UsageAggregator.dayBounds(now, TimeZone.getDefault())
-    val rawEvents = mutableListOf<Triple<String, Int, Long>>()
-    runCatching {
-      val events = usm.queryEvents(start, minOf(end, now))
-      val event = UsageEvents.Event()
-      while (events.hasNextEvent()) {
-        events.getNextEvent(event)
-        rawEvents.add(Triple(event.packageName ?: continue, event.eventType, event.timeStamp))
-      }
-      val day = UsageAggregator.aggregate(rawEvents, start, end, now)
-      val map = if (day.apps.isNotEmpty()) {
-        day.apps.associate { it.packageName to it.seconds }
-      } else {
-        usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)
-          .orEmpty()
-          .filter { it.totalTimeInForeground >= 1_000L }
-          .groupBy { it.packageName }
-          .mapValues { (_, list) -> list.maxOf { it.totalTimeInForeground } / 1000L }
-      }
-      GuardianPolicyStore.saveTodayUsageMap(this, map)
-    }
+    runCatching { GuardianPolicyStore.saveTodayUsageMap(this, UsageSnapshot.todayMap(this)) }
   }
 
   private fun ensureChannel() {

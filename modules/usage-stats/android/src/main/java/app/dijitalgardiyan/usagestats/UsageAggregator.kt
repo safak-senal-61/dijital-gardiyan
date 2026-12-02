@@ -27,12 +27,15 @@ object UsageAggregator {
   private const val TYPE_BACKGROUND = UsageEvents.Event.MOVE_TO_BACKGROUND
   private const val TYPE_ACTIVITY_RESUMED = 1
   private const val TYPE_ACTIVITY_PAUSED = 2
+  private const val TYPE_ACTIVITY_STOPPED = 23
+  private const val TYPE_SCREEN_NON_INTERACTIVE = 16
+  private const val TYPE_DEVICE_SHUTDOWN = 26
 
   private fun isForeground(eventType: Int): Boolean =
     eventType == TYPE_FOREGROUND || eventType == TYPE_ACTIVITY_RESUMED
 
   private fun isBackground(eventType: Int): Boolean =
-    eventType == TYPE_BACKGROUND || eventType == TYPE_ACTIVITY_PAUSED
+    eventType == TYPE_BACKGROUND || eventType == TYPE_ACTIVITY_PAUSED || eventType == TYPE_ACTIVITY_STOPPED
 
   fun dayBounds(dateMillis: Long, zone: TimeZone): Pair<Long, Long> {
     val calendar = Calendar.getInstance(zone)
@@ -82,6 +85,12 @@ object UsageAggregator {
 
     for ((packageName, type, timestamp) in events) {
       if (timestamp < dayStart || timestamp > dayEnd) continue
+      if (type == TYPE_SCREEN_NON_INTERACTIVE || type == TYPE_DEVICE_SHUTDOWN) {
+        // Ekran kapandı: Ayarlar > Dijital Denge gibi açık tüm oturumlar o anda biter.
+        for ((pkg, since) in openSince) add(pkg, since, timestamp)
+        openSince.clear()
+        continue
+      }
       if (isForeground(type)) {
         // Aynı uygulama için ardışık ön plan olayı: sonuncusu geçerlidir.
         if (openSince[packageName] == null) openSince[packageName] = timestamp
