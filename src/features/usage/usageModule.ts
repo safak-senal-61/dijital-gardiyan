@@ -1,4 +1,5 @@
-import { NativeModules, Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo-modules-core';
+import { Platform } from 'react-native';
 
 import type { AppUsageEntry, DayUsage, UsagePermissionStatus } from './types';
 
@@ -35,7 +36,8 @@ export type SocialStatsSnapshot = {
   }[];
 };
 
-const native = (NativeModules.UsageStats ?? NativeModules.UsageStatsModule) as UsageStatsNativeModule | undefined;
+// Expo modülleri NativeModules içinde görünmez; requireOptionalNativeModule ile alınır.
+const native = requireOptionalNativeModule<UsageStatsNativeModule>('UsageStats') ?? undefined;
 
 export const isNativeUsageAvailable = Boolean(native);
 

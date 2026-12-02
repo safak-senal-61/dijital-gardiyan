@@ -52,11 +52,18 @@ class UsageStatsModule : Module() {
 
     AsyncFunction("requestUsagePermission") {
       // Sistem ayarı ekranı açılır; sonuç oradan dönüşte getPermissionStatus ile okunur.
-      val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+      // Önce uygulamaya özel ekranı dene (Android 11+), olmazsa genel Kullanım erişimi listesini aç.
+      val specific = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         data = Uri.parse("package:${context.packageName}")
       }
-      context.startActivity(intent)
+      val generic = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      val fallbackSettings = Intent(Settings.ACTION_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+      val opened = runCatching { context.startActivity(specific) }.isSuccess ||
+        runCatching { context.startActivity(generic) }.isSuccess
+      if (!opened) runCatching { context.startActivity(fallbackSettings) }
     }
 
     AsyncFunction("getInstalledApps") {
@@ -164,7 +171,11 @@ class UsageStatsModule : Module() {
       @Suppress("DEPRECATION")
       appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
     }
-    return mode == AppOpsManager.MODE_ALLOWED
+    if (mode == AppOpsManager.MODE_ALLOWED) return true
+    // Bazı cihazlar izin verilmiş olsa bile MODE_DEFAULT döner; bu durumda manifest iznine bak.
+    return mode == AppOpsManager.MODE_DEFAULT &&
+      context.checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) ==
+      android.content.pm.PackageManager.PERMISSION_GRANTED
   }
 
   private fun usageStatsManager(): UsageStatsManager? =

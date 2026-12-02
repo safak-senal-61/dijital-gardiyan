@@ -1,13 +1,13 @@
 import React, { memo, useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useSharedValue, withSpring } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { springs } from '@/design-system/motion';
 import { sketchCircle } from '@/design-system/pencil';
 import { useDesign } from '@/design-system/theme';
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export type SketchRingProps = {
   /** 0–1 */
@@ -55,16 +55,22 @@ function SketchRingImpl({
           stroke={trackColor ?? design.colors.inkFaint}
           strokeWidth={thickness}
           fill="none"
-          opacity={0.55}
+          opacity={0.8}
           strokeLinecap="round"
         />
-        <AnimatedPath
-          d={track}
+        {/* İlerleme yayı gerçek daire üzerinde çizilir; çevre uzunluğu tam bilindiği için yay eksik/kesik görünmez. */}
+        <AnimatedCircle
+          cx={center}
+          cy={center}
+          r={radius}
           stroke={color ?? design.colors.accent}
           strokeWidth={thickness - 1}
           fill="none"
           strokeLinecap="round"
           strokeDasharray={`${circumference} ${circumference}`}
+          rotation={-90}
+          originX={center}
+          originY={center}
           animatedProps={animatedProps}
         />
       </Svg>

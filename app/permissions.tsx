@@ -27,6 +27,11 @@ export default function PermissionsScreen() {
   const refreshStatus = async () => {
     const usage = await getPermissionStatus();
     setUsageGranted(usage === 'granted');
+    if (usage === 'granted' && Platform.OS === 'android') {
+      // İzin ayarlardan verildi: doğrudan ana ekrana geç.
+      finish();
+      return;
+    }
     if (Platform.OS === 'android') setBlockingGranted((await getBlockingPermissionStatus()) === 'granted');
   };
 
@@ -50,14 +55,18 @@ export default function PermissionsScreen() {
   const request = async () => {
     setBusy(true);
     try {
-      if (!usageGranted) {
-        if (Platform.OS === 'android') await requestUsagePermission();
-        else if (Platform.OS === 'ios') await getPermissionStatus();
+      if (Platform.OS === 'android') {
+        // Sistem ayarları açılır; kullanıcı izni verip dönünce ekran kendiliğinden ilerler.
+        await requestUsagePermission();
+        await requestPushPermission();
+        await refreshStatus();
+      } else {
+        await getPermissionStatus();
+        await requestPushPermission();
+        finish();
       }
-      await requestPushPermission();
     } finally {
       setBusy(false);
-      finish();
     }
   };
 

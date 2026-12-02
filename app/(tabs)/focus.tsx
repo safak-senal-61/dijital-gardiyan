@@ -92,8 +92,12 @@ export default function FocusScreen() {
             style={{ marginTop: 16 }}
           >
             <View style={styles.centerColumn}>
-              <SketchRing progress={progress} size={210} thickness={16} seed={41}>
-                <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 42, letterSpacing: -1 }]}>
+              <SketchRing progress={progress} size={236} thickness={14} seed={41}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[design.type.heading, { color: design.colors.ink, fontSize: 44, lineHeight: 52, includeFontPadding: false, paddingHorizontal: 8 }]}
+                >
                   {formatClock(Math.ceil(remaining / 1000))}
                 </Text>
                 <Text style={[design.type.label, { color: design.colors.inkSoft, fontSize: 9 }]}>
