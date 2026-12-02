@@ -14,7 +14,9 @@ import { fontAssets } from '@/design-system/fonts';
 import { DesignProvider, useDesign } from '@/design-system/theme';
 import { useSession } from '@/features/cloud/useSession';
 import { GuestPrompt } from '@/features/auth/GuestPrompt';
+import { NotificationNudge } from '@/features/notifications/NotificationNudge';
 import { AnimatedSplash } from '@/features/splash/AnimatedSplash';
+import { syncNotificationPlan } from '@/features/notifications/plan';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
 import { setShakePeekEnabled, startGuardian } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -46,6 +48,7 @@ function RootStack() {
         <Stack.Screen name="reports" />
         <Stack.Screen name="premium" />
         <Stack.Screen name="permissions" />
+        <Stack.Screen name="notifications" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
     </>
   );
@@ -55,6 +58,11 @@ export default function RootLayout() {
   const themeMode = useSettingsStore((s) => s.theme);
   const language = useSettingsStore((s) => s.language);
   const shakePeekEnabled = useSettingsStore((s) => s.shakePeekEnabled);
+  const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
+  const reviveNudges = useSettingsStore((s) => s.reviveNudges);
+  const reminderEnabled = useSettingsStore((s) => s.reminderEnabled);
+  const reminderHour = useSettingsStore((s) => s.reminderHour);
+  const reminderMinute = useSettingsStore((s) => s.reminderMinute);
   const session = useSession();
 
   useEffect(() => {
@@ -74,6 +82,19 @@ export default function RootLayout() {
   useEffect(() => {
     identifyPushUser(signedInUserId);
   }, [signedInUserId]);
+
+  // Bildirim planı kişiye göre yeniden kurulur: giriş yapınca üye metinleri,
+  // çıkış yapınca misafir metinleri. İzin yoksa sessizce atlanır.
+  useEffect(() => {
+    void syncNotificationPlan({
+      persona: signedInUserId ? 'member' : 'guest',
+      language,
+      hour: reminderHour,
+      minute: reminderMinute,
+      daily: notificationsEnabled && reminderEnabled,
+      revive: notificationsEnabled && reviveNudges,
+    });
+  }, [language, notificationsEnabled, reminderEnabled, reminderHour, reminderMinute, reviveNudges, signedInUserId]);
 
   // Türkçe büyük harf dönüşümü doğru çalışsın diye belge dili senkronlanır.
   useEffect(() => {
@@ -100,6 +121,7 @@ export default function RootLayout() {
           <DesignProvider mode={themeMode}>
             <RootStack />
             <GuestPrompt />
+            <NotificationNudge />
             <AnimatedSplash active={loaded || Boolean(error)} />
           </DesignProvider>
         </QueryClientProvider>

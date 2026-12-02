@@ -69,7 +69,12 @@ export default function HomeScreen() {
             {t('common.slogan')}
           </Text>
         </View>
-        <IconButton name="bell" label={t('profile.notifications')} onPress={() => {}} badge tone="butter" />
+        <IconButton
+          name="bell"
+          label={t('profile.notifications')}
+          onPress={() => router.push('/notifications')}
+          tone="butter"
+        />
       </View>
 
       <GuestBanner />

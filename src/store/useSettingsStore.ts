@@ -7,6 +7,13 @@ import type { ThemeName } from '@/design-system/tokens';
 
 export type Language = 'tr' | 'en';
 
+/**
+ * Hareket seviyesi. 'off' seçildiğinde giriş animasyonları, kart titremeleri
+ * ve açılış animasyonu tamamen durur (düşük donanımlı cihazlarda görülen
+ * titreme/kırpışma şikayetini kullanıcı kendi kapatabilsin).
+ */
+export type MotionLevel = 'full' | 'soft' | 'off';
+
 type SettingsState = {
   hasOnboarded: boolean;
   theme: ThemeName;
@@ -22,6 +29,12 @@ type SettingsState = {
   reminderMinute: number;
   /** Android'de telefonu sallayınca üst özet kartı gösterilsin mi. */
   shakePeekEnabled: boolean;
+  /** Arayüz hareketleri: tam / hafif / kapalı. */
+  motion: MotionLevel;
+  /** Push + yerel bildirimler için kullanıcı tercihi. */
+  notificationsEnabled: boolean;
+  /** Uzun süre girilmeyince geri çağıran bildirimler. */
+  reviveNudges: boolean;
   setOnboarded: (value: boolean) => void;
   setTheme: (theme: ThemeName) => void;
   setLanguage: (language: Language) => void;
@@ -30,6 +43,9 @@ type SettingsState = {
   setLogoLookup: (value: boolean) => void;
   setReminder: (enabled: boolean, hour?: number, minute?: number) => void;
   setShakePeekEnabled: (value: boolean) => void;
+  setMotion: (motion: MotionLevel) => void;
+  setNotificationsEnabled: (value: boolean) => void;
+  setReviveNudges: (value: boolean) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -45,6 +61,9 @@ export const useSettingsStore = create<SettingsState>()(
       reminderHour: 21,
       reminderMinute: 0,
       shakePeekEnabled: true,
+      motion: 'full',
+      notificationsEnabled: true,
+      reviveNudges: true,
       setOnboarded: (hasOnboarded) => set({ hasOnboarded }),
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
@@ -58,6 +77,9 @@ export const useSettingsStore = create<SettingsState>()(
           reminderMinute: reminderMinute ?? state.reminderMinute,
         })),
       setShakePeekEnabled: (shakePeekEnabled) => set({ shakePeekEnabled }),
+      setMotion: (motion) => set({ motion }),
+      setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
+      setReviveNudges: (reviveNudges) => set({ reviveNudges }),
     }),
     {
       name: 'gardiyan-settings-v1',
@@ -72,6 +94,10 @@ export const useSettingsStore = create<SettingsState>()(
         reminderEnabled,
         reminderHour,
         reminderMinute,
+        shakePeekEnabled,
+        motion,
+        notificationsEnabled,
+        reviveNudges,
       }) => ({
         hasOnboarded,
         theme,
@@ -82,6 +108,10 @@ export const useSettingsStore = create<SettingsState>()(
         reminderEnabled,
         reminderHour,
         reminderMinute,
+        shakePeekEnabled,
+        motion,
+        notificationsEnabled,
+        reviveNudges,
       }),
     },
   ),

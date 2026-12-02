@@ -18,7 +18,6 @@ import { ListRow } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsageSync } from '@/features/cloud/useUsageSync';
 import { goToSignIn, useRequireAuth } from '@/features/auth/useRequireAuth';
-import { cancelReminder, scheduleDailyReminder } from '@/features/notifications/reminders';
 import { clearApiSession, useSession } from '@/features/cloud/useSession';
 import { useFocusStore } from '@/features/focus/useFocusStore';
 import { useXp } from '@/features/gamification/useXp';
@@ -38,10 +37,6 @@ export default function ProfileScreen() {
   const {
     theme,
     setTheme,
-    reminderEnabled,
-    reminderHour,
-    reminderMinute,
-    setReminder,
     language,
     setLanguage,
     dailyGoalSeconds,
@@ -49,6 +44,8 @@ export default function ProfileScreen() {
     setLogoLookup,
     shakePeekEnabled,
     setShakePeekEnabled,
+    motion,
+    setMotion,
   } = useSettingsStore();
   const focus = useFocusStore();
   const limits = useLimitsStore((s) => s.limits);
@@ -60,30 +57,8 @@ export default function ProfileScreen() {
   const { signedIn } = useRequireAuth();
 
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
-  const [reminderState, setReminderState] = useState<'idle' | 'busy' | 'denied' | 'unsupported' | 'error'>('idle');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteState, setDeleteState] = useState<'idle' | 'busy' | 'error'>('idle');
-
-  const toggleReminder = async (next: boolean) => {
-    if (!next) {
-      setReminder(next);
-      setReminderState('idle');
-      await cancelReminder();
-      return;
-    }
-    setReminderState('busy');
-    const result = await scheduleDailyReminder(reminderHour, reminderMinute, {
-      title: t('profile.reminderTitle'),
-      body: t('profile.reminderBody'),
-    });
-    if (result.status === 'scheduled') {
-      setReminder(true);
-      setReminderState('idle');
-      return;
-    }
-    setReminder(false);
-    setReminderState(result.status === 'denied' ? 'denied' : result.status === 'unsupported' ? 'unsupported' : 'error');
-  };
 
   const handleExport = async () => {
     if (!signedIn) {
@@ -241,6 +216,44 @@ export default function ProfileScreen() {
           }
         />
         <SketchDivider style={{ marginVertical: 4 }} />
+        <View style={{ paddingVertical: 6 }}>
+          <ListRow
+            icon="sparkle"
+            title={t('profile.motion')}
+            subtitle={t('profile.motionHint')}
+            right={
+              <View style={styles.motionRow}>
+                {(['full', 'soft', 'off'] as const).map((level) => {
+                  const active = motion === level;
+                  return (
+                    <Text
+                      key={level}
+                      onPress={() => setMotion(level)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        design.type.label,
+                        styles.motionChip,
+                        {
+                          backgroundColor: active ? design.colors.mint : design.colors.cardAlt,
+                          borderColor: design.colors.ink,
+                          color: design.colors.ink,
+                        },
+                      ]}
+                    >
+                      {level === 'full'
+                        ? t('profile.motionFull')
+                        : level === 'soft'
+                          ? t('profile.motionSoft')
+                          : t('profile.motionOff')}
+                    </Text>
+                  );
+                })}
+              </View>
+            }
+          />
+        </View>
+        <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow
           icon="target"
           title={t('profile.goal')}
@@ -313,27 +326,9 @@ export default function ProfileScreen() {
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow
           icon="bell"
-          title={t('profile.reminder')}
-          subtitle={
-            reminderState === 'busy'
-              ? t('common.loading')
-              : reminderState === 'denied'
-                ? t('profile.reminderDenied')
-                : reminderState === 'unsupported'
-                  ? t('profile.reminderUnsupported')
-                  : reminderState === 'error'
-                    ? t('profile.reminderError')
-                    : reminderEnabled
-                      ? t('profile.reminderOn', { time: `${String(reminderHour).padStart(2, '0')}:${String(reminderMinute).padStart(2, '0')}` })
-                      : t('profile.reminderOff')
-          }
-          right={
-            <SketchSwitch
-              value={reminderEnabled}
-              label={t('profile.reminder')}
-              onChange={(next) => void toggleReminder(next)}
-            />
-          }
+          title={t('profile.notifications')}
+          subtitle={t('profile.notificationsHint')}
+          onPress={() => router.push('/notifications')}
         />
         {Platform.OS === 'android' ? (
           <>
@@ -445,4 +440,13 @@ const styles = StyleSheet.create({
   badgeRow: { flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' },
   statRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   about: { textAlign: 'center' },
+  motionRow: { flexDirection: 'row', gap: 4 },
+  motionChip: {
+    fontSize: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1.2,
+    overflow: 'hidden',
+  },
 });

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Image, Platform, StyleSheet } from 'react-native';
+
+import { useMotionLevel } from '@/design-system/useMotion';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -46,6 +48,7 @@ type Props = {
 export function AnimatedSplash({ active = true, onFinish }: Props) {
   const [done, setDone] = useState(false);
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
+  const motionLevel = useMotionLevel();
 
   const zoom = useSharedValue(1);
   const float = useSharedValue(0);
@@ -70,6 +73,12 @@ export function AnimatedSplash({ active = true, onFinish }: Props) {
     if (!active || reduceMotion === null) return undefined;
     if (done) return undefined;
 
+    // Ayarlardan hareket kapatıldıysa açılış animasyonu hiç oynamaz.
+    if (motionLevel === 'off') {
+      setDone(true);
+      return undefined;
+    }
+
     const fade = () => {
       exit.value = withTiming(0, { duration: EXIT_MS, easing: Easing.out(Easing.quad) }, (finished) => {
         if (finished) runOnJS(setDone)(true);
@@ -77,7 +86,7 @@ export function AnimatedSplash({ active = true, onFinish }: Props) {
     };
 
     // Hareket azaltma açıksa sadece kısa bir bekleme + sönüm.
-    if (reduceMotion) {
+    if (reduceMotion || motionLevel === 'soft') {
       const timer = setTimeout(fade, 420);
       return () => {
         clearTimeout(timer);
@@ -101,7 +110,7 @@ export function AnimatedSplash({ active = true, onFinish }: Props) {
       cancelAnimation(float);
       cancelAnimation(glow);
     };
-  }, [active, done, reduceMotion, zoom, float, glow, exit]);
+  }, [active, done, motionLevel, reduceMotion, zoom, float, glow, exit]);
 
   useEffect(() => {
     if (!done) return;

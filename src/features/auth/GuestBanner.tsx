@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 
 import { SketchBadge, SketchButton, SketchCard, SketchIcon } from '@/components/hand-drawn';
 import { useDesign } from '@/design-system/theme';
+import { useMotionSpec } from '@/design-system/useMotion';
 import { useSession } from '@/features/cloud/useSession';
 import { BANNER_COOLDOWN_MS, useGuestStore } from '@/store/useGuestStore';
 
@@ -21,6 +23,7 @@ const SLIDES = [
  */
 export function GuestBanner() {
   const design = useDesign();
+  const motion = useMotionSpec();
   const { t } = useTranslation();
   const session = useSession();
   const bannerDismissedAt = useGuestStore((s) => s.bannerDismissedAt);
@@ -46,14 +49,19 @@ export function GuestBanner() {
         <View style={[styles.iconWrap, { backgroundColor: design.colors.card }]}>
           <SketchIcon name="user" size={18} color={design.colors.ink} strokeWidth={1.8} />
         </View>
-        <View style={{ flex: 1, gap: 1 }}>
+        <Animated.View
+          key={index}
+          entering={motion.level === 'off' ? undefined : FadeIn.duration(motion.level === 'soft' ? 160 : 260)}
+          exiting={motion.level === 'off' ? undefined : FadeOut.duration(120)}
+          style={{ flex: 1, gap: 1, minHeight: 34 }}
+        >
           <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 15 }]} numberOfLines={1}>
             {t(slide.title)}
           </Text>
           <Text style={[design.type.caption, { color: design.colors.inkSoft }]} numberOfLines={2}>
             {t(slide.body)}
           </Text>
-        </View>
+        </Animated.View>
         <Pressable
           onPress={dismissBanner}
           hitSlop={10}

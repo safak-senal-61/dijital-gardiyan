@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { SketchBackground, SketchCard } from '@/components/hand-drawn';
+import { Reveal } from '@/components/layout/Reveal';
 import { squiggle } from '@/design-system/pencil';
 import { breakpointFor } from '@/design-system/breakpoints';
 import { pastelColor, useDesign } from '@/design-system/theme';
@@ -49,7 +50,7 @@ export function Screen({ children, scroll = true, grid = false, contentStyle, ta
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={columnStyle}>{children}</View>
+        <Reveal style={columnStyle}>{children}</Reveal>
       </ScrollView>
     </SketchBackground>
   );
