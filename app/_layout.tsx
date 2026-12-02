@@ -14,6 +14,7 @@ import { fontAssets } from '@/design-system/fonts';
 import { DesignProvider, useDesign } from '@/design-system/theme';
 import { useSession } from '@/features/cloud/useSession';
 import { GuestPrompt } from '@/features/auth/GuestPrompt';
+import { AnimatedSplash } from '@/features/splash/AnimatedSplash';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
 import { setShakePeekEnabled, startGuardian } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -99,6 +100,7 @@ export default function RootLayout() {
           <DesignProvider mode={themeMode}>
             <RootStack />
             <GuestPrompt />
+            <AnimatedSplash active={loaded || Boolean(error)} />
           </DesignProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
