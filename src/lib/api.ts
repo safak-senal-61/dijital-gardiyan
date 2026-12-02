@@ -181,6 +181,24 @@ export const api = {
       auth(token),
     ),
 
+  /** Sunucudan gönderilen push'ların hazır olup olmadığı (anahtarlar gizli). */
+  pushStatus: (token: string) =>
+    request<{
+      configured: boolean;
+      appIdSet: boolean;
+      restKeySet: boolean;
+      lastSeenAt: string | null;
+      lastPushAt: string | null;
+      dailyRecallHourUtc: number;
+    }>('/v1/push/status', auth(token)),
+
+  /** Kendine test push'u gönderir; kurulumu cihazda doğrulamanın en hızlı yolu. */
+  pushTest: (token: string) =>
+    request<{ ok: boolean; configured: boolean; status: number | null; message?: string }>(
+      '/v1/push/test',
+      { method: 'POST', ...auth(token) },
+    ),
+
   tasks: (token: string) => request<ApiTasks>('/v1/tasks', auth(token)),
 
   weeklySummary: (token: string, week?: string) =>

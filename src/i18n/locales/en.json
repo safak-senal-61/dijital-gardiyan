@@ -507,6 +507,16 @@
     "later": "Remind me later",
     "muteWeek": "Hide for 7 days",
     "hourBack": "One hour back",
-    "hourForward": "One hour forward"
+    "hourForward": "One hour forward",
+    "frequent": "More frequent check-ins",
+    "frequentHint": "Every day for the first week, twice on some days",
+    "tapHint": "Tapping a notification opens the matching screen.",
+    "test": "Server push test",
+    "testHint": "Verifies the push keys work in production. The notification arrives within seconds; tapping it opens this screen.",
+    "testSend": "Send test notification",
+    "testSent": "Test notification sent. If it does not arrive, check the device permissions.",
+    "testFailed": "Could not send the test notification. Server keys or the device registration may be missing.",
+    "testNeedsSignIn": "Sign in to your account to run the test.",
+    "testSentBadge": "Sent"
   }
 }

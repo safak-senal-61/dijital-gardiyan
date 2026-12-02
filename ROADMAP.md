@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 94 ✓ · 21 ◐ · 9 ✗
+**Özet:** 105 ✓ · 24 ◐ · 89 ✗
 
 ---
 
@@ -120,12 +120,24 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 - ◐ PDF rapor dışa aktarma: HTML cihazda kurulup `expo-print` ile PDF'e çevriliyor, paylaşım sayfası açılıyor (`src/features/reports/reportHtml.ts`, `pdf.ts`) — cihazda denenmedi
 - ✓ Dönem seçici (gün/hafta/ay) rapor ekranında
 
-## 9. Bildirim, analitik, hata izleme
+## 9. Bildirim, derin bağlantı, analitik, hata izleme
 
-- ◐ Anlık bildirimler: `react-native-onesignal` + `onesignal-expo-plugin` ve Worker gönderim yardımcısı (`workers/api/src/lib/onesignal.ts`) eklendi; EAS/cihaz derlemesinde uçtan uca push testi bekleniyor
+- ✓ Yerel bildirim planı: haftanın yedi günü farklı metin, üye ve misafir için ayrı dil (`src/features/notifications/copy.ts`); izin yoksa hiçbir şey zamanlanmaz ve ekran bunu söyler
+- ✓ Sık geri çağırma takvimi: 1–7. günlerin her biri, ardından 10/14/21/30. gün; 2/5/10/21. günlerde dört saat sonra ikinci hatırlatma. Sık modda 15, sakin modda 4 bildirim — iOS'un 64 bekleyen bildirim sınırının altında (`reviveSlots` in `targets.ts`)
+- ✓ Bildirime dokunma yönlendirmesi: yerel bildirim ve OneSignal aynı çözümleyiciyi kullanır; beyaz liste dışı ekran, bilinmeyen sorgu parametresi ve enjeksiyon denemesi yönlendirilmez (`tap.ts`, `targets.ts`)
+- ✓ Uygulama kapalıyken gelen bildirime dokunma: açılışta son yanıt bir kez işlenir ve temizlenir; aynı bildirim iki kanaldan gelirse 4 saniyelik imza kümesi çift yönlendirmeyi engeller
+- ✓ Her yerel bildirim hedef ekranı taşır: günlük hatırlatma günün konusuna (ana sayfa / kullanım / odak / hedef / rapor), geri çağırma ana sayfaya, 7. günden sonraki misafir daveti giriş ekranına gider
+- ✓ Sunucu push geri çağırma işi: her gün 15:15 UTC (18:15 İstanbul) cron, son 2 gündür görünmeyen kullanıcılar; 2–3 / 4–6 / 7+ gün gruplarına ayrı metin, kullanıcı başına 48 saatte bir, `users.last_seen_at` ve `last_push_at` ile (`lib/push.ts`, migration 0008)
+- ✓ `POST /v1/push/test` (kendine test push'u) ve `GET /v1/push/status` (anahtar durumu, son görülme, son push)
+- ◐ OneSignal REST anahtarı Cloudflare'e yazılması bekliyor — anahtar yoksa sunucu push'u sessizce atlanır, yerel bildirimler çalışmaya devam eder
+- ✗ Bildirim aksiyon düğmeleri (1 saat ertele, bugün sessiz, "hedefe git")
+- ✗ Zengin push: görsel, büyük metin, özel ses, bildirim grubu
+- ✗ Sessiz saatler (23:00–08:00 arasında gönderim yok) ve hafta sonu farklı saat
+- ✗ Bildirim sıklığını açılma oranına göre ayarlayan öğrenme
+- ✗ Bildirim geçmişi (uygulama içi gelen kutusu) ve okunmadı sayacı
+- ✗ Push teslim/açılma panosu (OneSignal raporları)
 - ✗ Analitik (PostHog)
 - ✗ Hata izleme (Sentry)
-- ◐ Hatırlatma bildirimleri: günlük yerel bildirim, varsayılan 21:00, profil ekranında anahtar; izin yoksa hiçbir şey zamanlanmaz ve arayüz bunu söyler (`src/features/notifications/*`) — cihazda denenmedi
 
 ## 10. Kalite ve altyapı — [#12](https://github.com/safak-senal-61/dijital-gardiyan/issues/12), [#13](https://github.com/safak-senal-61/dijital-gardiyan/issues/13)
 
@@ -180,13 +192,161 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 
 ---
 
+## 13. Bildirim ve yeniden kazanım — fikir havuzu
+
+Amaç: kullanıcıyı suçlamadan geri getirmek. Her satır bağımsız teslim edilebilir.
+
+- ✗ Uygulama içi gelen kutusu: son 30 bildirim, okundu işareti, tek ekranda toplu "hepsini okundu" (`notifications` ekranına sekme)
+- ✗ İzin öncesi yumuşak kart: sistem izni istemeden önce "günde tek hatırlatma" vaadi; reddedilirse 7 gün sormama
+- ✗ Seri koruma bildirimi: akşam 20:30'da hedef tutulmadıysa "20 dakika kaldı" (yalnızca kullanıcı açtıysa)
+- ✗ Limit yaklaşma bildirimi: uygulama limitinin %80'inde, günde en fazla bir kez
+- ✗ Odak bitiş bildirimi + "5 dakika daha" aksiyonu (kategori bazlı buton)
+- ✗ Haftalık özet e-postası: OneSignal Email altyapısı hazır, şablon ve tercih anahtarı yok
+- ✗ Sessiz saatler ve "tatil modu" (belirli tarih aralığında hiç bildirim)
+- ✗ Bildirim dili: push metinleri şu an TR; `en` başlık/gövde ayrımı OneSignal `headings`/`contents` ile tamamlanacak
+- ✗ Konum veya takvim tetiklemeli hatırlatma (izin verilirse): "eve varınca", "ders bitince"
+- ✗ Takılıp kalan plan tespiti: izin sonradan kapatıldıysa uygulama içi uyarı (kısmen var: `NotificationNudge`)
+- ✗ A/B test altyapısı: metin, saat ve sıklık varyantları; sonuç D1'de `notification_experiments` tablosunda
+
+## 14. Derin bağlantı, davet ve paylaşım
+
+- ✓ Uygulama içi şema hedefleri (`dijitalgardiyan://reports?week=...`) ve güvenli çözümleme
+- ✗ Evrensel bağlantı: `dijitalgardiyan.app` için `assetlinks.json` ve `apple-app-site-association`, doğrulama testi
+- ✗ Davet bağlantısı: `?ref=<username>` ile açılışta arkadaş isteği önerisi (API hazır: `/v1/friends/request`)
+- ✗ Paylaşılabilir haftalık özet kartı: PNG üretimi (`expo-print`/Skia), WhatsApp/X paylaşımı
+- ✗ QR ile eşleştirme: aile/arkadaş ekleme, ekran görüntüsü yerine canlı kamera
+- ✗ Bağlantıya tıklanınca kurulu değilse mağaza yönlendirmesi + web'e düşme sayfası
+- ✗ Derin bağlantı uçtan uca testleri (Maestro akışı + API)
+
+## 15. Ekran süresi ve kilitleme — ürünün asıl vaadi
+
+- ◐ Android `AccessibilityService` ile engelleme ekranı: kod ve izin akışı var, cihazda derlenip denenmedi
+- ◐ iOS `FamilyControls` / `ManagedSettings` / `DeviceActivity`: uzantı iskeleti var, Apple onayı ve cihaz testi yok
+- ✗ Zamanlama: okul saatleri, uyku saatleri, hafta sonu farklı limit
+- ✗ Uygulama grubu limiti ("sosyal medya toplam 1 saat")
+- ✗ İzinli uygulamalar ve acil durum muafiyeti (arama, harita, sağlık)
+- ✗ "Bir kez daha 5 dakika" kuralı ve günlük ekstra süre hakkı
+- ✗ Otomatik limit önerisi: son 14 günün gerçek kullanımından
+- ✗ Hile tespiti: cihaz saati değişimi, izin kapatma, uygulama silme sinyalleri
+- ✗ Kullanım sayacı overlay'i (kalan süre kayan balon)
+- ✗ Çoklu cihaz senkronu: telefonda başlayan oturum tablette devam eder
+- ✗ Ebeveyn şifresi sıfırlama akışı (şifre unutulursa e-posta ile)
+- ✗ Kilitleme istatistiği: "bu hafta kaç kez durduruldun" ve kurtarma oranı
+
+## 16. Aile, çocuk ve eğitim
+
+- ✗ Ebeveyn–çocuk eşleştirme: 6 haneli davet kodu, veli onayı, tek hesapta çoklu çocuk profili
+- ✗ Aile panosu: çocuk başına günlük/heftalık özet, birlikte hedef
+- ✗ Haftalık aile raporu e-postası (pazar akşamı)
+- ✗ Öğretmen/sınıf modu: okul kodu ile sınıf panosu, sıralama kapatılabilir
+- ✗ 13 yaş altı için veli onayı ve KVKK uyumlu veri minimizasyonu
+- ✗ Aile liderlik tablosu (çocuklar arası, baskı kurmayan puanlama)
+- ✗ Okul saatinde otomatik odak modu (takvim + konum izniyle)
+
+## 17. Yapay zekâ ve kişiselleştirme
+
+- ✗ Haftalık koç özeti: kural tabanlı içgörü üretimi (LLM'e hazır, maliyet sıfır) — "en çok artan uygulama", "en iyi gün", "hedefe kalan"
+- ✗ Serbest metinli koç: "bu hafta neden arttı?" sorusuna cihazda özetlenmiş veriyle yanıt; sunucuya ham kullanım verisi gitmez
+- ✗ Hedef önerisi: yaş grubu, cihaz ve geçmiş kullanımdan başlangıç hedefi
+- ✗ Akıllı mola: uzun oturumda 25/5 döngüsü önerisi
+- ✗ Nefes ve odak sesleri: 3 ambiyans, çevrimdışı paket
+- ✗ Kişisel kurtarma planı: seri bozulunca 3 adımlı geri dönüş
+- ✗ Model çağrısı için maliyet/gizlilik sınırı ve kapatma anahtarı (ayarlarda)
+
+## 18. Sosyal ve topluluk
+
+- ◐ Arkadaşlar: arama, istek, kabul ve listeleme uçları canlı; ekranlarda gelen istekler ve liste eksik
+- ✗ Haftalık meydan okuma akışı: katıl, davet et, bitişte sonuç kartı
+- ✗ Takım yarışması (3–5 kişi, toplam puan)
+- ✗ Rozet vitrini ve paylaşılabilir başarım kartı
+- ✗ Seri arkadaşı: bir arkadaşınla ortak seri, kopunca ikisi de görür
+- ✗ Topluluk hedefleri ("bu hafta 10.000 odak dakikası")
+- ✗ Engelleme, şikayet ve moderasyon akışı
+- ✗ Gizlilik anahtarı: sıralamada görünmeme (API'de var), arkadaş dışına kapalı profil
+
+## 19. Platform, erişilebilirlik, yerelleştirme
+
+- ✓ TR/EN sözlük eşliği ve eksik anahtar testi
+- ✗ Üçüncü dil (de/ar/ru): altyapı hazır, metin yok; Arapça için RTL düzeni
+- ✗ Ekran okuyucu denetimi: VoiceOver/TalkBack ile tüm akışların gezilmesi
+- ✗ Büyük yazı tipi ölçeği ve dar ekran (320 dp) denetimi
+- ✗ Katlanabilir/tablet iki sütun düzeni (rapor + liste)
+- ✗ Ana ekran widget'ı: bugünün süresi ve hedef halkası (Android App Widget / iOS WidgetKit)
+- ✗ Wear OS / watchOS: kalan süre ve odak başlatma
+- ✗ Siri kısayolu / Google Assistant: "odak başlat"
+- ✗ Web panosu: mevcut `export:web` çıktısı üzerine giriş ve rapor ekranı
+- ✗ Bildirim sesi ve titreşim tercihi (sistem ayarına ek olarak uygulama içi)
+
+## 20. Altyapı, güvenlik, uyum
+
+- ✓ D1 şeması, migration'lar ve canlı Worker; hız sınırlama; JWT + iptal edilebilir oturum
+- ✓ Veri dışa aktarma (`/v1/me/export`) ve hesap silme
+- ◐ İzleme: `[observability]` açık, ancak Sentry/uptime uyarısı yok
+- ✗ Yedekleme: günlük D1 export'unun R2'ye alınması ve geri yükleme provası
+- ✗ Gizli anahtar rotasyonu ve depoda secret tarama (gitleaks) CI adımı
+- ✗ WAF, Turnstile (kayıt/giriş formu) ve bot koruması
+- ✗ KVKK aydınlatma metni, açık rıza kaydı, veri saklama süresi (kullanım 120 gün) ve otomatik silme işi
+- ✗ Çerez/izleme yok beyanı ve mağaza gizlilik etiketleri
+- ✗ Yönetim paneli: kullanıcı arama, push gönderme, hata/kota görünümü
+- ✗ Çoklu bölge / D1 read replica (kullanıcı arttığında)
+- ✗ E-posta değiştirme, hesap birleştirme, 2FA, oturum/cihaz listesi
+- ✗ CI'da E2E: Maestro akışı + canlı API duman testi her push'ta
+
+## 21. Büyüme, mağaza ve iş modeli
+
+- ✗ Mağaza hazırlığı: ekran görüntüleri, tanıtım videosu, ASO anahtar kelimeleri, yaş derecelendirmesi
+- ✗ EAS Build + imzalama + TestFlight/Play iç test
+- ✗ Premium satın alma: RevenueCat + sunucu webhook; yıllık plan ve aile planı
+- ✗ Deneme süresi, kampanya kodu ve indirim akışı
+- ✗ Paywall A/B testi ve fiyat denemesi
+- ✗ Referans programı: davet eden ve edilen için XP/plus gün
+- ✗ Destek: SSS sayfası, e-posta desteği, uygulama içi geri bildirim
+- ✗ KPI panosu: D1/D7 tutma, bildirim açılma oranı, ilk hafta hedef tutma, dönüşüm
+
+## 22. Ölçülecek metrikler
+
+| Metrik | Neden | Kaynak |
+| --- | --- | --- |
+| D1 / D7 tutma | Ürünün gerçek sağlığı | oturum + `/v1/me` son görülme |
+| Bildirim açılma oranı | Metin/saat kalibrasyonu | OneSignal raporu + `kind` alanı |
+| Geri çağırma sonrası 24 saatte dönüş | Push'un işe yarayıp yaramadığı | `last_seen_at` farkı |
+| İlk hafta hedef tutma | Onboarding kalitesi | `daily_usage` |
+| Odak oturumu tamamlama | Kilitleme vaadi | `/v1/focus` |
+| Premium dönüşüm | İş modeli | `subscriptions` + mağaza |
+| Kilit ekranında durdurulma | Ürünün asıl etkisi | native modül olayları |
+
+---
+
 ## Sıradaki adımlar (öncelik sırası)
 
-0. **İstemci ekranlarını yeni API uçlarına bağlama** — limitler (`/v1/limits`), başarımlar (`/v1/achievements`), yarışmalar (`/v1/challenges`), ayarlar (`/v1/settings`). Uçlar canlı ve test edildi; eksik olan ekran bağlantısı.
-1. **Supabase bağlantısı (opsiyonel)** — `EXPO_PUBLIC_SUPABASE_URL` ve `EXPO_PUBLIC_SUPABASE_ANON_KEY` girilip `supabase/migrations/*.sql` uygulanınca kısmi olan 9 satır canlıya döner. Adımlar: [`docs/SUPABASE-KURULUM.md`](docs/SUPABASE-KURULUM.md).
-2. **Parola sıfırlama + hesap silme arayüzü** — kimlik doğrulamayı tamamlar (küçük iş, büyük eksik).
-3. **#7 kilitleme** — ürünün asıl vaadi; Android `AccessibilityService` ile başlanır, iOS `ManagedSettings`.
-4. **XP olaylarının bağlanması** — hedef kaçırma/odak/görev olayları `award_xp` RPC'sine bağlanır; istemci XP göndermez.
-5. **Sosyal tamamlama** — gelen istekler, arkadaş listesi, haftalık yarışma ekranı.
-6. **CI + E2E** — her push'ta `tsc` ve testler.
-7. **Premium satın alma** — mağaza hesapları hazır olduğunda RevenueCat + sunucu webhook.
+**P0 — bu hafta (yayına çıkmadan)**
+
+1. **Cloudflare gizli değişkenleri** — `ONESIGNAL_APP_ID` ve `ONESIGNAL_REST_API_KEY` yaz, `POST /v1/push/test` ile doğrula. Anahtar yoksa sunucu push'u atlanır; yerel plan çalışır.
+2. **Migration 0008** — `last_seen_at`, `last_push_at` sütunları; ardından cron'un ilk çalışmasını izle.
+3. **Yeni native build** — bildirim dokunma yönlendirmesi ve OneSignal click dinleyicisi JS'te; yine de `expo-notifications` sürümü ve kanal ayarları için build alınmalı.
+4. **Cihazda doğrulama listesi** — bildirim gelir, dokununca doğru ekran açılır, uygulama kapalıyken de açılır, 15 bildirim zamanlanır, misafir 7. günden sonra girişe gider.
+
+**P1 — iki hafta içinde**
+
+5. **Bildirim aksiyonları** — "1 saat ertele", "bugün sessiz" ve kategori bazlı hızlı git.
+6. **Sessiz saatler + hafta sonu farklı saat** — plan `targets.ts` içinde saf fonksiyonla üretilsin, test edilsin.
+7. **Uygulama içi gelen kutusu** — son 30 bildirim, okundu sayacı.
+8. **Bildirim analitiği** — `kind`/`route` alanlarıyla açılma oranı; PostHog yerine önce D1 tabanlı hafif sayaç.
+9. **Arkadaş ekranları** — gelen istekler, liste, silme; uçlar hazır.
+10. **Haftalık özet e-postası** — OneSignal Email şablonu + tercih anahtarı.
+
+**P2 — bir ay içinde**
+
+11. **Kilitleme yürütmesi (Android)** — AccessibilityService ile gerçek engelleme; cihazda uçtan uca.
+12. **iOS Screen Time** — Apple yetkisi, `DeviceActivity` raporu, `ManagedSettings` kalkanı.
+13. **Paylaşılabilir haftalık kart + davet bağlantısı** — büyüme için en düşük maliyetli iki adım.
+14. **Üçüncü dil ve RTL** — sözlük eklendiğinde testler eksik anahtarı yakalar.
+15. **Sentry + uptime uyarısı + D1 yedekleme** — sessiz arıza riskini kaldır.
+
+**P3 — çeyrek hedefi**
+
+16. **Aile modu** — ebeveyn-çocuk eşleştirme, aile panosu, KVKK akışı.
+17. **Premium** — RevenueCat, yıllık ve aile planı, webhook ile sunucu yetkisi.
+18. **Widget + Wear OS** — kalan süre ve odak başlatma.
+19. **Öğretmen/sınıf modu** — okul kodu, sınıf panosu.
+20. **Mağaza yayını** — EAS Build, TestFlight/Play iç test, ASO.

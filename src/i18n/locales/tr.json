@@ -507,6 +507,16 @@
     "later": "Sonra hatırlat",
     "muteWeek": "7 gün boyunca gösterme",
     "hourBack": "Bir saat geri",
-    "hourForward": "Bir saat ileri"
+    "hourForward": "Bir saat ileri",
+    "frequent": "Daha sık geri çağırma",
+    "frequentHint": "İlk hafta her gün, bazı günler iki kez nazik hatırlatma",
+    "tapHint": "Bildirime dokunduğunda ilgili ekran açılır.",
+    "test": "Sunucu push testi",
+    "testHint": "Push anahtarlarının canlıda çalıştığını doğrular. Bildirim birkaç saniye içinde gelir; dokununca bu ekran açılır.",
+    "testSend": "Test bildirimi gönder",
+    "testSent": "Test bildirimi gönderildi. Birkaç saniye içinde gelmezse cihaz izinlerini kontrol et.",
+    "testFailed": "Test bildirimi gönderilemedi. Sunucu anahtarları veya cihaz kaydı eksik olabilir.",
+    "testNeedsSignIn": "Test için hesabına giriş yapmış olman gerekiyor.",
+    "testSentBadge": "Gönderildi"
   }
 }

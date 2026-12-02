@@ -18,6 +18,7 @@ import { NotificationNudge } from '@/features/notifications/NotificationNudge';
 import { AnimatedSplash } from '@/features/splash/AnimatedSplash';
 import { syncNotificationPlan } from '@/features/notifications/plan';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
+import { attachNotificationRouter } from '@/features/notifications/tap';
 import { setShakePeekEnabled, startGuardian } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
 
@@ -60,13 +61,17 @@ export default function RootLayout() {
   const shakePeekEnabled = useSettingsStore((s) => s.shakePeekEnabled);
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
   const reviveNudges = useSettingsStore((s) => s.reviveNudges);
+  const frequentRevive = useSettingsStore((s) => s.frequentRevive);
   const reminderEnabled = useSettingsStore((s) => s.reminderEnabled);
   const reminderHour = useSettingsStore((s) => s.reminderHour);
   const reminderMinute = useSettingsStore((s) => s.reminderMinute);
   const session = useSession();
 
+  // OneSignal'ı başlat ve bildirim dokunmalarını yönlendiriciye bağla.
+  // Uygulama kapalıyken gelen bildirim, açılışta ilgili ekrana götürür.
   useEffect(() => {
     initOneSignal();
+    return attachNotificationRouter();
   }, []);
 
   useEffect(() => {
@@ -93,8 +98,18 @@ export default function RootLayout() {
       minute: reminderMinute,
       daily: notificationsEnabled && reminderEnabled,
       revive: notificationsEnabled && reviveNudges,
+      frequentRevive,
     });
-  }, [language, notificationsEnabled, reminderEnabled, reminderHour, reminderMinute, reviveNudges, signedInUserId]);
+  }, [
+    frequentRevive,
+    language,
+    notificationsEnabled,
+    reminderEnabled,
+    reminderHour,
+    reminderMinute,
+    reviveNudges,
+    signedInUserId,
+  ]);
 
   // Türkçe büyük harf dönüşümü doğru çalışsın diye belge dili senkronlanır.
   useEffect(() => {

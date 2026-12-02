@@ -4,6 +4,7 @@ import type { Language } from '@/store/useSettingsStore';
 
 import { reviveCopy, weeklyCopy, type NotificationPersona } from './copy';
 import { REMINDER_ID } from './reminderTime';
+import { NOTIFICATION_TARGETS, reviveSlots, weeklyTarget } from './targets';
 
 /**
  * Bildirim planı.
@@ -31,6 +32,8 @@ export type PlanOptions = {
   daily: boolean;
   /** Uzun süre girilmeyince geri çağıran bildirimler. */
   revive: boolean;
+  /** Geri çağırmalar daha sık mı (1–7. günler + 10/14/21/30, bazı günler çift). */
+  frequentRevive?: boolean;
 };
 
 export type PlanResult =
@@ -161,7 +164,17 @@ export async function syncNotificationPlan(options: PlanOptions): Promise<PlanRe
         const copy = week[index] ?? week[0]!;
         await module.scheduleNotificationAsync({
           identifier: `${PLAN_PREFIX}daily-${weekday}`,
-          content: { title: copy.title, body: copy.body, sound: false },
+          content: {
+            title: copy.title,
+            body: copy.body,
+            sound: false,
+            // Dokununca günün konusuna uygun ekran açılır.
+            data: {
+              route: NOTIFICATION_TARGETS[weeklyTarget(index)],
+              kind: 'daily',
+              day: String(weekday),
+            },
+          },
           trigger: {
             type: module.SchedulableTriggerInputTypes.WEEKLY,
             weekday,
@@ -176,16 +189,28 @@ export async function syncNotificationPlan(options: PlanOptions): Promise<PlanRe
 
     if (options.revive) {
       const copy = reviveCopy(options.persona, options.language);
-      const offsets = [2, 4, 7, 10];
-      for (const [i, offset] of offsets.entries()) {
+      const slots = reviveSlots(hour, minute, options.frequentRevive !== false);
+      for (const slot of slots) {
         const date = new Date();
-        date.setDate(date.getDate() + offset);
-        date.setHours(hour, minute, 0, 0);
+        date.setDate(date.getDate() + slot.offsetDays);
+        date.setHours(slot.hour, slot.minute, 0, 0);
         if (date.getTime() <= Date.now()) continue;
-        const message = copy[i % copy.length] ?? copy[0]!;
+        const message = copy[slot.copyIndex % copy.length] ?? copy[0]!;
+        // Misafiri ileride doğrudan hesap açmaya davet et; üyeyi ana ekrana götür.
+        const target =
+          options.persona === 'guest' && slot.offsetDays >= 7 ? 'signin' : 'home';
         await module.scheduleNotificationAsync({
-          identifier: `${PLAN_PREFIX}revive-${offset}`,
-          content: { title: message.title, body: message.body, sound: false },
+          identifier: `${PLAN_PREFIX}revive-${slot.offsetDays}${slot.second ? '-b' : ''}`,
+          content: {
+            title: message.title,
+            body: message.body,
+            sound: false,
+            data: {
+              route: NOTIFICATION_TARGETS[target],
+              kind: 'revive',
+              day: String(slot.offsetDays),
+            },
+          },
           trigger: {
             type: module.SchedulableTriggerInputTypes.DATE,
             date,

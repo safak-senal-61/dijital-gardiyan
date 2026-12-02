@@ -54,10 +54,49 @@ Kod `workers/api/` altındadır; harici paket bağımlılığı yoktur (Web Cryp
 | GET | `/v1/me/export` | Kullanıcının tüm verisi tek JSON'da |
 | GET | `/v1/tasks` | Bu haftanın 5 görevi: ilerleme ve tamamlanma sunucudaki odak oturumları + hedef günlerinden |
 | GET | `/v1/summary/weekly?week` | Haftalık özet (gün sayısı, hedef günleri, puan); cron kaydı varsa `sealedByCron: true` |
+| GET | `/v1/push/status` | Push yapılandırması (anahtarlar gizli, yalnızca var/yok), son görülme ve son push zamanı |
+| POST | `/v1/push/test` | Oturum sahibine test push'u gönderir; anahtar yoksa 503 |
 | GET | `/v1/healthz` | Sağlık + D1 kontrolü |
 
 Yanıtlar JSON'dur; hatalar `{ "error": "kod", "message": "açıklama" }` biçiminde
 döner. Tüm korumalı uç noktalar `Authorization: Bearer <jwt>` ister.
+
+## Push bildirimleri (OneSignal)
+
+Sunucudan gönderilen bildirimler OneSignal REST API v2 ile çalışır. Anahtarlar
+koda gömülmez, yalnızca Worker gizli değişkenlerinden okunur:
+
+```bash
+# OneSignal paneli → Settings → Keys & IDs
+npx wrangler secret put ONESIGNAL_APP_ID --config workers/api/wrangler.toml
+npx wrangler secret put ONESIGNAL_REST_API_KEY --config workers/api/wrangler.toml
+```
+
+Anahtar yoksa Worker **sessizce atlar**: `sendOneSignalPush` `{ ok: false, skipped: true }`
+döner, yerel bildirimler etkilenmez. `GET /v1/push/status` hangi anahtarın eksik
+olduğunu söyler (`appIdSet`, `restKeySet`).
+
+### Geri çağırma işi
+
+| Alan | Değer |
+| --- | --- |
+| Cron | `15 15 * * *` (18:15 İstanbul) + pazartesi haftalık özet `0 6 * * 1` |
+| Hedef | Son 2 gündür görünmeyen, son 2 gündür push almamış kullanıcılar |
+| "Son görülme" | `daily_usage.updated_at` (en yeni kayıt); hiç yoksa `users.created_at` |
+| Sıklık sınırı | Kullanıcı başına 48 saatte bir (`push_log` tablosu, ilk çalışmada `CREATE TABLE IF NOT EXISTS` ile kurulur) |
+| Gruplar | 2–3 gün `short`, 4–6 gün `medium`, 7+ gün `long` — her gruba ayrı metin |
+| Üst sınır | Tek çalışmada 500 kullanıcı |
+
+Push gövdesi `data.route` taşır (`home`, `usage`, `goal`, `reports`,
+`notifications`). İstemci bu değeri beyaz listeye karşı doğrular
+(`src/features/notifications/targets.ts`); tanınmayan hedef yönlendirilmez.
+
+### Yerel bildirim planı
+
+Cihazda zamanlanan plan sunucudan bağımsızdır: haftanın 7 günü farklı metin,
+"daha sık" modunda 1–7. günler + 10/14/21/30. gün ve 2/5/10/21. günlerde ikinci
+hatırlatma (toplam 15 bildirim). Her bildirim hedef ekranını `data.route` ile
+taşır, böylece dokunulduğunda doğrudan ilgili sayfa açılır.
 
 ## Kurulum
 

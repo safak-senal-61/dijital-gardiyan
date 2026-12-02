@@ -22,7 +22,9 @@ import {
   generateSixDigitCode,
   hashAuthCode,
   sendOneSignalEmail,
+  sendOneSignalPush,
 } from './lib/onesignal';
+import { lastPushAt, lastSeenAt, runRecallJob } from './lib/push';
 import { completedTaskCount, taskProgress, type TaskMetrics } from './lib/tasks';
 import {
   earnedWeeklyGoal,
@@ -43,6 +45,8 @@ import {
 import type { D1Database, Env, ExecutionContext, UsageRow, UserRow } from './types';
 
 const DAY_SECONDS = 86_400;
+/** Sunucudan geri çağırma push'ları: her gün 15:15 UTC (18:15 İstanbul). */
+const RECALL_CRON = '15 15 * * *';
 const MAX_LOOKBACK_DAYS = 120;
 
 class HttpError extends Error {
@@ -1093,6 +1097,51 @@ const normalizePrefs = (raw: unknown, field: string): string => {
   return JSON.stringify(clean);
 };
 
+/* ------------------------------------------------------------------ */
+/* Push bildirimleri                                                  */
+/* ------------------------------------------------------------------ */
+
+async function pushStatus(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const [seenAt, pushedAt] = await Promise.all([lastSeenAt(env, user.id), lastPushAt(env, user.id)]);
+  return json({
+    configured: Boolean(env.ONESIGNAL_APP_ID?.trim() && env.ONESIGNAL_REST_API_KEY?.trim()),
+    appIdSet: Boolean(env.ONESIGNAL_APP_ID?.trim()),
+    restKeySet: Boolean(env.ONESIGNAL_REST_API_KEY?.trim()),
+    lastSeenAt: seenAt,
+    lastPushAt: pushedAt,
+    dailyRecallHourUtc: 15,
+  });
+}
+
+/** Kendine test push'u gönderir; kurulumun çalıştığını doğrular. */
+async function pushTest(request: Request, env: Env): Promise<Response> {
+  const { user } = await requireAuth(request, env);
+  const configured = Boolean(env.ONESIGNAL_APP_ID?.trim() && env.ONESIGNAL_REST_API_KEY?.trim());
+  if (!configured) {
+    return json(
+      {
+        ok: false,
+        configured: false,
+        message: 'ONESIGNAL_APP_ID veya ONESIGNAL_REST_API_KEY tanımlı değil.',
+      },
+      503,
+    );
+  }
+
+  const result = await sendOneSignalPush(env, {
+    externalUserIds: [user.id],
+    title: 'Test bildirimi',
+    body: 'Bildirimler çalışıyor. Dokununca Bildirimler ekranı açılır.',
+    data: { route: 'notifications', kind: 'test' },
+  });
+
+  return json(
+    { ok: result.ok, configured: true, status: result.status ?? null },
+    result.ok ? 200 : 502,
+  );
+}
+
 async function getSettings(request: Request, env: Env): Promise<Response> {
   const { user } = await requireAuth(request, env);
   const row = await env.DB.prepare(
@@ -1942,6 +1991,10 @@ export default {
           return withCors(await exportMyData(request, env));
         case 'GET /v1/apps/lookup':
           return withCors(await lookupApp(request, env));
+        case 'GET /v1/push/status':
+          return withCors(await pushStatus(request, env));
+        case 'POST /v1/push/test':
+          return withCors(await pushTest(request, env));
         case 'GET /v1/entitlement':
           return withCors(await entitlement(request, env));
         case 'GET /v1/settings':
@@ -1990,6 +2043,11 @@ export default {
    * `xp_ledger` üzerindeki benzersiz indeks sayesinde tekrar yazılmaz.
    */
   async scheduled(_controller: unknown, env: Env, ctx: ExecutionContext): Promise<void> {
+    const cron = (_controller as { cron?: string } | null)?.cron ?? '';
+    if (cron === RECALL_CRON) {
+      ctx.waitUntil(runRecallJob(env));
+      return;
+    }
     const today = todayIso();
     const weekStart = previousWeekStart(weekStartOf(today));
     ctx.waitUntil(runWeeklyJob(env, weekStart, today));

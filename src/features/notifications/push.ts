@@ -18,6 +18,14 @@ function loadOneSignal(): OneSignalModule['OneSignal'] | null {
   }
 }
 
+/** OneSignal örneği (varsa). Dokunma dinleyicisi bu erişimi kullanır. */
+export function getOneSignal(): OneSignalModule['OneSignal'] | null {
+  const os = loadOneSignal();
+  if (!os) return null;
+  if (!initialized) initOneSignal();
+  return os;
+}
+
 /**
  * OneSignal SDK'sını uygulama açılışında bir kez başlatır.
  * Ayrıca `expo-notifications` ön plan bildirim gösterimini ayarlar.

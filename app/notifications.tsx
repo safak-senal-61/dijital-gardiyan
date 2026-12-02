@@ -8,6 +8,8 @@ import { ListRow } from '@/components/layout/Bits';
 import { Reveal } from '@/components/layout/Reveal';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { goToSignIn } from '@/features/auth/useRequireAuth';
+import { isApiConfigured } from '@/lib/env';
+import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/features/cloud/useSession';
 import {
   getPermissionState,
@@ -37,11 +39,15 @@ export default function NotificationsScreen() {
     setReminder,
     reviveNudges,
     setReviveNudges,
+    frequentRevive,
+    setFrequentRevive,
   } = useSettingsStore();
 
   const [permission, setPermission] = useState<PermissionState | null>(null);
   const [busy, setBusy] = useState(false);
   const [planCount, setPlanCount] = useState<number | null>(null);
+  const [testState, setTestState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [testMessage, setTestMessage] = useState<string | null>(null);
 
   const refreshPermission = useCallback(async () => {
     setPermission(await getPermissionState());
@@ -64,6 +70,7 @@ export default function NotificationsScreen() {
       minute: reminderMinute,
       daily: notificationsEnabled && reminderEnabled,
       revive: notificationsEnabled && reviveNudges,
+      frequentRevive,
     }).then((result) => {
       if (!alive) return;
       setPlanCount(result.status === 'scheduled' ? result.count : 0);
@@ -72,6 +79,7 @@ export default function NotificationsScreen() {
       alive = false;
     };
   }, [
+    frequentRevive,
     language,
     notificationsEnabled,
     permission,
@@ -101,6 +109,28 @@ export default function NotificationsScreen() {
     if (permission === 'unsupported') return { label: t('notify.statusUnsupported'), tone: 'plain' as const };
     return { label: t('notify.statusAskable'), tone: 'butter' as const };
   })();
+
+  const sendTestPush = async () => {
+    if (session.status !== 'signed_in' || !session.accessToken || !isApiConfigured) {
+      setTestState('error');
+      setTestMessage(t('notify.testNeedsSignIn'));
+      return;
+    }
+    setTestState('sending');
+    setTestMessage(null);
+    try {
+      const result = await api.pushTest(session.accessToken);
+      setTestState(result.ok ? 'sent' : 'error');
+      setTestMessage(result.ok ? t('notify.testSent') : t('notify.testFailed'));
+    } catch (error) {
+      setTestState('error');
+      setTestMessage(
+        error instanceof ApiError && error.code === 'not_configured'
+          ? t('notify.testNeedsSignIn')
+          : t('notify.testFailed'),
+      );
+    }
+  };
 
   const shiftHour = (delta: number) => {
     const next = (reminderHour + delta + 24) % 24;
@@ -220,12 +250,51 @@ export default function NotificationsScreen() {
         />
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow
+          icon="sparkle"
+          title={t('notify.frequent')}
+          subtitle={t('notify.frequentHint')}
+          right={
+            <SketchSwitch
+              value={frequentRevive && reviveNudges && notificationsEnabled}
+              onChange={setFrequentRevive}
+              label={t('notify.frequent')}
+            />
+          }
+        />
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow
           icon="shield"
           title={t('notify.systemSettings')}
           subtitle={t('notify.systemSettingsHint')}
           onPress={() => void openSystemNotificationSettings()}
         />
       </SketchCard>
+
+      {signedIn && permission === 'granted' ? (
+        <SketchCard tone="plain" seed={231} padding={14} style={{ marginTop: 12 }}>
+          <View style={styles.headRow}>
+            <Text style={[design.type.label, { color: design.colors.inkSoft }]}>{t('notify.test')}</Text>
+            {testState === 'sent' ? <SketchBadge label={t('notify.testSentBadge')} tone="mint" dot /> : null}
+          </View>
+          <Text style={[design.type.body, { color: design.colors.inkSoft, marginTop: 6, fontSize: 14, lineHeight: 19 }]}>
+            {t('notify.testHint')}
+          </Text>
+          <SketchButton
+            label={t('notify.testSend')}
+            icon="bell"
+            size="sm"
+            fullWidth
+            disabled={testState === 'sending'}
+            style={{ marginTop: 10 }}
+            onPress={() => void sendTestPush()}
+          />
+          {testMessage ? (
+            <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 8 }]}>
+              {testMessage}
+            </Text>
+          ) : null}
+        </SketchCard>
+      ) : null}
 
       <Reveal delay={80}>
         <SketchCard tone={signedIn ? 'sky' : 'lavender'} seed={227} padding={16} style={{ marginTop: 16 }}>

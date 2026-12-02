@@ -35,6 +35,8 @@ type SettingsState = {
   notificationsEnabled: boolean;
   /** Uzun süre girilmeyince geri çağıran bildirimler. */
   reviveNudges: boolean;
+  /** Geri çağırmalar daha sık (günlük ilk hafta + çift hatırlatma). */
+  frequentRevive: boolean;
   setOnboarded: (value: boolean) => void;
   setTheme: (theme: ThemeName) => void;
   setLanguage: (language: Language) => void;
@@ -46,6 +48,7 @@ type SettingsState = {
   setMotion: (motion: MotionLevel) => void;
   setNotificationsEnabled: (value: boolean) => void;
   setReviveNudges: (value: boolean) => void;
+  setFrequentRevive: (value: boolean) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -64,6 +67,7 @@ export const useSettingsStore = create<SettingsState>()(
       motion: 'full',
       notificationsEnabled: true,
       reviveNudges: true,
+      frequentRevive: true,
       setOnboarded: (hasOnboarded) => set({ hasOnboarded }),
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
@@ -80,6 +84,7 @@ export const useSettingsStore = create<SettingsState>()(
       setMotion: (motion) => set({ motion }),
       setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
       setReviveNudges: (reviveNudges) => set({ reviveNudges }),
+      setFrequentRevive: (frequentRevive) => set({ frequentRevive }),
     }),
     {
       name: 'gardiyan-settings-v1',
@@ -98,6 +103,7 @@ export const useSettingsStore = create<SettingsState>()(
         motion,
         notificationsEnabled,
         reviveNudges,
+        frequentRevive,
       }) => ({
         hasOnboarded,
         theme,
@@ -112,6 +118,7 @@ export const useSettingsStore = create<SettingsState>()(
         motion,
         notificationsEnabled,
         reviveNudges,
+        frequentRevive,
       }),
     },
   ),
