@@ -6,6 +6,22 @@ Ekran süresini ölçen, uygulama kilitleyen, odak oturumları düzenleyen ve ar
 
 Bu depo **Faz 1 (Temel Altyapı)** durumundadır. Neyin gerçekten çalıştığı ve neyin henüz bağlanmadığı aşağıda açıkça listelenmiştir; çalışmayan hiçbir şey tamamlanmış gibi gösterilmez.
 
+## APK derleme (GitHub Actions)
+
+EAS hesabı ya da yerel Android SDK gerekmez. `.github/workflows/android-apk.yml`
+önce tip denetimi ve testleri çalıştırır, sonra Android projesini `expo prebuild`
+ile üretip `assembleRelease` ile APK'yı derler.
+
+- Elle: GitHub → Actions → **Android APK** → *Run workflow*
+- Etiketle: `git tag v0.1.0 && git push origin v0.1.0` (APK ayrıca Release'e eklenir)
+- Çıktı: çalıştırma sayfasındaki **dijital-gardiyan-apk** artefaktı (30 gün saklanır)
+- `versionCode` her derlemede çalıştırma numarasıyla artar, `versionName` `app.json`'dan gelir
+
+Gizli değer olarak `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` eklenirse APK kendi keystore'unla
+imzalanır; eklenmezse hata ayıklama anahtarıyla imzalanır ve yine kurulabilir
+(`scripts/android-signing.mjs`). Play Store'a yüklemeden önce gerçek keystore şart.
+
 ## Hızlı başlangıç
 
 ```bash
