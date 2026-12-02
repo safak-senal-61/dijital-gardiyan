@@ -17,6 +17,7 @@ import {
 import { ListRow } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsageSync } from '@/features/cloud/useUsageSync';
+import { goToSignIn, useRequireAuth } from '@/features/auth/useRequireAuth';
 import { cancelReminder, scheduleDailyReminder } from '@/features/notifications/reminders';
 import { clearApiSession, useSession } from '@/features/cloud/useSession';
 import { useFocusStore } from '@/features/focus/useFocusStore';
@@ -56,6 +57,7 @@ export default function ProfileScreen() {
   const xp = useXp();
   const entitlement = useEntitlement();
   const cloudSync = useUsageSync(usage.week);
+  const { signedIn } = useRequireAuth();
 
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const [reminderState, setReminderState] = useState<'idle' | 'busy' | 'denied' | 'unsupported' | 'error'>('idle');
@@ -84,6 +86,10 @@ export default function ProfileScreen() {
   };
 
   const handleExport = async () => {
+    if (!signedIn) {
+      goToSignIn();
+      return;
+    }
     if (session.status !== 'signed_in' || session.source !== 'api' || !session.accessToken) {
       setExportState('error');
       return;
@@ -100,6 +106,10 @@ export default function ProfileScreen() {
   };
 
   const confirmDelete = async () => {
+    if (!signedIn) {
+      goToSignIn();
+      return;
+    }
     if (session.status !== 'signed_in' || session.source !== 'api' || !session.accessToken) {
       setDeleteState('error');
       return;
@@ -178,6 +188,25 @@ export default function ProfileScreen() {
         </View>
       </SketchCard>
 
+      {!signedIn ? (
+        <SketchCard tone="butter" seed={157} padding={14} rotate={0.4} style={{ marginTop: 12 }}>
+          <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 18 }]}>
+            {t('guest.settingsTitle')}
+          </Text>
+          <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 2 }]}>
+            {t('guest.settingsBody')}
+          </Text>
+          <SketchButton
+            label={t('guest.signInCta')}
+            icon="user"
+            size="sm"
+            fullWidth
+            style={{ marginTop: 8 }}
+            onPress={goToSignIn}
+          />
+        </SketchCard>
+      ) : null}
+
       <View style={styles.statRow}>
         <MiniStat label={t('focus.completed')} value={`${focus.completedSessions}`} icon="check" tone="mint" />
         <MiniStat label={t('home.streak')} value={`${usage.streak}`} icon="flame" tone="butter" />
@@ -240,11 +269,13 @@ export default function ProfileScreen() {
           icon="share"
           title={t('profile.cloud')}
           subtitle={
-            cloudSync.pending > 0
-              ? `${cloudSync.message} · ${t('profile.cloudPending', { count: cloudSync.pending })}`
-              : cloudSync.message
+            !signedIn
+              ? t('guest.requiresAccount')
+              : cloudSync.pending > 0
+                ? `${cloudSync.message} · ${t('profile.cloudPending', { count: cloudSync.pending })}`
+                : cloudSync.message
           }
-          onPress={cloudSync.run}
+          onPress={signedIn ? cloudSync.run : goToSignIn}
         />
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow
@@ -257,16 +288,28 @@ export default function ProfileScreen() {
         <ListRow
           icon="shield"
           title={t('profile.exportData')}
-          subtitle={exportState === 'busy' ? t('common.loading') : exportState === 'done' ? t('profile.exportDone') : t('profile.exportHint')}
+          subtitle={
+            !signedIn
+              ? t('guest.requiresAccount')
+              : exportState === 'busy'
+                ? t('common.loading')
+                : exportState === 'done'
+                  ? t('profile.exportDone')
+                  : t('profile.exportHint')
+          }
           onPress={() => void handleExport()}
         />
-        <SketchDivider style={{ marginVertical: 4 }} />
-        <ListRow
-          icon="trash"
-          title={t('profile.deleteAccount')}
-          subtitle={deleteState === 'busy' ? t('common.loading') : deleteState === 'error' ? t('profile.deleteError') : t('profile.deleteHint')}
-          onPress={() => setDeleteOpen(true)}
-        />
+        {signedIn ? (
+          <>
+            <SketchDivider style={{ marginVertical: 4 }} />
+            <ListRow
+              icon="trash"
+              title={t('profile.deleteAccount')}
+              subtitle={deleteState === 'busy' ? t('common.loading') : deleteState === 'error' ? t('profile.deleteError') : t('profile.deleteHint')}
+              onPress={() => setDeleteOpen(true)}
+            />
+          </>
+        ) : null}
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow
           icon="bell"

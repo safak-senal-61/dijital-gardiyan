@@ -49,14 +49,14 @@ class ShakeDetector(
 
     val now = System.currentTimeMillis()
     if (now - lastShakeAtMs < COOLDOWN_MS) return
-    if (now - lastPeakAtMs < 80L) return // aynı sarsıntının ardışık örnekleri
+    if (now - lastPeakAtMs < 70L) return // aynı sarsıntının ardışık örnekleri
     if (peaks == 0 || now - firstPeakAtMs > WINDOW_MS) {
       peaks = 0
       firstPeakAtMs = now
     }
     peaks += 1
     lastPeakAtMs = now
-    if (peaks >= 3) {
+    if (peaks >= 2) {
       peaks = 0
       lastShakeAtMs = now
       onShake()
@@ -66,8 +66,9 @@ class ShakeDetector(
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
   companion object {
-    private const val PEAK_G = 1.8f
-    private const val WINDOW_MS = 900L
-    private const val COOLDOWN_MS = 1_500L
+    // Eşik 1.8g idi; birçok cihazda nazik sallamalar bunun altında kalıyordu.
+    private const val PEAK_G = 1.55f
+    private const val WINDOW_MS = 800L
+    private const val COOLDOWN_MS = 1_200L
   }
 }

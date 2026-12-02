@@ -20,7 +20,7 @@ object SocialStatsStore {
   private const val KEY_DATE = "stats_date"
   private const val KEY_SCROLLS_BY_PKG = "scrolls_by_pkg"
   private const val KEY_TRANSITIONS_BY_PKG = "transitions_by_pkg"
-  private const val SCROLL_DEBOUNCE_MS = 700L
+  private const val SCROLL_DEBOUNCE_MS = 450L
 
   val socialPackages: Map<String, String> = mapOf(
     "com.instagram.android" to "Instagram",

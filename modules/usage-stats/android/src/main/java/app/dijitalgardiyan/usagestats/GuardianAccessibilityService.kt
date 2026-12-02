@@ -147,26 +147,56 @@ class GuardianAccessibilityService : AccessibilityService() {
   private var scrollPkg: String? = null
   private var scrollAccumPx = 0
   private var lastIndexScrollAtMs = 0L
+  private var lastScrollEventAtMs = 0L
 
   /**
    * Yalnızca ekran açıkken, ön plandaki sosyal medya uygulamasında ve gerçek bir kaydırma
-   * olduğunda sayar: bir kaydırma = yaklaşık bir ekran boyu kayma ya da akıştaki öğe değişimi.
+   * olduğunda sayar.
+   *
+   * Eski sürüm yalnızca `scrollDeltaY >= 1200` birikimini sayıyordu; Reels/Shorts gibi
+   * tam ekran akışlarda Android çoğu zaman `scrollDeltaY = 0` gönderdiği için sayaç
+   * rastgele artıyordu. Artık üç sinyal birlikte değerlendiriliyor:
+   *  - piksel birikimi (delta raporlandığında),
+   *  - akıştaki öğe indeksi değişimi,
+   *  - delta hiç gelmediğinde jest başlangıcı (ardışık olaylar tek jest sayılır).
    */
   private fun countScroll(event: AccessibilityEvent, pkg: String) {
     if (!SocialStatsStore.isSocialApp(pkg)) return
     if (pkg != currentForegroundPkg || !isScreenOn()) return
-    if (scrollPkg != pkg) { scrollPkg = pkg; scrollAccumPx = 0 }
     val now = System.currentTimeMillis()
+    if (scrollPkg != pkg) {
+      scrollPkg = pkg
+      scrollAccumPx = 0
+      lastScrollEventAtMs = 0L
+    }
+    val gap = now - lastScrollEventAtMs
+    lastScrollEventAtMs = now
+
     val dy = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) Math.abs(event.scrollDeltaY) else 0
     val itemChanged = event.fromIndex >= 0 && event.toIndex >= 0 && event.fromIndex != event.toIndex
-    if (itemChanged && dy == 0 && now - lastIndexScrollAtMs > 900L) {
+
+    if (itemChanged && now - lastIndexScrollAtMs > 600L) {
       lastIndexScrollAtMs = now
+      scrollAccumPx = 0
       SocialStatsStore.recordScroll(this, pkg, now)
       return
     }
-    scrollAccumPx += dy
-    if (scrollAccumPx >= 1200) {
-      scrollAccumPx = 0
+
+    if (dy > 0) {
+      scrollAccumPx += dy
+      if (scrollAccumPx >= SCROLL_STEP_PX) {
+        scrollAccumPx = 0
+        SocialStatsStore.recordScroll(this, pkg, now)
+      } else if (gap > GESTURE_GAP_MS && scrollAccumPx >= MIN_SWIPE_PX) {
+        // Jest bitti: biriken mesafe gerçek bir kaydırmaysa say ve sıfırla.
+        scrollAccumPx = 0
+        SocialStatsStore.recordScroll(this, pkg, now)
+      }
+      return
+    }
+
+    // Delta raporlanmıyor: her yeni jest (olaylar arasında duraklama) bir kaydırma sayılır.
+    if (gap > GESTURE_GAP_MS) {
       SocialStatsStore.recordScroll(this, pkg, now)
     }
   }
@@ -226,10 +256,13 @@ class GuardianAccessibilityService : AccessibilityService() {
       putExtra(BlockOverlayActivity.EXTRA_END_MS, endMs)
     }
     runCatching { startActivity(overlayIntent) }
-    // Kilit ekranı açılamazsa (arka plan etkinlik kısıtı) yine de uygulamadan çıkar.
+    // Yalnızca kilit ekranı gerçekten açılamadıysa uygulamadan çıkar. Aksi halde
+    // kullanıcı kilit açıldığında Instagram'da kaldığı yerden devam edebilmeli.
     handler.postDelayed({
-      if (currentForegroundPkg == pkg) performGlobalAction(GLOBAL_ACTION_HOME)
-    }, 700L)
+      if (currentForegroundPkg == pkg && !BlockOverlayActivity.isVisible) {
+        performGlobalAction(GLOBAL_ACTION_HOME)
+      }
+    }, 1_400L)
   }
 
   private fun showPeekCard() {
@@ -303,8 +336,15 @@ class GuardianAccessibilityService : AccessibilityService() {
   }
 
   companion object {
+    private const val SCROLL_STEP_PX = 900
+    private const val MIN_SWIPE_PX = 140
+    private const val GESTURE_GAP_MS = 550L
+
     @Volatile
     private var instance: GuardianAccessibilityService? = null
+
+    /** Servis süreci canlı mı? İzin sorgusu için en güvenilir işaret. */
+    fun isRunning(): Boolean = instance != null
 
     fun refreshShakeState() {
       instance?.syncShakeState()

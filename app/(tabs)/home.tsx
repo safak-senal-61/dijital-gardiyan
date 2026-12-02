@@ -17,6 +17,7 @@ import {
 } from '@/components/hand-drawn';
 import { EmptyState, IconButton, LinkAction } from '@/components/layout/Bits';
 import { AppUsageGrid } from '@/features/apps/AppUsageGrid';
+import { GuestBanner } from '@/features/auth/GuestBanner';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { totalSeconds, topApps } from '@/features/usage/analytics';
 import { useUsage } from '@/features/usage/useUsage';
@@ -70,6 +71,8 @@ export default function HomeScreen() {
         </View>
         <IconButton name="bell" label={t('profile.notifications')} onPress={() => {}} badge tone="butter" />
       </View>
+
+      <GuestBanner />
 
       {/* Bugünün özeti */}
       <SketchCard tone="butter" seed={17} padding={16} rotate={-0.6} tape style={{ marginTop: 18 }} hatch>

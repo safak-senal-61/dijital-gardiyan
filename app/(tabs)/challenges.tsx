@@ -9,6 +9,8 @@ import { formatDateInput } from '@/lib/inputMasks';
 import { EmptyState, LinkAction } from '@/components/layout/Bits';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { useUsage } from '@/features/usage/useUsage';
+import { GuestBanner } from '@/features/auth/GuestBanner';
+import { goToSignIn, useRequireAuth } from '@/features/auth/useRequireAuth';
 import {
   createChallenge,
   fetchChallengeDetail,
@@ -31,6 +33,7 @@ export default function ChallengesScreen() {
   const design = useDesign();
   const { t } = useTranslation();
   const usage = useUsage();
+  const { signedIn, requireAuth } = useRequireAuth();
   const leaderboard = useLeaderboard();
   const board = leaderboard.data;
 
@@ -66,6 +69,10 @@ export default function ChallengesScreen() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['challenges'] });
 
   const submitChallenge = async () => {
+    if (!signedIn) {
+      goToSignIn();
+      return;
+    }
     if (title.trim().length < 3) {
       setMessage(t('challenges.needTitle'));
       return;
@@ -95,6 +102,10 @@ export default function ChallengesScreen() {
   };
 
   const toggleJoin = async (challenge: ChallengeSummary) => {
+    if (!signedIn) {
+      goToSignIn();
+      return;
+    }
     setMessage(null);
     const result = challenge.joined ? await leaveChallenge(challenge.id) : await joinChallenge(challenge.id);
     if (result.status === 'ok') {
@@ -107,6 +118,10 @@ export default function ChallengesScreen() {
   };
 
   const runFriendAction = async (username: string, action: 'accept' | 'remove') => {
+    if (!signedIn) {
+      goToSignIn();
+      return;
+    }
     setFriendAction(username);
     setMessage(null);
     const result = action === 'accept' ? await acceptRequest(username) : await removeFriend(username);
@@ -132,6 +147,10 @@ export default function ChallengesScreen() {
   };
 
   const runFriendSearch = async (value: string) => {
+    if (!signedIn) {
+      goToSignIn();
+      return;
+    }
     setFriendQuery(value);
     setFriendMessage(null);
     if (value.trim().length < 2) {
@@ -151,6 +170,10 @@ export default function ChallengesScreen() {
   };
 
   const requestFriend = async (hit: ProfileHit) => {
+    if (!signedIn) {
+      goToSignIn();
+      return;
+    }
     const result = await sendFriendRequest({ userId: hit.userId, username: hit.username });
     if (result.status === 'sent') {
       setSentTo((prev) => [...prev, hit.userId]);
@@ -174,6 +197,8 @@ export default function ChallengesScreen() {
       <Text style={[design.type.body, { color: design.colors.inkSoft, marginTop: -6 }]}>
         {t('challenges.subtitle')}
       </Text>
+
+      <GuestBanner />
 
       <SketchCard tone="butter" seed={181} padding={16} rotate={0.6} tape style={{ marginTop: 16 }} hatch>
         <View style={styles.rowBetween}>
@@ -238,13 +263,18 @@ export default function ChallengesScreen() {
         )}
 
         <View style={styles.buttonRow}>
-          <SketchButton label={t('challenges.create')} icon="plus" size="sm" onPress={() => setCreateOpen(true)} />
+          <SketchButton
+            label={t('challenges.create')}
+            icon="plus"
+            size="sm"
+            onPress={() => requireAuth(() => setCreateOpen(true))}
+          />
           <SketchButton
             label={t('challenges.invite')}
             icon="users"
             size="sm"
             variant="outline"
-            onPress={() => setFriendOpen(true)}
+            onPress={() => requireAuth(() => setFriendOpen(true))}
           />
         </View>
         {message ? (
@@ -309,10 +339,24 @@ export default function ChallengesScreen() {
               </Text>
             </View>
           </View>
+          {!signedIn ? (
+            <SketchButton
+              label={t('guest.signInCta')}
+              icon="user"
+              size="sm"
+              fullWidth
+              style={{ marginTop: 8 }}
+              onPress={goToSignIn}
+            />
+          ) : null}
         </SketchCard>
       )}
 
-      <SectionTitle action={<LinkAction label={t('challenges.addFriend')} onPress={() => setFriendOpen(true)} />}>
+      <SectionTitle
+        action={
+          <LinkAction label={t('challenges.addFriend')} onPress={() => requireAuth(() => setFriendOpen(true))} />
+        }
+      >
         {t('challenges.friends')}
       </SectionTitle>
       <SketchCard tone="plain" padding={14} seed={251}>

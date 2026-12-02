@@ -16,8 +16,10 @@ export default function PermissionsScreen() {
   const setOnboarded = useSettingsStore((s) => s.setOnboarded);
   const [busy, setBusy] = useState(false);
 
-  const [usageGranted, setUsageGranted] = useState(false);
-  const [blockingGranted, setBlockingGranted] = useState(false);
+  // `null` = henüz bilinmiyor. İzin yokmuş gibi gösterip sonradan "Verildi"ye
+  // dönmek yerine kısa bir "kontrol ediliyor" durumu gösterilir.
+  const [usageGranted, setUsageGranted] = useState<boolean | null>(null);
+  const [blockingGranted, setBlockingGranted] = useState<boolean | null>(null);
 
   const finish = () => {
     setOnboarded(true);
@@ -25,25 +27,30 @@ export default function PermissionsScreen() {
   };
 
   const refreshStatus = async () => {
-    const usage = await getPermissionStatus();
+    const usage = await getPermissionStatus().catch(() => 'unavailable' as const);
+    const blocking =
+      Platform.OS === 'android'
+        ? await getBlockingPermissionStatus().catch(() => 'unavailable' as const)
+        : 'unavailable' as const;
     setUsageGranted(usage === 'granted');
+    setBlockingGranted(blocking === 'granted');
     if (usage === 'granted' && Platform.OS === 'android') {
       // İzin ayarlardan verildi: doğrudan ana ekrana geç.
       finish();
-      return;
     }
-    if (Platform.OS === 'android') setBlockingGranted((await getBlockingPermissionStatus()) === 'granted');
   };
 
   // İzin zaten verilmişse bu ekranı hiç gösterme; ayarlardan dönünce de durumu tazele.
   useEffect(() => {
     void (async () => {
-      const usage = await getPermissionStatus();
-      if (usage === 'granted') {
-        setUsageGranted(true);
-        if (Platform.OS === 'android') setBlockingGranted((await getBlockingPermissionStatus()) === 'granted');
-        if (useSettingsStore.getState().hasOnboarded) router.replace('/home');
-      }
+      const usage = await getPermissionStatus().catch(() => 'unavailable' as const);
+      const blocking =
+        Platform.OS === 'android'
+          ? await getBlockingPermissionStatus().catch(() => 'unavailable' as const)
+          : 'unavailable' as const;
+      setUsageGranted(usage === 'granted');
+      setBlockingGranted(blocking === 'granted');
+      if (usage === 'granted' && useSettingsStore.getState().hasOnboarded) router.replace('/home');
     })();
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') void refreshStatus();
@@ -111,7 +118,9 @@ export default function PermissionsScreen() {
       </Text>
 
       <View style={{ marginTop: 18, gap: 8 }}>
-        {usageGranted ? (
+        {usageGranted === null ? (
+          <SketchButton label={t('common.loading')} onPress={() => {}} loading size="lg" fullWidth icon="shield" />
+        ) : usageGranted ? (
           <SketchButton label={t('common.continue')} onPress={finish} size="lg" fullWidth icon="shield" />
         ) : (
           <SketchButton
@@ -123,7 +132,7 @@ export default function PermissionsScreen() {
             icon="lock"
           />
         )}
-        {Platform.OS === 'android' && !blockingGranted ? (
+        {Platform.OS === 'android' && blockingGranted === false ? (
           <SketchButton
             label="Uygulama Kilidi İzni (Erişilebilirlik)"
             variant="outline"
@@ -136,7 +145,7 @@ export default function PermissionsScreen() {
         {Platform.OS === 'android' ? (
           <SketchButton label="Arka planda çalışma izni" variant="outline" size="lg" fullWidth icon="gear" onPress={() => void requestBackgroundPermission()} />
         ) : null}
-        {usageGranted ? null : <SketchButton label={t('onboarding.allowLater')} variant="ghost" onPress={finish} />}
+        {usageGranted === true ? null : <SketchButton label={t('onboarding.allowLater')} variant="ghost" onPress={finish} />}
       </View>
     </Screen>
   );

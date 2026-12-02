@@ -441,8 +441,31 @@
     "background": "Arka planda çalışma",
     "backgroundHint": "Pil kısıtlamasını kaldırır; kilit ve kart güvenilir çalışır.",
     "granted": "Verildi",
+    "checking": "Kontrol ediliyor",
     "grant": "İzin ver",
     "restricted": "Ayar gri ve basılmıyor mu? Uygulama bilgisini aç",
     "restrictedHint": "Uygulama bilgisi > ⋮ > Kısıtlanmış ayarlara izin ver, sonra geri dön."
+  },
+  "guest": {
+    "banner1Title": "İlerlemeni kaydet",
+    "banner1Body": "Giriş yap; serin, odak sürelerin ve limitlerin cihaz değişse de seninle gelsin.",
+    "banner2Title": "Arkadaşlarınla yarış",
+    "banner2Body": "Sıralamaya katılmak ve arkadaş eklemek için bir hesabın olmalı.",
+    "banner3Title": "Raporların her cihazda",
+    "banner3Body": "Giriş yapınca haftalık özetin yedeklenir ve tüm cihazlarında görünür.",
+    "freeBadge": "Ücretsiz hesap",
+    "cta": "Giriş yap",
+    "dismiss": "Şeridi kapat",
+    "promptTitle": "Hesabın yok mu?",
+    "promptBody": "Misafir olarak devam edebilirsin; ama ilerlemeni kaydetmek, arkadaş eklemek ve yarışmalara katılmak için giriş yapman gerekir.",
+    "perk1": "Seri, odak süreleri ve limitler bulutta yedeklenir.",
+    "perk2": "Arkadaş ekleyip sıralamada yarışabilirsin.",
+    "perk3": "Yarışmalara katılıp rozet kazanabilirsin.",
+    "snooze": "3 gün sonra hatırlat",
+    "settingsTitle": "Misafir modundasın",
+    "settingsBody": "Aşağıdaki ayarlar cihazında çalışır. Bulut yedekleme, arkadaşlar, yarışmalar ve veri indirme için giriş yap.",
+    "requiresAccount": "Bu özellik için giriş gerekli",
+    "signInToUse": "Giriş yap ve kullan",
+    "signInCta": "Giriş yap / Hesap oluştur"
   }
 }

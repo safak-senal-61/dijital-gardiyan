@@ -441,8 +441,31 @@
     "background": "Run in background",
     "backgroundHint": "Removes battery restriction so locks and the card work reliably.",
     "granted": "Granted",
+    "checking": "Checking",
     "grant": "Allow",
     "restricted": "Setting greyed out? Open app info",
     "restrictedHint": "App info > ⋮ > Allow restricted settings, then come back."
+  },
+  "guest": {
+    "banner1Title": "Save your progress",
+    "banner1Body": "Sign in so your streak, focus time and limits follow you to any device.",
+    "banner2Title": "Compete with friends",
+    "banner2Body": "You need an account to join the leaderboard and add friends.",
+    "banner3Title": "Reports on every device",
+    "banner3Body": "Sign in to back up your weekly summary and see it everywhere.",
+    "freeBadge": "Free account",
+    "cta": "Sign in",
+    "dismiss": "Dismiss banner",
+    "promptTitle": "No account yet?",
+    "promptBody": "You can keep using the app as a guest, but signing in is needed to save your progress, add friends and join challenges.",
+    "perk1": "Streak, focus time and limits are backed up to the cloud.",
+    "perk2": "Add friends and climb the leaderboard.",
+    "perk3": "Join challenges and earn badges.",
+    "snooze": "Remind me in 3 days",
+    "settingsTitle": "You are a guest",
+    "settingsBody": "These settings work on this device. Sign in for cloud backup, friends, challenges and data export.",
+    "requiresAccount": "Sign in required for this feature",
+    "signInToUse": "Sign in to use",
+    "signInCta": "Sign in / Create account"
   }
 }

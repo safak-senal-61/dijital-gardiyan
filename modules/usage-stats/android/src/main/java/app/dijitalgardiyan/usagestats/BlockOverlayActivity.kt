@@ -19,6 +19,21 @@ import android.widget.TextView
  */
 class BlockOverlayActivity : Activity() {
 
+  override fun onResume() {
+    super.onResume()
+    isVisible = true
+  }
+
+  override fun onPause() {
+    isVisible = false
+    super.onPause()
+  }
+
+  override fun onDestroy() {
+    isVisible = false
+    super.onDestroy()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     renderContent(intent)
@@ -94,6 +109,11 @@ class BlockOverlayActivity : Activity() {
     root.addView(body)
 
     val endMs = intent.getLongExtra(EXTRA_END_MS, 0L)
+    // Kilit bu ekran açılırken dolmuşsa hiç gösterme; kullanıcı uygulamasında kalsın.
+    if (endMs in 1L..System.currentTimeMillis()) {
+      finish()
+      return
+    }
     if (endMs > System.currentTimeMillis()) {
       val countdown = TextView(this).apply {
         textSize = 30f
@@ -105,7 +125,12 @@ class BlockOverlayActivity : Activity() {
       val tickRunnable = object : Runnable {
         override fun run() {
           val left = (endMs - System.currentTimeMillis()) / 1000L
-          if (left <= 0L) { goHome(); return }
+          if (left <= 0L) {
+            // Kilit süresi doldu: ana ekrana atmak yerine kullanıcıyı kilitlenen
+            // uygulamaya, bıraktığı yerden devam edecek şekilde geri döndür.
+            returnToApp()
+            return
+          }
           countdown.text = "Kalan " + CycleEngine.clock(left)
           countdown.postDelayed(this, 1000L)
         }
@@ -115,6 +140,15 @@ class BlockOverlayActivity : Activity() {
     }
 
     root.addView(homeButton)
+    if (endMs > System.currentTimeMillis()) {
+      root.addView(TextView(this).apply {
+        text = "Süre dolunca bu uygulamaya geri döneceksin."
+        textSize = 13f
+        setTextColor(Color.parseColor("#5B4E42"))
+        gravity = Gravity.CENTER
+        setPadding(0, 20, 0, 0)
+      })
+    }
 
     val pkgName = intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
     if (GuardianPolicyStore.hasPin(this) && pkgName.isNotBlank()) {
@@ -158,6 +192,12 @@ class BlockOverlayActivity : Activity() {
     goHome()
   }
 
+  /** Kilit ekranını kapatır; alttaki uygulama son durumuyla öne gelir. */
+  private fun returnToApp() {
+    isVisible = false
+    finish()
+  }
+
   private fun goHome() {
     val home = Intent(Intent.ACTION_MAIN).apply {
       addCategory(Intent.CATEGORY_HOME)
@@ -168,6 +208,11 @@ class BlockOverlayActivity : Activity() {
   }
 
   companion object {
+    /** Kilit ekranı şu anda görünür mü? Servis, gereksiz "ana ekrana at" için bakar. */
+    @Volatile
+    var isVisible: Boolean = false
+      private set
+
     const val EXTRA_PACKAGE_NAME = "extra_package_name"
     const val EXTRA_DISPLAY_NAME = "extra_display_name"
     const val EXTRA_REASON = "extra_reason"

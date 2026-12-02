@@ -13,6 +13,7 @@ import i18n from '@/i18n';
 import { fontAssets } from '@/design-system/fonts';
 import { DesignProvider, useDesign } from '@/design-system/theme';
 import { useSession } from '@/features/cloud/useSession';
+import { GuestPrompt } from '@/features/auth/GuestPrompt';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
 import { setShakePeekEnabled, startGuardian } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -97,6 +98,7 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <DesignProvider mode={themeMode}>
             <RootStack />
+            <GuestPrompt />
           </DesignProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

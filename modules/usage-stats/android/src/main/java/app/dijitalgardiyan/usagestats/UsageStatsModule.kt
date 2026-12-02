@@ -249,13 +249,40 @@ class UsageStatsModule : Module() {
     launchFirst(direct, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
   }
 
+  /**
+   * Üç bağımsız kaynağı birlikte kontrol eder; tek bir Secure ayar satırına güvenmek
+   * bazı cihazlarda (kısa bileşen adı, kullanıcı profili, geç yazılan ayar) yanlış
+   * "kapalı" sonucu veriyordu:
+   *  1) Servis süreci şu anda canlı mı (en güçlü kanıt),
+   *  2) AccessibilityManager'ın etkin servis listesi,
+   *  3) ENABLED_ACCESSIBILITY_SERVICES kaydı (kısa/tam ad eşleşmesi).
+   */
   private fun isAccessibilityEnabled(): Boolean {
-    val expected = ComponentName(context, GuardianAccessibilityService::class.java).flattenToString()
+    if (GuardianAccessibilityService.isRunning()) return true
+
+    val component = ComponentName(context, GuardianAccessibilityService::class.java)
+    val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+    val listed = am?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+      ?.any { info ->
+        val svc = info.resolveInfo?.serviceInfo ?: return@any false
+        svc.packageName == context.packageName &&
+          (svc.name == GuardianAccessibilityService::class.java.name ||
+            svc.name.endsWith(".GuardianAccessibilityService"))
+      }
+    if (listed == true) return true
+
+    val expectedFull = component.flattenToString()
+    val expectedShort = component.flattenToShortString()
     val enabled = Settings.Secure.getString(
       context.contentResolver,
       Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
     ) ?: return false
-    return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    return enabled.split(':').any { entry ->
+      entry.equals(expectedFull, ignoreCase = true) ||
+        entry.equals(expectedShort, ignoreCase = true) ||
+        (entry.contains(context.packageName, ignoreCase = true) &&
+          entry.contains("GuardianAccessibilityService", ignoreCase = true))
+    }
   }
 
   /** Ayarlar'daki "kullanım erişimi" izni verilmiş mi? */
