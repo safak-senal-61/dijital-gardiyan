@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Image, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { useMotionLevel } from '@/design-system/useMotion';
 import Animated, {
@@ -26,10 +26,14 @@ import Animated, {
  * animasyonlu dosyayla değiştirmek yeterli; zaman çizelgesi aynı kalır.
  */
 
-const ART_SOURCE = require('../../../assets/splash-icon.png');
+const ART_SOURCE = require('../../../assets/splash-mark.png');
 
-const ART_WIDTH = 240; // app.json'daki imageWidth ile aynı olmalı
-const ART_ASPECT = 720 / 538;
+// Native splash "cover" ile basılıyor: görselin ekranda kapladığı genişlik
+// ekranın en-boy oranına göre değişiyor. İşaretin native görünümle aynı
+// boyutta devam etmesi için oranlar burada yeniden hesaplanıyor.
+const ART_IMAGE_ASPECT = 1242 / 2688; // splash-full.png
+const ART_INSET_RATIO = 406 / 1242; // işaretin görsel genişliğine oranı
+const ART_ASPECT = 406 / 516; // işaretin kendi en-boy oranı
 
 const GLIDE_MS = 2100;
 const EXIT_MS = 460;
@@ -46,6 +50,7 @@ type Props = {
 };
 
 export function AnimatedSplash({ active = true, onFinish }: Props) {
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const [done, setDone] = useState(false);
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const motionLevel = useMotionLevel();
@@ -123,13 +128,19 @@ export function AnimatedSplash({ active = true, onFinish }: Props) {
 
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
 
+  // "cover" ölçeği: görselin ekranda kaç piksel genişliğe yayıldığı.
+  const coverWidth = Math.max(screenW, screenH / ART_IMAGE_ASPECT);
+  const artWidth = Math.round(coverWidth * ART_INSET_RATIO);
+  const artHeight = Math.round(artWidth / ART_ASPECT);
+  const glowSize = Math.round(Math.min(screenW, screenH) * 0.62);
+
   if (Platform.OS === 'web' || done) return null;
 
   return (
     <Animated.View style={[styles.root, { opacity: exit }]} pointerEvents="auto">
-      <Animated.View style={[styles.glow, glowStyle]} />
+      <Animated.View style={[styles.glow, { width: glowSize, height: glowSize, borderRadius: glowSize / 2 }, glowStyle]} />
       <Animated.View
-        style={[styles.art, { width: ART_WIDTH, height: Math.round(ART_WIDTH * ART_ASPECT) }, artStyle]}
+        style={[styles.art, { width: artWidth, height: artHeight }, artStyle]}
       >
         <Image source={ART_SOURCE} style={styles.image} resizeMode="contain" />
       </Animated.View>
@@ -152,9 +163,6 @@ const styles = StyleSheet.create({
   },
   glow: {
     position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
     backgroundColor: '#D8E9F3',
   },
   art: {

@@ -154,7 +154,8 @@ class UsageStatsModule : Module() {
     AsyncFunction("startUseCycle") { apps: List<String>, useSeconds: Int, lockSeconds: Int ->
       CycleEngine.upsert(context, apps, useSeconds.toLong(), lockSeconds.toLong())
       GuardianMonitorService.syncServiceState(context)
-      isAccessibilityEnabled()
+      // "Ayarlarda açık" yeterli değil: servis süreci ölmüşse sayaç ilerlemez.
+      isAccessibilityEnabled() && GuardianAccessibilityService.isRunning()
     }
 
     AsyncFunction("getUseCycles") {
@@ -188,7 +189,7 @@ class UsageStatsModule : Module() {
     AsyncFunction("startFocusBlock") { blockedApps: List<String>, durationSeconds: Int ->
       GuardianPolicyStore.saveFocusSession(context, blockedApps, durationSeconds.toLong())
       GuardianMonitorService.syncServiceState(context)
-      isAccessibilityEnabled()
+      isAccessibilityEnabled() && GuardianAccessibilityService.isRunning()
     }
 
     AsyncFunction("getFocusLockStatus") {
@@ -205,6 +206,31 @@ class UsageStatsModule : Module() {
     AsyncFunction("stopFocusBlock") {
       GuardianPolicyStore.clearFocusSession(context)
       GuardianMonitorService.syncServiceState(context)
+    }
+
+    AsyncFunction("getProtectionStatus") {
+      val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+      val beat = GuardianAccessibilityService.lastHeartbeatMs()
+      mapOf<String, Any>(
+        "usageAccess" to hasUsageAccess(),
+        "accessibilityEnabled" to isAccessibilityEnabled(),
+        "serviceRunning" to GuardianAccessibilityService.isRunning(),
+        "serviceHealthy" to GuardianAccessibilityService.isHealthy(),
+        "lastHeartbeatMs" to beat,
+        "heartbeatAgeMs" to if (beat > 0L) System.currentTimeMillis() - beat else -1L,
+        "batteryUnrestricted" to (pm?.isIgnoringBatteryOptimizations(context.packageName) == true),
+        "notificationsAllowed" to notificationsAllowed(),
+        "sdkInt" to Build.VERSION.SDK_INT,
+      )
+    }
+
+    AsyncFunction("openAccessibilitySettings") {
+      openAccessibilitySettings()
+    }
+
+    AsyncFunction("restartProtection") {
+      GuardianMonitorService.syncServiceState(context)
+      GuardianAccessibilityService.isRunning()
     }
 
     AsyncFunction("setShakePeekEnabled") { enabled: Boolean ->
@@ -283,6 +309,13 @@ class UsageStatsModule : Module() {
         (entry.contains(context.packageName, ignoreCase = true) &&
           entry.contains("GuardianAccessibilityService", ignoreCase = true))
     }
+  }
+
+  /** Bildirim izni (Android 13+) verilmiş mi? Ön plan servisi bildirimi için gerekir. */
+  private fun notificationsAllowed(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+    return context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+      android.content.pm.PackageManager.PERMISSION_GRANTED
   }
 
   /** Ayarlar'daki "kullanım erişimi" izni verilmiş mi? */

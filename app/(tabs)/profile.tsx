@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -22,6 +22,7 @@ import { clearApiSession, useSession } from '@/features/cloud/useSession';
 import { useFocusStore } from '@/features/focus/useFocusStore';
 import { useXp } from '@/features/gamification/useXp';
 import { useEntitlement } from '@/features/premium/useEntitlement';
+import { getProtectionStatus, openAccessibilitySettings, type ProtectionStatus } from '@/features/usage/usageModule';
 import { useUsage } from '@/features/usage/useUsage';
 import { api, isApiConfigured } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
@@ -59,6 +60,17 @@ export default function ProfileScreen() {
   const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteState, setDeleteState] = useState<'idle' | 'busy' | 'error'>('idle');
+  const [protection, setProtection] = useState<ProtectionStatus | null>(null);
+
+  const refreshProtection = useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    void getProtectionStatus().then(setProtection).catch(() => setProtection(null));
+  }, []);
+
+  // Sallama kartı ayarı yalnızca kilit servisi çalışırken işe yarar.
+  useEffect(() => {
+    refreshProtection();
+  }, [refreshProtection, shakePeekEnabled]);
 
   const handleExport = async () => {
     if (!signedIn) {
@@ -335,16 +347,30 @@ export default function ProfileScreen() {
             <SketchDivider style={{ marginVertical: 4 }} />
             <ListRow
               icon="apps"
-              title="Sallayınca özet kartı"
-              subtitle="Başka uygulamalardayken telefonu sallayınca süre, kilit ve sosyal medya kartını gösterir"
+              title={t('profile.shakeTitle')}
+              subtitle={t('profile.shakeHint')}
               right={
                 <SketchSwitch
                   value={shakePeekEnabled}
-                  label="Sallayınca özet kartı"
-                  onChange={setShakePeekEnabled}
+                  label={t('profile.shakeTitle')}
+                  onChange={(next) => {
+                    setShakePeekEnabled(next);
+                    refreshProtection();
+                  }}
                 />
               }
             />
+            {shakePeekEnabled && protection && !protection.serviceRunning ? (
+              <View style={{ gap: 6, marginTop: 4 }}>
+                <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{t('perm.serviceStoppedHint')}</Text>
+                <SketchButton
+                  label={t('perm.openSettings')}
+                  size="sm"
+                  variant="outline"
+                  onPress={() => void openAccessibilitySettings()}
+                />
+              </View>
+            ) : null}
           </>
         ) : null}
       </SketchCard>

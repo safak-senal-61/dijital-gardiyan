@@ -296,7 +296,9 @@
     "motionFull": "Tam",
     "motionSoft": "Hafif",
     "motionOff": "Kapalı",
-    "notificationsHint": "Hatırlatmalar, geri çağırma ve izin durumu"
+    "notificationsHint": "Hatırlatmalar, geri çağırma ve izin durumu",
+    "shakeTitle": "Sallayınca özet kartı",
+    "shakeHint": "Başka uygulamalardayken telefonu sallayınca süre, kilit ve sosyal medya kartını gösterir"
   },
   "limits": {
     "title": "Uygulama kilitleri",
@@ -450,7 +452,16 @@
     "checking": "Kontrol ediliyor",
     "grant": "İzin ver",
     "restricted": "Ayar gri ve basılmıyor mu? Uygulama bilgisini aç",
-    "restrictedHint": "Uygulama bilgisi > ⋮ > Kısıtlanmış ayarlara izin ver, sonra geri dön."
+    "restrictedHint": "Uygulama bilgisi > ⋮ > Kısıtlanmış ayarlara izin ver, sonra geri dön.",
+    "service": "Kilit ve sallama servisi",
+    "serviceRunning": "Çalışıyor",
+    "serviceStopped": "Servis kapalı",
+    "serviceStoppedHint": "Ayarlarda açık görünüyor ama servis şu an çalışmıyor; sayaç ilerlemez. \"Yeniden dene\"ye bas, olmazsa erişilebilirlik ayarını kapatıp yeniden aç.",
+    "retry": "Yeniden dene",
+    "openSettings": "Ayarları aç",
+    "notifications": "Bildirim izni",
+    "notificationsHint": "Kilit servisi arka planda çalışırken görünen bildirim için gerekir.",
+    "liveSignal": "Son sinyal {{sec}} sn önce"
   },
   "guest": {
     "banner1Title": "İlerlemeni kaydet",

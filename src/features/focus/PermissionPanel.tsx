@@ -5,43 +5,38 @@ import { useTranslation } from 'react-i18next';
 import { SketchBadge, SketchButton } from '@/components/hand-drawn';
 import { useDesign } from '@/design-system/theme';
 import {
-  getBackgroundStatus,
-  getBlockingPermissionStatus,
-  getPermissionStatus,
+  getProtectionStatus,
+  openAccessibilitySettings,
   openAppDetails,
   requestBackgroundPermission,
-  requestBlockingPermission,
   requestUsagePermission,
+  restartProtection,
+  type ProtectionStatus,
 } from '@/features/usage/usageModule';
-
-type Row = { key: string; title: string; hint: string; granted: boolean | null; onGrant: () => void };
 
 /**
  * İzin durumları ve her izin için ilgili sistem ayarına giden düğmeler.
  *
- * Durum `null` iken "izin yok" denmez; "kontrol ediliyor" gösterilir. Böylece
- * ekran açılırken izinler bir an "İzin Ver", sonra "Verildi" diye zıplamıyor.
- * Ayarlardan dönüşte (AppState) ve panel açıkken kısa aralıklarla tazelenir.
+ * "Ayarlarda açık" ile "servis gerçekten çalışıyor" ayrı gösterilir: Android'de
+ * kilit ve sallama kartını yürüten erişilebilirlik servisi listede açık görünse
+ * bile süreç ölmüş olabiliyor. Bu durumda kullanıcıya sessiz kalmak yerine
+ * servisi yeniden denemesi ve gerekirse ayarı kapatıp açması söylenir.
+ *
+ * Durum `null` iken "izin yok" denmez; "kontrol ediliyor" gösterilir.
  */
-export function PermissionPanel() {
+export function PermissionPanel({ onStatus }: { onStatus?: (status: ProtectionStatus | null) => void }) {
   const design = useDesign();
   const { t } = useTranslation();
-  const [usage, setUsage] = useState<boolean | null>(null);
-  const [access, setAccess] = useState<boolean | null>(null);
-  const [bg, setBg] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<ProtectionStatus | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
-    const next = await Promise.all([
-      getPermissionStatus().catch(() => 'unavailable' as const),
-      getBlockingPermissionStatus().catch(() => 'unavailable' as const),
-      getBackgroundStatus().catch(() => 'unavailable' as const),
-    ]);
+    const next = await getProtectionStatus().catch(() => null);
     if (!mounted.current) return;
-    setUsage(next[0] === 'granted');
-    setAccess(next[1] === 'granted');
-    setBg(next[2] === 'granted');
-  }, []);
+    setStatus(next);
+    onStatus?.(next);
+  }, [onStatus]);
 
   useEffect(() => {
     mounted.current = true;
@@ -50,8 +45,7 @@ export function PermissionPanel() {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void refresh();
     });
-    // Ayarlar ekranı açıkken izin verilip geri dönülmezse bile durum kendini toparlar.
-    const id = setInterval(() => void refresh(), 4000);
+    const id = setInterval(() => void refresh(), 3000);
     return () => {
       mounted.current = false;
       clearInterval(id);
@@ -61,33 +55,111 @@ export function PermissionPanel() {
 
   if (Platform.OS !== 'android') return null;
 
-  const rows: Row[] = [
-    { key: 'usage', title: t('perm.usage'), hint: t('perm.usageHint'), granted: usage, onGrant: () => void requestUsagePermission() },
-    { key: 'access', title: t('perm.accessibility'), hint: t('perm.accessibilityHint'), granted: access, onGrant: () => void requestBlockingPermission() },
-    { key: 'bg', title: t('perm.background'), hint: t('perm.backgroundHint'), granted: bg, onGrant: () => void requestBackgroundPermission() },
-  ];
-  if (rows.every((r) => r.granted === true)) return null;
+  const row = (
+    key: string,
+    title: string,
+    hint: string,
+    ok: boolean | null,
+    action: React.ReactNode,
+    tone?: 'warn',
+  ) => (
+    <View key={key} style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Text style={[design.type.label, { color: design.colors.ink, flex: 1 }]}>{title}</Text>
+        {ok === null ? (
+          <SketchBadge label={t('perm.checking')} tone="plain" />
+        ) : ok ? (
+          <SketchBadge label={t('perm.granted')} tone="mint" />
+        ) : (
+          action
+        )}
+      </View>
+      {ok === false || tone === 'warn' ? (
+        <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{hint}</Text>
+      ) : null}
+    </View>
+  );
+
+  const serviceEnabled = status?.accessibilityEnabled ?? null;
+  const serviceRunning = status ? status.serviceRunning : null;
+  const heartbeatAge =
+    status && status.heartbeatAgeMs >= 0 ? Math.round(status.heartbeatAgeMs / 1000) : null;
+
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await restartProtection();
+      await refresh();
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   return (
     <View style={{ marginTop: 12, gap: 10 }}>
-      {rows.map((r) => (
-        <View key={r.key} style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <Text style={[design.type.label, { color: design.colors.ink, flex: 1 }]}>{r.title}</Text>
-            {r.granted === null ? (
-              <SketchBadge label={t('perm.checking')} tone="plain" />
-            ) : r.granted ? (
-              <SketchBadge label={t('perm.granted')} tone="mint" />
-            ) : (
-              <SketchButton label={t('perm.grant')} size="sm" variant="outline" onPress={r.onGrant} />
-            )}
-          </View>
-          {r.granted === false ? (
-            <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{r.hint}</Text>
-          ) : null}
+      {row(
+        'usage',
+        t('perm.usage'),
+        t('perm.usageHint'),
+        status ? status.usageAccess : null,
+        <SketchButton label={t('perm.grant')} size="sm" variant="outline" onPress={() => void requestUsagePermission()} />,
+      )}
+
+      {/* Kilit servisi: ayarda açık mı ve gerçekten çalışıyor mu? */}
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={[design.type.label, { color: design.colors.ink, flex: 1 }]}>{t('perm.service')}</Text>
+          {serviceEnabled === null ? (
+            <SketchBadge label={t('perm.checking')} tone="plain" />
+          ) : !serviceEnabled ? (
+            <SketchButton label={t('perm.grant')} size="sm" variant="outline" onPress={() => void openAccessibilitySettings()} />
+          ) : serviceRunning ? (
+            <SketchBadge label={t('perm.serviceRunning')} tone="mint" />
+          ) : (
+            <SketchBadge label={t('perm.serviceStopped')} tone="butter" />
+          )}
         </View>
-      ))}
-      {access === false ? (
+
+        {serviceEnabled === false ? (
+          <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{t('perm.accessibilityHint')}</Text>
+        ) : null}
+
+        {serviceEnabled && !serviceRunning ? (
+          <View style={{ gap: 6 }}>
+            <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{t('perm.serviceStoppedHint')}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              <SketchButton label={t('perm.retry')} size="sm" variant="outline" loading={retrying} onPress={() => void retry()} />
+              <SketchButton label={t('perm.openSettings')} size="sm" variant="ghost" onPress={() => void openAccessibilitySettings()} />
+            </View>
+          </View>
+        ) : null}
+
+        {serviceRunning && heartbeatAge !== null ? (
+          <Text style={[design.type.captionItalic, { color: design.colors.inkSoft }]}>
+            {t('perm.liveSignal', { sec: heartbeatAge })}
+          </Text>
+        ) : null}
+      </View>
+
+      {row(
+        'bg',
+        t('perm.background'),
+        t('perm.backgroundHint'),
+        status ? status.batteryUnrestricted : null,
+        <SketchButton label={t('perm.grant')} size="sm" variant="outline" onPress={() => void requestBackgroundPermission()} />,
+      )}
+
+      {status && !status.notificationsAllowed
+        ? row(
+            'notif',
+            t('perm.notifications'),
+            t('perm.notificationsHint'),
+            false,
+            <SketchButton label={t('perm.openSettings')} size="sm" variant="ghost" onPress={() => void openAppDetails()} />,
+          )
+        : null}
+
+      {serviceEnabled === false ? (
         <View style={{ gap: 4 }}>
           <SketchButton label={t('perm.restricted')} size="sm" variant="ghost" onPress={() => void openAppDetails()} />
           <Text style={[design.type.captionItalic, { color: design.colors.inkSoft }]}>{t('perm.restrictedHint')}</Text>

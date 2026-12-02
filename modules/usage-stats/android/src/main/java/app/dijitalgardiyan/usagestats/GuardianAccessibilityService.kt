@@ -37,6 +37,7 @@ class GuardianAccessibilityService : AccessibilityService() {
   private val tick = object : Runnable {
     override fun run() {
       ticking = true
+      lastBeatMs = System.currentTimeMillis()
       runCatching { enforce() }
       if (isScreenOn()) handler.postDelayed(this, 1_000L) else ticking = false
     }
@@ -74,7 +75,7 @@ class GuardianAccessibilityService : AccessibilityService() {
     registerReceiver(screenReceiver, filter)
     // Ön plan servisi süreci canlı tutar; Android arka plandaki uygulamalara ivmeölçer vermez.
     runCatching { GuardianMonitorService.syncServiceState(this) }
-    syncShakeState()
+    runCatching { syncShakeState() }
     startTicking()
   }
 
@@ -345,6 +346,18 @@ class GuardianAccessibilityService : AccessibilityService() {
 
     /** Servis süreci canlı mı? İzin sorgusu için en güvenilir işaret. */
     fun isRunning(): Boolean = instance != null
+
+    /** Servis döngüsünün son çalıştığı an; "çalışıyor mu" sorusunun canlı kanıtı. */
+    @Volatile
+    private var lastBeatMs: Long = 0L
+
+    fun lastHeartbeatMs(): Long = lastBeatMs
+
+    /** Servis listede açık görünse de süreç ölmüş olabilir; bu ayrımı yapabilmek için. */
+    fun isHealthy(maxIdleMs: Long = 5_000L): Boolean {
+      val beat = lastBeatMs
+      return instance != null && beat > 0L && System.currentTimeMillis() - beat <= maxIdleMs
+    }
 
     fun refreshShakeState() {
       instance?.syncShakeState()

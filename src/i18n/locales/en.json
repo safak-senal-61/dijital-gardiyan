@@ -296,7 +296,9 @@
     "motionFull": "Full",
     "motionSoft": "Soft",
     "motionOff": "Off",
-    "notificationsHint": "Reminders, callbacks and permission state"
+    "notificationsHint": "Reminders, callbacks and permission state",
+    "shakeTitle": "Shake for a summary card",
+    "shakeHint": "While you are in another app, shake the phone to see time, lock and social media details"
   },
   "limits": {
     "title": "App locks",
@@ -450,7 +452,16 @@
     "checking": "Checking",
     "grant": "Allow",
     "restricted": "Setting greyed out? Open app info",
-    "restrictedHint": "App info > ⋮ > Allow restricted settings, then come back."
+    "restrictedHint": "App info > ⋮ > Allow restricted settings, then come back.",
+    "service": "Lock and shake service",
+    "serviceRunning": "Running",
+    "serviceStopped": "Service off",
+    "serviceStoppedHint": "It looks enabled in settings but the service is not running now, so the timer will not advance. Tap \"Try again\"; if that fails, turn the accessibility switch off and on again.",
+    "retry": "Try again",
+    "openSettings": "Open settings",
+    "notifications": "Notification permission",
+    "notificationsHint": "Needed for the ongoing notification while the lock service runs in the background.",
+    "liveSignal": "Last signal {{sec}}s ago"
   },
   "guest": {
     "banner1Title": "Save your progress",

@@ -30,6 +30,9 @@ type UsageStatsNativeModule = {
   startUseCycle?: (apps: string[], useSeconds: number, lockSeconds: number) => Promise<boolean>;
   getUseCycles?: () => Promise<UseCycle[]>;
   stopUseCycle?: (pkg: string | null) => Promise<void>;
+  getProtectionStatus?: () => Promise<ProtectionStatus>;
+  openAccessibilitySettings?: () => Promise<void>;
+  restartProtection?: () => Promise<boolean>;
   hasParentPin?: () => Promise<boolean>;
   setParentPin?: (pin: string) => Promise<void>;
   verifyParentPin?: (pin: string) => Promise<boolean>;
@@ -42,6 +45,18 @@ export type UseCycle = {
   lockSeconds: number;
   usedSeconds: number;
   lockedUntilMs: number;
+};
+
+export type ProtectionStatus = {
+  usageAccess: boolean;
+  accessibilityEnabled: boolean;
+  serviceRunning: boolean;
+  serviceHealthy: boolean;
+  lastHeartbeatMs: number;
+  heartbeatAgeMs: number;
+  batteryUnrestricted: boolean;
+  notificationsAllowed: boolean;
+  sdkInt: number;
 };
 
 export type FocusLockStatus = {
@@ -128,6 +143,20 @@ export async function stopFocusBlock(): Promise<void> {
 export async function getFocusLockStatus(): Promise<FocusLockStatus | null> {
   if (!native?.getFocusLockStatus) return null;
   return native.getFocusLockStatus();
+}
+
+export async function getProtectionStatus(): Promise<ProtectionStatus | null> {
+  if (!native?.getProtectionStatus) return null;
+  return native.getProtectionStatus();
+}
+
+export async function openAccessibilitySettings(): Promise<void> {
+  await native?.openAccessibilitySettings?.();
+}
+
+export async function restartProtection(): Promise<boolean> {
+  if (!native?.restartProtection) return false;
+  return native.restartProtection();
 }
 
 export async function setShakePeekEnabled(enabled: boolean): Promise<void> {

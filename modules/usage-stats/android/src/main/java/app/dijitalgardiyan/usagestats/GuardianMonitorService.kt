@@ -23,12 +23,28 @@ class GuardianMonitorService : Service() {
   private val handler = Handler(Looper.getMainLooper())
   private val refreshTask = object : Runnable {
     override fun run() {
+      tickCycles()
       refreshUsageSnapshot()
       if (GuardianPolicyStore.hasActiveProtection(this@GuardianMonitorService)) {
-        handler.postDelayed(this, REFRESH_INTERVAL_MS)
+        handler.postDelayed(this, if (hasCycles()) CYCLE_INTERVAL_MS else REFRESH_INTERVAL_MS)
       } else {
         stopSelf()
       }
+    }
+  }
+
+  private fun hasCycles(): Boolean = runCatching { CycleEngine.load(this).isNotEmpty() }.getOrDefault(false)
+
+  /**
+   * Döngüleri burada da işletiyoruz: erişilebilirlik servisi ölmüş ya da geçici
+   * olarak durmuş olsa bile sayaç doğru ilerlesin. CycleEngine zaman tabanlı
+   * çalıştığı için iki yerden tetiklenmesi süreyi iki kez saymaz.
+   */
+  private fun tickCycles() {
+    if (!hasCycles()) return
+    runCatching {
+      val fg = UsageSnapshot.currentForeground(this)?.first
+      CycleEngine.tick(this, fg, System.currentTimeMillis())
     }
   }
 
@@ -91,6 +107,7 @@ class GuardianMonitorService : Service() {
     private const val CHANNEL_ID = "dijital_gardiyan_monitor"
     private const val NOTIFICATION_ID = 4107
     private const val REFRESH_INTERVAL_MS = 30_000L
+    private const val CYCLE_INTERVAL_MS = 5_000L
 
     fun syncServiceState(context: Context) {
       val appCtx = context.applicationContext

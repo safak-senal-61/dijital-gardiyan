@@ -27,8 +27,10 @@ export type SketchButtonProps = {
   accessibilityHint?: string;
 };
 
-// Dokunma hedefi 44 pt'nin altına inmez.
-const heights: Record<SketchButtonSize, number> = { sm: 44, md: 52, lg: 60 };
+// Dokunma hedefi 48 pt'nin altına inmez; küçük boy eskiden 44'tü ve
+// parmakla ıskalanıyordu.
+const heights: Record<SketchButtonSize, number> = { sm: 48, md: 56, lg: 66 };
+const fonts: Record<SketchButtonSize, number> = { sm: 17, md: 19, lg: 22 };
 
 /**
  * El çizimi buton. Basıldığında kalemin kâğıda bastırması gibi hafifçe
@@ -70,13 +72,14 @@ function SketchButtonImpl({
   })();
 
   const textColor = isDisabled ? design.colors.inkSoft : look.text;
-  const fontSize = size === 'sm' ? 16 : size === 'lg' ? 21 : 18;
+  const fontSize = fonts[size];
 
   return (
     <Pressable
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
+      hitSlop={6}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -109,18 +112,18 @@ function SketchButtonImpl({
             {loading ? (
               <ActivityIndicator size="small" color={textColor} />
             ) : icon ? (
-              <SketchIcon name={icon} size={size === 'lg' ? 22 : 19} color={textColor} strokeWidth={1.8} />
+              <SketchIcon name={icon} size={size === 'lg' ? 24 : 21} color={textColor} strokeWidth={1.8} />
             ) : null}
             <Text
-              numberOfLines={1}
+              numberOfLines={2}
               style={[
                 design.type.bodyStrong,
-                { color: textColor, fontSize, letterSpacing: 0.3 },
+                { color: textColor, fontSize, letterSpacing: 0.3, textAlign: 'center' },
               ]}
             >
               {label}
             </Text>
-            {iconRight ? <SketchIcon name={iconRight} size={17} color={textColor} strokeWidth={1.8} /> : null}
+            {iconRight ? <SketchIcon name={iconRight} size={19} color={textColor} strokeWidth={1.8} /> : null}
           </View>
         </View>
       </Animated.View>
@@ -131,14 +134,15 @@ function SketchButtonImpl({
 const styles = StyleSheet.create({
   base: {
     justifyContent: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
+    paddingVertical: 6,
     position: 'relative',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 9,
+    gap: 10,
   },
   full: { width: '100%', alignSelf: 'stretch' },
   auto: { alignSelf: 'flex-start' },

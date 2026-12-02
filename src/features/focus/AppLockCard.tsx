@@ -13,11 +13,13 @@ import {
   hasParentPin,
   setParentPin,
   startFocusBlock,
+  openAccessibilitySettings,
   startUseCycle,
   stopFocusBlock,
   stopUseCycle,
   verifyParentPin,
   type FocusLockStatus,
+  type ProtectionStatus,
   type UseCycle,
 } from '@/features/usage/usageModule';
 
@@ -62,6 +64,7 @@ export function AppLockCard() {
   const [pinPrompt, setPinPrompt] = useState<PinAction | null>(null);
   const [pinEntry, setPinEntry] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const [protection, setProtection] = useState<ProtectionStatus | null>(null);
 
   const refresh = useCallback(async () => {
     const next = await getFocusLockStatus().catch(() => null);
@@ -139,7 +142,11 @@ export function AppLockCard() {
       const enforced = await startFocusBlock(selected, minutes * 60);
       await refresh();
       setNow(Date.now());
-      setMessage(enforced ? t('lock.applied') : t('lock.needsAccessibility'));
+      if (enforced) setMessage(t('lock.applied'));
+      else {
+        setMessage(protection?.accessibilityEnabled ? t('perm.serviceStoppedHint') : t('lock.needsAccessibility'));
+        void openAccessibilitySettings();
+      }
     } catch {
       setMessage(t('lock.failed'));
     } finally {
@@ -154,7 +161,11 @@ export function AppLockCard() {
     try {
       const enforced = await startUseCycle(selected, useMin * 60, lockMin * 60);
       await refreshCycles();
-      setMessage(enforced ? t('lock.cycleApplied') : t('lock.needsAccessibility'));
+      if (enforced) setMessage(t('lock.cycleApplied'));
+      else {
+        setMessage(protection?.accessibilityEnabled ? t('perm.serviceStoppedHint') : t('lock.needsAccessibility'));
+        void openAccessibilitySettings();
+      }
     } catch {
       setMessage(t('lock.failed'));
     } finally {
@@ -294,6 +305,11 @@ export function AppLockCard() {
                 seed={17}
               />
               {presetRow((m) => setMinutesText(String(m)))}
+              {protection && protection.accessibilityEnabled && !protection.serviceRunning ? (
+                <Text style={[design.type.captionItalic, { color: design.colors.warning, marginBottom: 6 }]}>
+                  {t('perm.serviceStoppedHint')}
+                </Text>
+              ) : null}
               <SketchButton
                 label={t('lock.set', { count: selected.length })}
                 icon="lock"
@@ -326,6 +342,11 @@ export function AppLockCard() {
                 seed={23}
               />
               {presetRow((m) => setLockText(String(m)))}
+              {protection && protection.accessibilityEnabled && !protection.serviceRunning ? (
+                <Text style={[design.type.captionItalic, { color: design.colors.warning, marginBottom: 6 }]}>
+                  {t('perm.serviceStoppedHint')}
+                </Text>
+              ) : null}
               <SketchButton
                 label={t('lock.setCycle', { count: selected.length })}
                 icon="lock"
@@ -402,7 +423,7 @@ export function AppLockCard() {
         {pinError ? <Text style={[design.type.captionItalic, { color: design.colors.warning }]}>{pinError}</Text> : null}
       </View>
 
-      <PermissionPanel />
+      <PermissionPanel onStatus={setProtection} />
 
       {message ? (
         <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 8 }]}>{message}</Text>
