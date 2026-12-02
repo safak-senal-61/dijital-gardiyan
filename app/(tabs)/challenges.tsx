@@ -403,11 +403,6 @@ export default function ChallengesScreen() {
             {t('challenges.criteria')}
           </Text>
         </View>
-        {usage.isDemo ? (
-          <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 6 }]}>
-            {t('home.demoBadge')}
-          </Text>
-        ) : null}
       </SketchCard>
 
       <SketchModal visible={createOpen} onClose={() => setCreateOpen(false)} title={t('challenges.createTitle')} seed={231}>

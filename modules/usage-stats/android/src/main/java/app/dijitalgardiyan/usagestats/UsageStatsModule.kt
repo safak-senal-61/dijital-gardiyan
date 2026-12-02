@@ -218,24 +218,33 @@ class UsageStatsModule : Module() {
     }
 
     val result = UsageAggregator.aggregate(events, dayStart, dayEnd, System.currentTimeMillis())
-    val resolvedApps = if (result.apps.isNotEmpty()) {
-      result.apps
-    } else {
-      // Bazı Android cihazlarda (Xiaomi/Samsung vb.) queryEvents boş veya eksik
-      // dönerse Ayarlar > Uygulamalar ekranındaki günlük foreground toplamını kullan.
-      val stats = runCatching {
-        manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)
-      }.getOrDefault(emptyList())
-      stats
-        .filter { it.totalTimeInForeground >= 1_000L && it.packageName != context.packageName }
-        .groupBy { it.packageName }
-        .map { (pkg, list) ->
-          val sec = list.maxOf { it.totalTimeInForeground } / 1000L
-          UsageAggregator.AppTotal(pkg, sec)
+
+    // Ayarlar > Uygulamalar ekranı sistemin günlük istatistiğini (queryUsageStats) kullanır.
+    // Olay tabanlı hesap bir gün için boş/eksikse (ör. olay kaydı silinmiş eski günler,
+    // Xiaomi/Samsung vb.) her uygulama için iki kaynaktan büyük olan değer alınır.
+    val statsSeconds = HashMap<String, Long>()
+    runCatching {
+      manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)
+        .filter { it.packageName != context.packageName && it.totalTimeInForeground >= 1_000L }
+        // Yalnızca bu güne ait kovalar (komşu günlerden taşan kayıtları dışarıda bırak).
+        .filter { it.firstTimeStamp < dayEnd && it.lastTimeStamp >= dayStart }
+        .forEach { stat ->
+          val sec = stat.totalTimeInForeground / 1000L
+          val prev = statsSeconds[stat.packageName] ?: 0L
+          if (sec > prev) statsSeconds[stat.packageName] = sec
         }
-        .sortedByDescending { it.seconds }
     }
-    val totalSec = if (result.totalSeconds > 0L) result.totalSeconds else resolvedApps.sumOf { it.seconds }
+    val merged = HashMap<String, Long>()
+    result.apps.forEach { merged[it.packageName] = it.seconds }
+    statsSeconds.forEach { (pkg, sec) ->
+      val current = merged[pkg] ?: 0L
+      if (sec > current) merged[pkg] = sec
+    }
+    val resolvedApps = merged
+      .filter { it.value > 0L }
+      .map { UsageAggregator.AppTotal(it.key, it.value) }
+      .sortedByDescending { it.seconds }
+    val totalSec = maxOf(result.totalSeconds, resolvedApps.sumOf { it.seconds })
 
     val apps = resolvedApps.map { app ->
       mapOf(

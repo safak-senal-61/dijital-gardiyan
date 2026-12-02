@@ -8,27 +8,21 @@ import type { DayUsage } from '@/features/usage/types';
 import { queueDays, useSyncQueue } from './useSyncQueue';
 import { syncAppUsage, syncDailyUsage } from './usageSync';
 
-type Phase = 'idle' | 'busy' | 'done' | 'empty' | 'signed_out' | 'not_configured' | 'error' | 'demo';
+type Phase = 'idle' | 'busy' | 'done' | 'empty' | 'signed_out' | 'not_configured' | 'error';
 
 /**
- * Kullanıcının başlattığı bulut yedeği. Demo modunda hiçbir şey gönderilmez;
- * yalnızca gerçek cihaz ölçümleri yüklenir.
+ * Kullanıcının başlattığı bulut yedeği. Yalnızca gerçek cihaz ölçümleri yüklenir.
  */
 export function useUsageSync(days: readonly DayUsage[]) {
   const { t } = useTranslation();
   const goalSeconds = useSettingsStore((s) => s.dailyGoalSeconds);
-  const demoMode = useSettingsStore((s) => s.demoMode);
   const [phase, setPhase] = useState<Phase>('idle');
   const [count, setCount] = useState(0);
   const [appCount, setAppCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const offline = useSyncQueue(!demoMode);
+  const offline = useSyncQueue(true);
 
   const run = useCallback(async () => {
-    if (demoMode) {
-      setPhase('demo');
-      return;
-    }
     setPhase('busy');
     setError(null);
     const result = await syncDailyUsage(days, goalSeconds);
@@ -57,7 +51,7 @@ export function useUsageSync(days: readonly DayUsage[]) {
       await offline.refresh();
     }
     setPhase(result.status);
-  }, [days, demoMode, goalSeconds, offline]);
+  }, [days, goalSeconds, offline]);
 
   const message = (() => {
     switch (phase) {
@@ -71,8 +65,6 @@ export function useUsageSync(days: readonly DayUsage[]) {
         return t('profile.cloudSignedOut');
       case 'not_configured':
         return t('profile.cloudNotConfigured');
-      case 'demo':
-        return t('profile.cloudEmpty');
       case 'error':
         return `${t('profile.cloudError')}: ${error ?? ''}`.trim();
       default:

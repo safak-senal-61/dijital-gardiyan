@@ -12,7 +12,7 @@ import {
   SketchRing,
   SketchSwitch,
 } from '@/components/hand-drawn';
-import { DemoTag, EmptyState, ListRow } from '@/components/layout/Bits';
+import { EmptyState, ListRow } from '@/components/layout/Bits';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { remainingMs, useFocusStore } from '@/features/focus/useFocusStore';
 import { startFocusBlock } from '@/features/usage/usageModule';
@@ -79,7 +79,6 @@ export default function FocusScreen() {
           <Text style={[design.type.display, { color: design.colors.ink, fontSize: 40 }]}>{t('focus.title')}</Text>
           <Text style={[design.type.body, { color: design.colors.inkSoft, marginTop: -4 }]}>{t('focus.subtitle')}</Text>
         </View>
-        {usage.isDemo ? <DemoTag label={t('common.demo')} /> : null}
       </View>
 
       {isActive ? (

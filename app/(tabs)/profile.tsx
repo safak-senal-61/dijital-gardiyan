@@ -44,8 +44,6 @@ export default function ProfileScreen() {
     language,
     setLanguage,
     dailyGoalSeconds,
-    demoMode,
-    setDemoMode,
     logoLookup,
     setLogoLookup,
     shakePeekEnabled,
@@ -233,13 +231,6 @@ export default function ProfileScreen() {
           title={t('profile.premium')}
           subtitle={premiumLabel}
           onPress={() => router.push('/premium')}
-        />
-        <SketchDivider style={{ marginVertical: 4 }} />
-        <ListRow
-          icon="sparkle"
-          title={t('profile.demoMode')}
-          subtitle={t('home.demoBadge')}
-          right={<SketchSwitch value={demoMode} onChange={setDemoMode} label={t('profile.demoMode')} />}
         />
       </SketchCard>
 

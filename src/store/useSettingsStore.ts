@@ -14,8 +14,6 @@ type SettingsState = {
   /** Kullanıcının günlük ekran süresi hedefi (saniye). */
   dailyGoalSeconds: number;
   defaultFocusMinutes: number;
-  /** Yalnızca önizleme amaçlı ÖRNEK veri gösterimi. Gerçek kullanıcı verisi değildir. */
-  demoMode: boolean;
   /** Simgesi olmayan uygulamalar için ad + logoyu Apple kataloğundan çek. */
   logoLookup: boolean;
   /** Günlük yerel hatırlatma açık mı. */
@@ -29,7 +27,6 @@ type SettingsState = {
   setLanguage: (language: Language) => void;
   setDailyGoal: (seconds: number) => void;
   setDefaultFocusMinutes: (minutes: number) => void;
-  setDemoMode: (value: boolean) => void;
   setLogoLookup: (value: boolean) => void;
   setReminder: (enabled: boolean, hour?: number, minute?: number) => void;
   setShakePeekEnabled: (value: boolean) => void;
@@ -43,7 +40,6 @@ export const useSettingsStore = create<SettingsState>()(
       language: 'tr',
       dailyGoalSeconds: 4 * 60 * 60,
       defaultFocusMinutes: 25,
-      demoMode: false,
       logoLookup: true,
       reminderEnabled: false,
       reminderHour: 21,
@@ -54,7 +50,6 @@ export const useSettingsStore = create<SettingsState>()(
       setLanguage: (language) => set({ language }),
       setDailyGoal: (dailyGoalSeconds) => set({ dailyGoalSeconds }),
       setDefaultFocusMinutes: (defaultFocusMinutes) => set({ defaultFocusMinutes }),
-      setDemoMode: (demoMode) => set({ demoMode }),
       setLogoLookup: (logoLookup) => set({ logoLookup }),
       setReminder: (reminderEnabled, reminderHour, reminderMinute) =>
         set((state) => ({
@@ -73,7 +68,6 @@ export const useSettingsStore = create<SettingsState>()(
         language,
         dailyGoalSeconds,
         defaultFocusMinutes,
-        demoMode,
         logoLookup,
         reminderEnabled,
         reminderHour,
@@ -84,7 +78,6 @@ export const useSettingsStore = create<SettingsState>()(
         language,
         dailyGoalSeconds,
         defaultFocusMinutes,
-        demoMode,
         logoLookup,
         reminderEnabled,
         reminderHour,

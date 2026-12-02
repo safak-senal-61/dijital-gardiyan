@@ -31,9 +31,7 @@ import { formatDurationShort, type Locale } from '@/lib/format';
 import { useSettingsStore } from '@/store/useSettingsStore';
 
 import { AppUsageGrid } from '@/features/apps/AppUsageGrid';
-import { getDemoToday } from '@/features/usage/demo';
 import { useUsage } from '@/features/usage/useUsage';
-import { DemoTag } from '@/components/layout/Bits';
 
 type Slide = {
   key: string;
@@ -191,10 +189,9 @@ function AppsSlide({ item }: { item: Slide }) {
   const logoLookup = useSettingsStore((state) => state.logoLookup);
   const locale: Locale = i18n.language.startsWith('en') ? 'en' : 'tr';
 
-  // Gerçek ölçüm varsa o kullanılır; yoksa örnek liste açıkça "demo" etiketlenir.
-  const measured = usage.isDemo ? [] : (usage.today?.apps ?? []);
-  const apps = measured.length > 0 ? measured : getDemoToday().apps;
-  const isPreview = usage.isDemo || measured.length === 0;
+  // Yalnızca cihazdan ölçülen gerçek veri gösterilir; veri yoksa boş durum çıkar.
+  const apps = usage.today?.apps ?? [];
+  const hasData = apps.length > 0;
   const total = apps.reduce((sum, app) => sum + app.durationSeconds, 0);
 
   return (
@@ -210,17 +207,22 @@ function AppsSlide({ item }: { item: Slide }) {
             <Text style={[design.type.label, { color: design.colors.inkSoft, letterSpacing: 1 }]}>
               {t('onboarding.appsToday')}
             </Text>
-            {isPreview ? <DemoTag label={t('common.demo')} /> : null}
           </View>
           <Text style={[design.type.label, { color: design.colors.inkSoft }]}>
             {t('onboarding.appsTotal', { time: formatDurationShort(total, locale) })}
           </Text>
         </View>
-        <AppUsageGrid apps={apps} limit={8} locale={locale} iconSize={52} allowLookup={logoLookup && !usage.isDemo} />
+        {hasData ? (
+          <AppUsageGrid apps={apps} limit={8} locale={locale} iconSize={52} allowLookup={logoLookup} />
+        ) : (
+          <Text style={[design.type.body, { color: design.colors.inkSoft, paddingVertical: 18, textAlign: 'center' }]}>
+            {t('onboarding.appsEmpty')}
+          </Text>
+        )}
       </SketchCard>
 
       <Text style={[design.type.captionItalic, styles.appsNote, { color: design.colors.inkSoft }]}>
-        {isPreview ? t('onboarding.appsPreviewNote') : t('onboarding.appsDeviceNote')}
+        {hasData ? t('onboarding.appsDeviceNote') : t('onboarding.appsPreviewNote')}
       </Text>
     </SketchCard>
   );

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { useSettingsStore } from '@/store/useSettingsStore';
 
 import { currentStreak, totalSeconds, weeklyAverage } from './analytics';
-import { getDemoToday, getDemoWeek } from './demo';
 import { getPermissionStatus, getTodayUsage, getWeeklyUsage, isNativeUsageAvailable, requestUsagePermission } from './usageModule';
 import type { DayUsage, UsagePermissionStatus } from './types';
 
@@ -14,7 +14,6 @@ type State = {
   permission: UsagePermissionStatus;
   today: DayUsage | null;
   week: DayUsage[];
-  isDemo: boolean;
 };
 
 const initial: State = {
@@ -22,32 +21,23 @@ const initial: State = {
   permission: 'denied',
   today: null,
   week: [],
-  isDemo: false,
 };
 
 export function useUsage() {
-  const demoMode = useSettingsStore((s) => s.demoMode);
   const goalSeconds = useSettingsStore((s) => s.dailyGoalSeconds);
   const [state, setState] = useState<State>(initial);
 
   const load = useCallback(async () => {
-    setState((prev) => ({ ...prev, status: 'loading' }));
-
-    if (demoMode) {
-      const week = getDemoWeek();
-      const today = week[week.length - 1] ?? getDemoToday();
-      setState({ status: 'ready', permission: 'granted', today, week, isDemo: true });
-      return;
-    }
+    setState((prev) => (prev.status === 'ready' ? prev : { ...prev, status: 'loading' }));
 
     if (!isNativeUsageAvailable) {
-      setState({ status: 'unavailable', permission: 'unavailable', today: null, week: [], isDemo: false });
+      setState({ status: 'unavailable', permission: 'unavailable', today: null, week: [] });
       return;
     }
 
     const permission = await getPermissionStatus();
     if (permission !== 'granted') {
-      setState({ status: 'permission-required', permission, today: null, week: [], isDemo: false });
+      setState({ status: 'permission-required', permission, today: null, week: [] });
       return;
     }
 
@@ -58,12 +48,19 @@ export function useUsage() {
       permission,
       today,
       week: resolvedWeek,
-      isDemo: false,
-    });
-  }, [demoMode]);
+        });
+  }, []);
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  // Ayarlardan döndüğünde (izin verildiyse) veriyi otomatik yenile.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void load();
+    });
+    return () => sub.remove();
   }, [load]);
 
   const requestPermission = useCallback(async () => {

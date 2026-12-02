@@ -12,7 +12,7 @@ import {
   SketchProgressBar,
   SketchSkeleton,
 } from '@/components/hand-drawn';
-import { AppUsageRow, DemoTag, EmptyState } from '@/components/layout/Bits';
+import { AppUsageRow, EmptyState } from '@/components/layout/Bits';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { byCategory, hourlyBuckets, topApps, totalSeconds } from '@/features/usage/analytics';
 import { getTodaySocialStats, type SocialStatsSnapshot } from '@/features/usage/usageModule';
@@ -62,7 +62,6 @@ export default function UsageScreen() {
     <Screen tabBarSpace>
       <View style={styles.header}>
         <Text style={[design.type.display, { color: design.colors.ink, fontSize: 40 }]}>{t('usage.title')}</Text>
-        {usage.isDemo ? <DemoTag label={t('common.demo')} /> : null}
       </View>
       <Text style={[design.type.body, { color: design.colors.inkSoft, marginTop: -6, marginBottom: 10 }]}>
         {t('usage.dayTotal')}

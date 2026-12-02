@@ -15,7 +15,7 @@ import {
   SketchSkeleton,
   type SketchIconName,
 } from '@/components/hand-drawn';
-import { DemoTag, EmptyState, IconButton, LinkAction } from '@/components/layout/Bits';
+import { EmptyState, IconButton, LinkAction } from '@/components/layout/Bits';
 import { AppUsageGrid } from '@/features/apps/AppUsageGrid';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { totalSeconds, topApps } from '@/features/usage/analytics';
@@ -31,7 +31,6 @@ export default function HomeScreen() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'tr' ? 'tr' : 'en';
   const goalSeconds = useSettingsStore((s) => s.dailyGoalSeconds);
-  const demoMode = useSettingsStore((s) => s.demoMode);
   const logoLookup = useSettingsStore((s) => s.logoLookup);
   const usage = useUsage();
 
@@ -76,7 +75,6 @@ export default function HomeScreen() {
       <SketchCard tone="butter" seed={17} padding={16} rotate={-0.6} tape style={{ marginTop: 18 }} hatch>
         <View style={styles.cardHead}>
           <Text style={[design.type.label, { color: design.colors.inkSoft }]}>{t('home.todayTitle')}</Text>
-          {usage.isDemo ? <DemoTag label={t('common.demo')} /> : null}
         </View>
 
         {loading ? (
@@ -225,7 +223,7 @@ export default function HomeScreen() {
             limit={8}
             locale={locale}
             iconSize={52}
-            allowLookup={logoLookup && !usage.isDemo}
+            allowLookup={logoLookup}
           />
           <Text style={[design.type.captionItalic, styles.appsNote, { color: design.colors.inkSoft }]}>
             {t('onboarding.appsDeviceNote')}
@@ -234,17 +232,28 @@ export default function HomeScreen() {
       ) : (
         <EmptyState
           art="state-shield"
-          title={noData ? t('usage.permissionTitle') : t('home.noUsageYet')}
-          body={t('home.noUsageBody')}
+          title={noData && usage.status !== 'empty' ? t('usage.permissionTitle') : t('home.noUsageYet')}
+          body={usage.status === 'empty' ? t('home.noUsageBody') : t('usage.permissionBody')}
           action={
-            <SketchButton
-              label={t('usage.permissionCta')}
-              variant="outline"
-              size="sm"
-              icon="lock"
-              onPress={() => router.push('/permissions')}
-              style={{ marginTop: 6 }}
-            />
+            usage.status === 'empty' || loading ? (
+              <SketchButton
+                label={t('common.refresh')}
+                variant="outline"
+                size="sm"
+                icon="sparkle"
+                onPress={() => void usage.reload()}
+                style={{ marginTop: 6 }}
+              />
+            ) : (
+              <SketchButton
+                label={t('usage.permissionCta')}
+                variant="outline"
+                size="sm"
+                icon="lock"
+                onPress={() => router.push('/permissions')}
+                style={{ marginTop: 6 }}
+              />
+            )
           }
         />
       )}
@@ -264,11 +273,6 @@ export default function HomeScreen() {
         </View>
       </SketchCard>
 
-      {demoMode ? (
-        <Text style={[design.type.captionItalic, styles.demoNote, { color: design.colors.inkSoft }]}>
-          {t('home.demoBadge')}
-        </Text>
-      ) : null}
     </Screen>
   );
 }
@@ -312,5 +316,4 @@ const styles = StyleSheet.create({
   coachRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   quickIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   footerRow: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' },
-  demoNote: { textAlign: 'center', marginTop: 16 },
 });

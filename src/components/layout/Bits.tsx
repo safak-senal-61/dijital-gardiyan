@@ -175,11 +175,6 @@ export function EmptyState({
   );
 }
 
-/** Demo verisi etiketi — her zaman görünür. */
-export function DemoTag({ label }: { label: string }) {
-  return <SketchBadge label={label} tone="butter" icon="sparkle" seed={88} />;
-}
-
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 4, right: 4, width: 8, height: 8, borderRadius: 4 },

@@ -12,7 +12,7 @@ import {
   SketchProgressBar,
   SketchRing,
 } from '@/components/hand-drawn';
-import { AppUsageRow, DemoTag, EmptyState } from '@/components/layout/Bits';
+import { AppUsageRow, EmptyState } from '@/components/layout/Bits';
 import { TabBarOverlay } from '@/components/layout/TabBarOverlay';
 import { Screen, SectionTitle, StatList } from '@/components/layout/Screen';
 import { byCategory, totalSeconds, weeklyAverage } from '@/features/usage/analytics';
@@ -167,7 +167,6 @@ export default function ReportsScreen() {
         <Text style={[design.type.display, { color: design.colors.ink, fontSize: 36 }]}>{t('home.reports')}</Text>
         <SketchButton label={t('common.close')} variant="ghost" size="sm" onPress={() => router.back()} />
       </View>
-      {usage.isDemo ? <DemoTag label={t('common.demo')} /> : null}
 
       <View style={styles.rangeRow}>
         {ranges.map((value) => {

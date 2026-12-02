@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Illustration, SketchBadge, SketchButton, SketchCard, SketchIcon, type SketchIconName } from '@/components/hand-drawn';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { requestPushPermission } from '@/features/notifications/push';
-import { getPermissionStatus, requestBlockingPermission, requestUsagePermission } from '@/features/usage/usageModule';
+import { getBlockingPermissionStatus, getPermissionStatus, requestBlockingPermission, requestUsagePermission } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useDesign } from '@/design-system/theme';
 
@@ -16,16 +16,44 @@ export default function PermissionsScreen() {
   const setOnboarded = useSettingsStore((s) => s.setOnboarded);
   const [busy, setBusy] = useState(false);
 
+  const [usageGranted, setUsageGranted] = useState(false);
+  const [blockingGranted, setBlockingGranted] = useState(false);
+
   const finish = () => {
     setOnboarded(true);
     router.replace('/home');
   };
 
+  const refreshStatus = async () => {
+    const usage = await getPermissionStatus();
+    setUsageGranted(usage === 'granted');
+    if (Platform.OS === 'android') setBlockingGranted((await getBlockingPermissionStatus()) === 'granted');
+  };
+
+  // İzin zaten verilmişse bu ekranı hiç gösterme; ayarlardan dönünce de durumu tazele.
+  useEffect(() => {
+    void (async () => {
+      const usage = await getPermissionStatus();
+      if (usage === 'granted') {
+        setUsageGranted(true);
+        if (Platform.OS === 'android') setBlockingGranted((await getBlockingPermissionStatus()) === 'granted');
+        if (useSettingsStore.getState().hasOnboarded) router.replace('/home');
+      }
+    })();
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void refreshStatus();
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const request = async () => {
     setBusy(true);
     try {
-      if (Platform.OS === 'android') await requestUsagePermission();
-      else if (Platform.OS === 'ios') await getPermissionStatus();
+      if (!usageGranted) {
+        if (Platform.OS === 'android') await requestUsagePermission();
+        else if (Platform.OS === 'ios') await getPermissionStatus();
+      }
       await requestPushPermission();
     } finally {
       setBusy(false);
@@ -75,15 +103,19 @@ export default function PermissionsScreen() {
       </Text>
 
       <View style={{ marginTop: 18, gap: 8 }}>
-        <SketchButton
-          label={Platform.OS === 'ios' ? t('onboarding.openScreenTime') : t('onboarding.openUsageAccess')}
-          onPress={request}
-          loading={busy}
-          size="lg"
-          fullWidth
-          icon="lock"
-        />
-        {Platform.OS === 'android' ? (
+        {usageGranted ? (
+          <SketchButton label={t('common.continue')} onPress={finish} size="lg" fullWidth icon="shield" />
+        ) : (
+          <SketchButton
+            label={Platform.OS === 'ios' ? t('onboarding.openScreenTime') : t('onboarding.openUsageAccess')}
+            onPress={request}
+            loading={busy}
+            size="lg"
+            fullWidth
+            icon="lock"
+          />
+        )}
+        {Platform.OS === 'android' && !blockingGranted ? (
           <SketchButton
             label="Uygulama Kilidi İzni (Erişilebilirlik)"
             variant="outline"
@@ -93,7 +125,7 @@ export default function PermissionsScreen() {
             onPress={() => void requestBlockingPermission()}
           />
         ) : null}
-        <SketchButton label={t('onboarding.allowLater')} variant="ghost" onPress={finish} />
+        {usageGranted ? null : <SketchButton label={t('onboarding.allowLater')} variant="ghost" onPress={finish} />}
       </View>
     </Screen>
   );
