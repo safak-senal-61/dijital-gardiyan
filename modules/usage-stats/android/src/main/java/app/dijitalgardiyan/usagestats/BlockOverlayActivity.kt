@@ -6,7 +6,10 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
+import android.text.InputType
+import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -36,6 +39,7 @@ class BlockOverlayActivity : Activity() {
         "Odak oturumun şu anda aktif. Oturum bitene kadar bu uygulama kilitli."
       LimitEvaluator.BlockReason.SCHEDULE.name ->
         "Bu uygulama için belirlediğin zamanlanmış kilit penceresi şu anda aktif."
+      "CYCLE" -> "Belirlediğin kullanım süresi doldu. Kilit süresi bitince uygulama kendiliğinden açılacak."
       LimitEvaluator.BlockReason.DAILY_LIMIT.name ->
         "Bugün için belirlediğin günlük kullanım sınırına ulaştın."
       else ->
@@ -88,7 +92,64 @@ class BlockOverlayActivity : Activity() {
     root.addView(badge)
     root.addView(title)
     root.addView(body)
+
+    val endMs = intent.getLongExtra(EXTRA_END_MS, 0L)
+    if (endMs > System.currentTimeMillis()) {
+      val countdown = TextView(this).apply {
+        textSize = 30f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.parseColor("#B45309"))
+        gravity = Gravity.CENTER
+        setPadding(0, 0, 0, 28)
+      }
+      val tickRunnable = object : Runnable {
+        override fun run() {
+          val left = (endMs - System.currentTimeMillis()) / 1000L
+          if (left <= 0L) { goHome(); return }
+          countdown.text = "Kalan " + CycleEngine.clock(left)
+          countdown.postDelayed(this, 1000L)
+        }
+      }
+      countdown.post(tickRunnable)
+      root.addView(countdown)
+    }
+
     root.addView(homeButton)
+
+    val pkgName = intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
+    if (GuardianPolicyStore.hasPin(this) && pkgName.isNotBlank()) {
+      val pinInput = EditText(this).apply {
+        hint = "Ebeveyn şifresi"
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        gravity = Gravity.CENTER
+        setTextColor(Color.parseColor("#241F1B"))
+        setHintTextColor(Color.parseColor("#8A7B6C"))
+      }
+      val status = TextView(this).apply {
+        textSize = 13f
+        setTextColor(Color.parseColor("#B91C1C"))
+        gravity = Gravity.CENTER
+      }
+      val unlock = Button(this).apply {
+        text = "Şifreyle aç (15 dk)"
+        setOnClickListener {
+          if (GuardianPolicyStore.verifyPin(this@BlockOverlayActivity, pinInput.text.toString())) {
+            GuardianPolicyStore.grantBypass(this@BlockOverlayActivity, pkgName, System.currentTimeMillis() + 15 * 60_000L)
+            val launch = packageManager.getLaunchIntentForPackage(pkgName)
+            if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+          } else {
+            status.text = "Şifre yanlış"
+            pinInput.setText("")
+          }
+        }
+      }
+      val spacer = View(this)
+      root.addView(spacer, LinearLayout.LayoutParams(1, 40))
+      root.addView(pinInput, LinearLayout.LayoutParams(520, LinearLayout.LayoutParams.WRAP_CONTENT))
+      root.addView(unlock)
+      root.addView(status)
+    }
     setContentView(root)
   }
 
@@ -110,5 +171,6 @@ class BlockOverlayActivity : Activity() {
     const val EXTRA_PACKAGE_NAME = "extra_package_name"
     const val EXTRA_DISPLAY_NAME = "extra_display_name"
     const val EXTRA_REASON = "extra_reason"
+    const val EXTRA_END_MS = "extra_end_ms"
   }
 }

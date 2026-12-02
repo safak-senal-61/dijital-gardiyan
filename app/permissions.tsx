@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Illustration, SketchBadge, SketchButton, SketchCard, SketchIcon, type SketchIconName } from '@/components/hand-drawn';
 import { Screen, SectionTitle } from '@/components/layout/Screen';
 import { requestPushPermission } from '@/features/notifications/push';
-import { getBlockingPermissionStatus, getPermissionStatus, requestBlockingPermission, requestUsagePermission } from '@/features/usage/usageModule';
+import { getBlockingPermissionStatus, getPermissionStatus, requestBackgroundPermission, requestBlockingPermission, requestUsagePermission } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useDesign } from '@/design-system/theme';
 
@@ -57,9 +57,8 @@ export default function PermissionsScreen() {
     try {
       if (Platform.OS === 'android') {
         // Sistem ayarları açılır; kullanıcı izni verip dönünce ekran kendiliğinden ilerler.
-        await requestUsagePermission();
         await requestPushPermission();
-        await refreshStatus();
+        await requestUsagePermission();
       } else {
         await getPermissionStatus();
         await requestPushPermission();
@@ -133,6 +132,9 @@ export default function PermissionsScreen() {
             icon="shield"
             onPress={() => void requestBlockingPermission()}
           />
+        ) : null}
+        {Platform.OS === 'android' ? (
+          <SketchButton label="Arka planda çalışma izni" variant="outline" size="lg" fullWidth icon="gear" onPress={() => void requestBackgroundPermission()} />
         ) : null}
         {usageGranted ? null : <SketchButton label={t('onboarding.allowLater')} variant="ghost" onPress={finish} />}
       </View>

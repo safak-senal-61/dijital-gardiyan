@@ -14,7 +14,7 @@ import { fontAssets } from '@/design-system/fonts';
 import { DesignProvider, useDesign } from '@/design-system/theme';
 import { useSession } from '@/features/cloud/useSession';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
-import { setShakePeekEnabled } from '@/features/usage/usageModule';
+import { setShakePeekEnabled, startGuardian } from '@/features/usage/usageModule';
 import { useSettingsStore } from '@/store/useSettingsStore';
 
 void SplashScreen.preventAutoHideAsync();
@@ -61,7 +61,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (Platform.OS === 'android') {
-      void setShakePeekEnabled(shakePeekEnabled).catch(() => {});
+      void setShakePeekEnabled(shakePeekEnabled)
+        .then(() => startGuardian())
+        .catch(() => {});
     }
   }, [shakePeekEnabled]);
 

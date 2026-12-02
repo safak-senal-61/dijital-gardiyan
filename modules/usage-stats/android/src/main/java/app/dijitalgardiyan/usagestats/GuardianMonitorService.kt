@@ -81,7 +81,7 @@ class GuardianMonitorService : Service() {
     }
     return builder
       .setContentTitle("Dijital Gardiyan aktif")
-      .setContentText("Uygulama sınırları ve odak koruması izleniyor.")
+      .setContentText("Uygulama kilitleri ve sallama kartı çalışıyor.")
       .setSmallIcon(android.R.drawable.ic_lock_lock)
       .setOngoing(true)
       .build()

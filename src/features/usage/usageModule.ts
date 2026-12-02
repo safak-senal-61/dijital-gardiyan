@@ -23,12 +23,32 @@ type UsageStatsNativeModule = {
   getFocusLockStatus?: () => Promise<FocusLockStatus>;
   setShakePeekEnabled?: (enabled: boolean) => Promise<void>;
   getTodaySocialStats?: () => Promise<SocialStatsSnapshot>;
+  openAppDetails?: () => Promise<void>;
+  getBackgroundStatus?: () => Promise<UsagePermissionStatus>;
+  requestBackgroundPermission?: () => Promise<void>;
+  startGuardian?: () => Promise<void>;
+  startUseCycle?: (apps: string[], useSeconds: number, lockSeconds: number) => Promise<boolean>;
+  getUseCycles?: () => Promise<UseCycle[]>;
+  stopUseCycle?: (pkg: string | null) => Promise<void>;
+  hasParentPin?: () => Promise<boolean>;
+  setParentPin?: (pin: string) => Promise<void>;
+  verifyParentPin?: (pin: string) => Promise<boolean>;
+};
+
+export type UseCycle = {
+  appIdentifier: string;
+  displayName: string;
+  useSeconds: number;
+  lockSeconds: number;
+  usedSeconds: number;
+  lockedUntilMs: number;
 };
 
 export type FocusLockStatus = {
   active: boolean;
   endEpochMs: number;
   apps: string[];
+  appNames?: string[];
   accessibilityEnabled: boolean;
 };
 
@@ -118,6 +138,49 @@ export async function setShakePeekEnabled(enabled: boolean): Promise<void> {
 export async function getTodaySocialStats(): Promise<SocialStatsSnapshot | null> {
   if (!native?.getTodaySocialStats) return null;
   return native.getTodaySocialStats();
+}
+
+export async function openAppDetails(): Promise<void> {
+  await native?.openAppDetails?.();
+}
+
+export async function getBackgroundStatus(): Promise<UsagePermissionStatus> {
+  if (!native?.getBackgroundStatus) return 'unavailable';
+  return native.getBackgroundStatus();
+}
+
+export async function requestBackgroundPermission(): Promise<void> {
+  await native?.requestBackgroundPermission?.();
+}
+
+export async function startGuardian(): Promise<void> {
+  await native?.startGuardian?.();
+}
+
+export async function startUseCycle(apps: string[], useSeconds: number, lockSeconds: number): Promise<boolean> {
+  if (!native?.startUseCycle) return false;
+  return native.startUseCycle(apps, useSeconds, lockSeconds);
+}
+
+export async function getUseCycles(): Promise<UseCycle[]> {
+  if (!native?.getUseCycles) return [];
+  return native.getUseCycles();
+}
+
+export async function stopUseCycle(pkg: string | null): Promise<void> {
+  await native?.stopUseCycle?.(pkg);
+}
+
+export async function hasParentPin(): Promise<boolean> {
+  return (await native?.hasParentPin?.()) ?? false;
+}
+
+export async function setParentPin(pin: string): Promise<void> {
+  await native?.setParentPin?.(pin);
+}
+
+export async function verifyParentPin(pin: string): Promise<boolean> {
+  return (await native?.verifyParentPin?.(pin)) ?? true;
 }
 
 export function toAppUsageRows(day: DayUsage | null): AppUsageEntry[] {

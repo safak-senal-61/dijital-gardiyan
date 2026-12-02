@@ -5,14 +5,25 @@ import { useTranslation } from 'react-i18next';
 import { SketchButton, SketchCard, SketchCheckbox, SketchInput } from '@/components/hand-drawn';
 import { AppIcon } from '@/components/hand-drawn/AppIcon';
 import { useDesign } from '@/design-system/theme';
+import { PermissionPanel } from '@/features/focus/PermissionPanel';
 import {
   getFocusLockStatus,
   getInstalledApps,
-  requestBlockingPermission,
+  getUseCycles,
+  hasParentPin,
+  setParentPin,
   startFocusBlock,
+  startUseCycle,
   stopFocusBlock,
+  stopUseCycle,
+  verifyParentPin,
   type FocusLockStatus,
+  type UseCycle,
 } from '@/features/usage/usageModule';
+
+const PRESETS = [15, 30, 45, 60, 90, 120] as const;
+
+type PinAction = { kind: 'release' } | { kind: 'cycle'; pkg: string | null } | { kind: 'removePin' };
 
 type InstalledApp = { appIdentifier: string; displayName: string; iconUri?: string | null };
 
@@ -42,6 +53,15 @@ export function AppLockCard() {
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [mode, setMode] = useState<'now' | 'cycle'>('now');
+  const [useText, setUseText] = useState('60');
+  const [lockText, setLockText] = useState('60');
+  const [cycles, setCycles] = useState<UseCycle[]>([]);
+  const [pinSet, setPinSet] = useState(false);
+  const [newPin, setNewPin] = useState('');
+  const [pinPrompt, setPinPrompt] = useState<PinAction | null>(null);
+  const [pinEntry, setPinEntry] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const next = await getFocusLockStatus().catch(() => null);
@@ -54,7 +74,19 @@ export function AppLockCard() {
       .then(setApps)
       .catch(() => setApps([]));
     void refresh();
+    void hasParentPin().then(setPinSet);
   }, [refresh]);
+
+  const refreshCycles = useCallback(async () => {
+    setCycles(await getUseCycles().catch(() => []));
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    void refreshCycles();
+    const id = setInterval(() => void refreshCycles(), 2000);
+    return () => clearInterval(id);
+  }, [refreshCycles]);
 
   const active = Boolean(status?.active) && (status?.endEpochMs ?? 0) > now;
 
@@ -76,14 +108,28 @@ export function AppLockCard() {
   }, [apps, query]);
 
   const nameOf = useCallback(
-    (id: string) => apps.find((a) => a.appIdentifier === id)?.displayName ?? id,
-    [apps],
+    (id: string) => {
+      const idx = status?.apps.indexOf(id) ?? -1;
+      return (
+        apps.find((a) => a.appIdentifier === id)?.displayName ??
+        (idx >= 0 ? status?.appNames?.[idx] : undefined) ??
+        id.split('.').pop() ??
+        id
+      );
+    },
+    [apps, status],
   );
 
   if (Platform.OS !== 'android') return null;
 
   const minutes = Math.floor(Number(minutesText.replace(',', '.')));
   const minutesValid = Number.isFinite(minutes) && minutes >= 1 && minutes <= 24 * 60;
+
+  const toNum = (v: string) => Math.floor(Number(v.replace(',', '.')));
+  const useMin = toNum(useText);
+  const lockMin = toNum(lockText);
+  const useValid = Number.isFinite(useMin) && useMin >= 1 && useMin <= 1440;
+  const lockValid = Number.isFinite(lockMin) && lockMin >= 1 && lockMin <= 1440;
 
   const apply = async () => {
     if (selected.length === 0 || !minutesValid) return;
@@ -101,7 +147,22 @@ export function AppLockCard() {
     }
   };
 
-  const release = async () => {
+  const applyCycle = async () => {
+    if (selected.length === 0 || !useValid || !lockValid) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const enforced = await startUseCycle(selected, useMin * 60, lockMin * 60);
+      await refreshCycles();
+      setMessage(enforced ? t('lock.cycleApplied') : t('lock.needsAccessibility'));
+    } catch {
+      setMessage(t('lock.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doRelease = async () => {
     setBusy(true);
     try {
       await stopFocusBlock();
@@ -111,6 +172,56 @@ export function AppLockCard() {
       setBusy(false);
     }
   };
+
+  const doAction = async (action: PinAction) => {
+    if (action.kind === 'release') await doRelease();
+    else if (action.kind === 'cycle') {
+      await stopUseCycle(action.pkg);
+      await refreshCycles();
+    } else {
+      await setParentPin('');
+      setPinSet(false);
+    }
+  };
+
+  // Şifre varsa kaldırma işlemleri önce şifre sorar.
+  const guarded = async (action: PinAction) => {
+    if (!pinSet) return doAction(action);
+    setPinEntry('');
+    setPinError(null);
+    setPinPrompt(action);
+  };
+
+  const confirmPin = async () => {
+    if (!pinPrompt) return;
+    if (await verifyParentPin(pinEntry)) {
+      const action = pinPrompt;
+      setPinPrompt(null);
+      setPinEntry('');
+      await doAction(action);
+    } else {
+      setPinError(t('lock.pinWrong'));
+    }
+  };
+
+  const savePin = async () => {
+    if (!/^[0-9]{4,8}$/.test(newPin)) {
+      setPinError(t('lock.pinInvalid'));
+      return;
+    }
+    await setParentPin(newPin);
+    setNewPin('');
+    setPinError(null);
+    setPinSet(true);
+  };
+
+  const presetRow = (onPick: (m: number) => void) => (
+    <View style={styles.presets}>
+      {PRESETS.map((m) => (
+        <SketchButton key={m} label={m >= 60 && m % 60 === 0 ? `${m / 60} sa` : `${m} dk`} size="sm" variant="outline" onPress={() => onPick(m)} />
+      ))}
+    </View>
+  );
 
   return (
     <SketchCard tone="plain" seed={211} padding={14} style={{ marginTop: 14 }}>
@@ -126,10 +237,14 @@ export function AppLockCard() {
           <Text style={[design.type.body, { color: design.colors.ink }]}>
             {status.apps.map(nameOf).join(', ')}
           </Text>
-          <SketchButton label={t('lock.release')} variant="danger" icon="unlock" loading={busy} onPress={release} />
+          <SketchButton label={t('lock.release')} variant="danger" icon="unlock" loading={busy} onPress={() => void guarded({ kind: 'release' })} />
         </View>
       ) : (
         <View style={{ marginTop: 10 }}>
+          <View style={styles.presets}>
+            <SketchButton label={t('lock.modeNow')} size="sm" variant={mode === 'now' ? 'primary' : 'outline'} onPress={() => setMode('now')} />
+            <SketchButton label={t('lock.modeCycle')} size="sm" variant={mode === 'cycle' ? 'primary' : 'outline'} onPress={() => setMode('cycle')} />
+          </View>
           <SketchInput
             placeholder={t('lock.search')}
             value={query}
@@ -167,41 +282,127 @@ export function AppLockCard() {
             ))}
           </ScrollView>
 
-          <SketchInput
-            label={t('lock.minutes')}
-            value={minutesText}
-            onChangeText={(v) => setMinutesText(v.replace(/[^0-9]/g, '').slice(0, 4))}
-            keyboardType="number-pad"
-            hint={t('lock.minutesHint')}
-            error={minutesText.length > 0 && !minutesValid ? t('lock.minutesError') : null}
-            seed={17}
-          />
-
-          <SketchButton
-            label={t('lock.set', { count: selected.length })}
-            icon="lock"
-            size="lg"
-            fullWidth
-            loading={busy}
-            disabled={selected.length === 0 || !minutesValid}
-            onPress={apply}
-            style={{ marginTop: 10 }}
-          />
+          {mode === 'now' ? (
+            <>
+              <SketchInput
+                label={t('lock.minutes')}
+                value={minutesText}
+                onChangeText={(v) => setMinutesText(v.replace(/[^0-9]/g, '').slice(0, 4))}
+                keyboardType="number-pad"
+                hint={t('lock.minutesHint')}
+                error={minutesText.length > 0 && !minutesValid ? t('lock.minutesError') : null}
+                seed={17}
+              />
+              {presetRow((m) => setMinutesText(String(m)))}
+              <SketchButton
+                label={t('lock.set', { count: selected.length })}
+                icon="lock"
+                size="lg"
+                fullWidth
+                loading={busy}
+                disabled={selected.length === 0 || !minutesValid}
+                onPress={apply}
+                style={{ marginTop: 10 }}
+              />
+            </>
+          ) : (
+            <>
+              <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{t('lock.cycleHint')}</Text>
+              <SketchInput
+                label={t('lock.useMinutes')}
+                value={useText}
+                onChangeText={(v) => setUseText(v.replace(/[^0-9]/g, '').slice(0, 4))}
+                keyboardType="number-pad"
+                error={useText.length > 0 && !useValid ? t('lock.minutesError') : null}
+                seed={19}
+              />
+              {presetRow((m) => setUseText(String(m)))}
+              <SketchInput
+                label={t('lock.lockMinutes')}
+                value={lockText}
+                onChangeText={(v) => setLockText(v.replace(/[^0-9]/g, '').slice(0, 4))}
+                keyboardType="number-pad"
+                error={lockText.length > 0 && !lockValid ? t('lock.minutesError') : null}
+                seed={23}
+              />
+              {presetRow((m) => setLockText(String(m)))}
+              <SketchButton
+                label={t('lock.setCycle', { count: selected.length })}
+                icon="lock"
+                size="lg"
+                fullWidth
+                loading={busy}
+                disabled={selected.length === 0 || !useValid || !lockValid}
+                onPress={applyCycle}
+                style={{ marginTop: 10 }}
+              />
+            </>
+          )}
         </View>
       )}
 
-      {status && !status.accessibilityEnabled ? (
-        <View style={{ marginTop: 12, gap: 6 }}>
-          <Text style={[design.type.captionItalic, { color: design.colors.warning }]}>{t('lock.needsAccessibility')}</Text>
-          <SketchButton
-            label={t('lock.openAccessibility')}
-            variant="outline"
-            size="sm"
-            icon="shield"
-            onPress={() => void requestBlockingPermission()}
-          />
+      {cycles.length > 0 ? (
+        <View style={{ marginTop: 14, gap: 8 }}>
+          <Text style={[design.type.label, { color: design.colors.inkSoft }]}>{t('lock.cyclesTitle')}</Text>
+          {cycles.map((c) => {
+            const left = Math.max(0, c.useSeconds - c.usedSeconds);
+            const lockedLeft = c.lockedUntilMs > 0 ? (c.lockedUntilMs - now) / 1000 : 0;
+            return (
+              <View key={c.appIdentifier} style={styles.row}>
+                <AppIcon appIdentifier={c.appIdentifier} displayName={c.displayName} size={32} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[design.type.body, { color: design.colors.ink }]}>{c.displayName}</Text>
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                    {lockedLeft > 0
+                      ? t('lock.cycleLocked', { time: formatClock(lockedLeft) })
+                      : t('lock.cycleUsing', { time: formatClock(left), lock: Math.round(c.lockSeconds / 60) })}
+                  </Text>
+                </View>
+                <SketchButton label={t('lock.remove')} size="sm" variant="ghost" onPress={() => void guarded({ kind: 'cycle', pkg: c.appIdentifier })} />
+              </View>
+            );
+          })}
         </View>
       ) : null}
+
+      <View style={{ marginTop: 14, gap: 6 }}>
+        <Text style={[design.type.label, { color: design.colors.inkSoft }]}>{t('lock.pinTitle')}</Text>
+        <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{t('lock.pinHint')}</Text>
+        {pinSet ? (
+          <>
+            <Text style={[design.type.captionItalic, { color: design.colors.ink }]}>{t('lock.pinSaved')}</Text>
+            <SketchButton label={t('lock.pinRemove')} size="sm" variant="outline" onPress={() => void guarded({ kind: 'removePin' })} />
+          </>
+        ) : (
+          <>
+            <SketchInput
+              placeholder={t('lock.pinNew')}
+              value={newPin}
+              onChangeText={(v) => setNewPin(v.replace(/[^0-9]/g, '').slice(0, 8))}
+              keyboardType="number-pad"
+              secureTextEntry
+              seed={29}
+            />
+            <SketchButton label={t('lock.pinSet')} size="sm" variant="outline" onPress={() => void savePin()} />
+          </>
+        )}
+        {pinPrompt ? (
+          <View style={{ gap: 6 }}>
+            <SketchInput
+              placeholder={t('lock.pinCurrent')}
+              value={pinEntry}
+              onChangeText={(v) => setPinEntry(v.replace(/[^0-9]/g, '').slice(0, 8))}
+              keyboardType="number-pad"
+              secureTextEntry
+              seed={31}
+            />
+            <SketchButton label={t('lock.pinConfirm')} size="sm" onPress={() => void confirmPin()} />
+          </View>
+        ) : null}
+        {pinError ? <Text style={[design.type.captionItalic, { color: design.colors.warning }]}>{pinError}</Text> : null}
+      </View>
+
+      <PermissionPanel />
 
       {message ? (
         <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 8 }]}>{message}</Text>
@@ -212,5 +413,6 @@ export function AppLockCard() {
 
 const styles = StyleSheet.create({
   list: { maxHeight: 300, marginVertical: 8 },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
 });

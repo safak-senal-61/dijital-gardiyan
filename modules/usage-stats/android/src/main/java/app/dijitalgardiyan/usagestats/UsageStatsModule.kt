@@ -103,11 +103,82 @@ class UsageStatsModule : Module() {
     }
 
     AsyncFunction("requestBlockingPermission") {
-      val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      }
-      context.startActivity(intent)
+      openAccessibilitySettings()
     }
+
+    AsyncFunction("openAppDetails") {
+      launchFirst(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+        Intent(Settings.ACTION_APPLICATION_SETTINGS),
+      )
+    }
+
+    AsyncFunction("getBackgroundStatus") {
+      val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+      if (pm?.isIgnoringBatteryOptimizations(context.packageName) == true) "granted" else "denied"
+    }
+
+    AsyncFunction("requestBackgroundPermission") {
+      val m = Build.MANUFACTURER.lowercase(Locale.ROOT)
+      val intents = mutableListOf<Intent>()
+      intents.add(
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")),
+      )
+      when {
+        m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") -> {
+          intents.add(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")))
+        }
+        m.contains("huawei") || m.contains("honor") -> {
+          intents.add(Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")))
+        }
+        m.contains("oppo") || m.contains("realme") || m.contains("oneplus") -> {
+          intents.add(Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")))
+          intents.add(Intent().setComponent(ComponentName("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity")))
+        }
+        m.contains("vivo") -> {
+          intents.add(Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")))
+        }
+        m.contains("samsung") -> {
+          intents.add(Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")))
+        }
+      }
+      intents.add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+      intents.add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+      launchFirst(*intents.toTypedArray())
+    }
+
+    AsyncFunction("startGuardian") {
+      GuardianMonitorService.syncServiceState(context)
+    }
+
+    AsyncFunction("startUseCycle") { apps: List<String>, useSeconds: Int, lockSeconds: Int ->
+      CycleEngine.upsert(context, apps, useSeconds.toLong(), lockSeconds.toLong())
+      GuardianMonitorService.syncServiceState(context)
+      isAccessibilityEnabled()
+    }
+
+    AsyncFunction("getUseCycles") {
+      val now = System.currentTimeMillis()
+      CycleEngine.load(context).map {
+        mapOf(
+          "appIdentifier" to it.pkg,
+          "displayName" to AppLabels.resolve(context, it.pkg),
+          "useSeconds" to it.useSec,
+          "lockSeconds" to it.lockSec,
+          "usedSeconds" to it.usedSec,
+          "lockedUntilMs" to (if (it.lockedUntilMs > now) it.lockedUntilMs else 0L),
+        )
+      }
+    }
+
+    AsyncFunction("stopUseCycle") { pkg: String? ->
+      CycleEngine.remove(context, pkg?.takeIf { it.isNotBlank() })
+      GuardianMonitorService.syncServiceState(context)
+    }
+
+    AsyncFunction("hasParentPin") { GuardianPolicyStore.hasPin(context) }
+    AsyncFunction("setParentPin") { pin: String -> GuardianPolicyStore.setPin(context, pin) }
+    AsyncFunction("verifyParentPin") { pin: String -> GuardianPolicyStore.verifyPin(context, pin) }
 
     AsyncFunction("syncBlockingRules") { rulesJson: String ->
       GuardianPolicyStore.saveLimitsJson(context, rulesJson)
@@ -126,6 +197,7 @@ class UsageStatsModule : Module() {
         "active" to rule.active,
         "endEpochMs" to rule.endEpochMs,
         "apps" to rule.blockedApps.toList(),
+        "appNames" to rule.blockedApps.map { AppLabels.resolve(context, it) },
         "accessibilityEnabled" to isAccessibilityEnabled(),
       )
     }
@@ -159,6 +231,24 @@ class UsageStatsModule : Module() {
   }
 
   /** Dijital Gardiyan AccessibilityService'i ayarlardan etkinleştirilmiş mi? */
+  private fun launchFirst(vararg intents: Intent) {
+    for (intent in intents) {
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (runCatching { context.startActivity(intent) }.isSuccess) return
+    }
+  }
+
+  /** Erişilebilirlik listesini açar; destekleyen cihazlarda doğrudan Dijital Gardiyan satırına gider. */
+  private fun openAccessibilitySettings() {
+    val flat = ComponentName(context, GuardianAccessibilityService::class.java).flattenToString()
+    val args = android.os.Bundle().apply { putString(":settings:fragment_args_key", flat) }
+    val direct = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+      putExtra(":settings:fragment_args_key", flat)
+      putExtra(":settings:show_fragment_args", args)
+    }
+    launchFirst(direct, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+  }
+
   private fun isAccessibilityEnabled(): Boolean {
     val expected = ComponentName(context, GuardianAccessibilityService::class.java).flattenToString()
     val enabled = Settings.Secure.getString(

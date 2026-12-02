@@ -118,7 +118,44 @@ object GuardianPolicyStore {
   fun hasActiveProtection(context: Context): Boolean {
     val hasEnabledLimits = loadLimits(context).any { it.enabled }
     val hasFocus = loadFocusRule(context).active
-    return hasEnabledLimits || hasFocus
+    val hasCycles = CycleEngine.load(context).isNotEmpty()
+    // Sallama kartı açıksa servis de çalışmalı: Android arka plandaki uygulamalara sensör vermez.
+    return hasEnabledLimits || hasFocus || hasCycles || isShakePeekEnabled(context)
+  }
+
+  // --- Ebeveyn şifresi ---
+  private const val KEY_PIN = "parent_pin"
+  private const val KEY_BYPASS = "bypass_json"
+
+  fun hasPin(context: Context): Boolean = prefs(context).getString(KEY_PIN, null) != null
+
+  fun setPin(context: Context, pin: String) {
+    if (pin.isBlank()) { prefs(context).edit().remove(KEY_PIN).apply(); return }
+    val salt = java.util.UUID.randomUUID().toString().take(12)
+    prefs(context).edit().putString(KEY_PIN, "$salt:${hash(salt, pin)}").apply()
+  }
+
+  fun verifyPin(context: Context, pin: String): Boolean {
+    val stored = prefs(context).getString(KEY_PIN, null) ?: return true
+    val parts = stored.split(":")
+    return parts.size == 2 && hash(parts[0], pin) == parts[1]
+  }
+
+  private fun hash(salt: String, pin: String): String =
+    java.security.MessageDigest.getInstance("SHA-256").digest("$salt|$pin".toByteArray())
+      .joinToString("") { "%02x".format(it) }
+
+  /** Şifre doğru girilince uygulama için geçici izin: tüm kurallar bu süre boyunca yok sayılır. */
+  fun grantBypass(context: Context, pkg: String, untilMs: Long) {
+    val obj = runCatching { JSONObject(prefs(context).getString(KEY_BYPASS, "{}") ?: "{}") }.getOrDefault(JSONObject())
+    obj.put(pkg, untilMs)
+    prefs(context).edit().putString(KEY_BYPASS, obj.toString()).apply()
+    CycleEngine.resetPackage(context, pkg)
+  }
+
+  fun isBypassed(context: Context, pkg: String, nowMs: Long): Boolean {
+    val obj = runCatching { JSONObject(prefs(context).getString(KEY_BYPASS, "{}") ?: "{}") }.getOrNull() ?: return false
+    return obj.optLong(pkg, 0L) > nowMs
   }
 
   fun setShakePeekEnabled(context: Context, enabled: Boolean) {

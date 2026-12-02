@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import java.util.TimeZone
@@ -21,17 +23,38 @@ class GuardianAccessibilityService : AccessibilityService() {
   private var lastBlockedPkg: String? = null
   private var lastBlockedAtMs: Long = 0L
   private var currentForegroundPkg: String? = null
+  private var lastEventAtMs: Long = 0L
+  private var lastTickAtMs: Long = 0L
+  private var lastReconcileAtMs: Long = 0L
+  private var lastUsageRefreshAtMs: Long = 0L
+  private var usageMap: Map<String, Long> = emptyMap()
+  private var ticking = false
 
+  private val handler = Handler(Looper.getMainLooper())
   private lateinit var overlay: TopPeekOverlay
   private lateinit var shakeDetector: ShakeDetector
+
+  private val tick = object : Runnable {
+    override fun run() {
+      ticking = true
+      runCatching { enforce() }
+      if (isScreenOn()) handler.postDelayed(this, 1_000L) else ticking = false
+    }
+  }
 
   private val screenReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       when (intent?.action) {
-        Intent.ACTION_SCREEN_ON -> syncShakeState()
+        Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+          syncShakeState()
+          startTicking()
+        }
         Intent.ACTION_SCREEN_OFF -> {
           shakeDetector.stop()
           overlay.dismiss()
+          handler.removeCallbacks(tick)
+          ticking = false
+          currentForegroundPkg = null
         }
       }
     }
@@ -46,27 +69,55 @@ class GuardianAccessibilityService : AccessibilityService() {
     val filter = IntentFilter().apply {
       addAction(Intent.ACTION_SCREEN_ON)
       addAction(Intent.ACTION_SCREEN_OFF)
+      addAction(Intent.ACTION_USER_PRESENT)
     }
     registerReceiver(screenReceiver, filter)
+    // Ön plan servisi süreci canlı tutar; Android arka plandaki uygulamalara ivmeölçer vermez.
+    runCatching { GuardianMonitorService.syncServiceState(this) }
     syncShakeState()
+    startTicking()
   }
 
   override fun onDestroy() {
     if (instance === this) instance = null
+    handler.removeCallbacks(tick)
     runCatching { unregisterReceiver(screenReceiver) }
     if (::shakeDetector.isInitialized) shakeDetector.stop()
     if (::overlay.isInitialized) overlay.dismiss()
     super.onDestroy()
   }
 
+  private fun isScreenOn(): Boolean =
+    (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+
+  private fun startTicking() {
+    if (ticking) return
+    lastTickAtMs = System.currentTimeMillis()
+    handler.removeCallbacks(tick)
+    handler.post(tick)
+  }
+
   fun syncShakeState() {
     if (!::shakeDetector.isInitialized) return
-    val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-    val screenOn = pm?.isInteractive ?: true
-    if (screenOn && GuardianPolicyStore.isShakePeekEnabled(this)) {
+    if (isScreenOn() && GuardianPolicyStore.isShakePeekEnabled(this)) {
       shakeDetector.start()
     } else {
       shakeDetector.stop()
+    }
+  }
+
+  private fun isIgnoredWindowPackage(pkg: String): Boolean =
+    pkg == "com.android.systemui" || pkg == "android" || pkg.contains("inputmethod") ||
+      pkg.contains("honeyboard") || pkg.contains("keyboard")
+
+  /** Pencere olayı kaçmış olabilir: kullanım olaylarındaki daha yeni bir ön plan bilgisini kabul eder. */
+  private fun reconcileForeground() {
+    val now = System.currentTimeMillis()
+    if (now - lastReconcileAtMs < 2_500L) return
+    lastReconcileAtMs = now
+    val fg = UsageSnapshot.currentForeground(this) ?: return
+    if (fg.second > lastEventAtMs + 500L && fg.first != currentForegroundPkg && !isIgnoredWindowPackage(fg.first)) {
+      currentForegroundPkg = fg.first
     }
   }
 
@@ -80,51 +131,88 @@ class GuardianAccessibilityService : AccessibilityService() {
     }
 
     if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-    // Bildirim paneli ve klavye pencereleri "ön plandaki uygulama" sayılmaz.
-    if (pkg == "com.android.systemui" || pkg.contains("inputmethod") || pkg.contains("honeyboard") || pkg.contains("keyboard")) return
+    if (isIgnoredWindowPackage(pkg)) return
 
+    lastEventAtMs = System.currentTimeMillis()
     if (pkg != currentForegroundPkg) {
       currentForegroundPkg = pkg
       SocialStatsStore.recordTransition(this, pkg)
     }
+    startTicking()
+    runCatching { enforce() }
+  }
 
+  /** Her saniye ve her pencere değişiminde çalışır: sayaçları işler, gerekirse kilit ekranını açar. */
+  private fun enforce() {
     val now = System.currentTimeMillis()
-    val decision = LimitEvaluator.evaluate(
-      packageName = pkg,
-      ownPackageName = packageName,
-      nowEpochMs = now,
-      zone = TimeZone.getDefault(),
-      focus = GuardianPolicyStore.loadFocusRule(this),
-      limits = GuardianPolicyStore.loadLimits(this),
-      todayUsageSecondsByPackage = GuardianPolicyStore.loadTodayUsageMap(this),
-    )
+    val elapsed = now - lastTickAtMs
+    val dt = (elapsed / 1000L).coerceIn(0L, 3L)
+    if (elapsed > 3_000L) lastTickAtMs = now else if (dt > 0L) lastTickAtMs += dt * 1000L
 
-    if (!decision.blocked) return
+    reconcileForeground()
+    val pkg = currentForegroundPkg ?: return
+    if (pkg == packageName || pkg in UsageSnapshot.hiddenPackages(this)) {
+      CycleEngine.tick(this, null, now, dt)
+      return
+    }
 
-    // Aynı paket için çok kısa aralıkla tekrar Intent fırlatmayı önle.
-    if (pkg == lastBlockedPkg && (now - lastBlockedAtMs) < 700L) return
+    val cycleLockedUntil = CycleEngine.tick(this, pkg, now, dt)
+    if (GuardianPolicyStore.isBypassed(this, pkg, now)) return
+
+    var decisionReason: String? = null
+    var endMs = 0L
+    if (cycleLockedUntil != null) {
+      decisionReason = "CYCLE"
+      endMs = cycleLockedUntil
+    } else {
+      val limits = GuardianPolicyStore.loadLimits(this)
+      if (limits.any { it.enabled && it.dailyLimitSeconds > 0 } && now - lastUsageRefreshAtMs > 20_000L) {
+        lastUsageRefreshAtMs = now
+        usageMap = runCatching { UsageSnapshot.todayMap(this) }.getOrDefault(usageMap)
+      }
+      val focus = GuardianPolicyStore.loadFocusRule(this)
+      val decision = LimitEvaluator.evaluate(
+        packageName = pkg,
+        ownPackageName = packageName,
+        nowEpochMs = now,
+        zone = TimeZone.getDefault(),
+        focus = focus,
+        limits = limits,
+        todayUsageSecondsByPackage = usageMap,
+      )
+      if (!decision.blocked) return
+      decisionReason = decision.reason?.name ?: ""
+      if (decision.reason == LimitEvaluator.BlockReason.FOCUS) endMs = focus.endEpochMs
+    }
+
+    if (pkg == lastBlockedPkg && (now - lastBlockedAtMs) < 1_500L) return
     lastBlockedPkg = pkg
     lastBlockedAtMs = now
 
     val overlayIntent = Intent(this, BlockOverlayActivity::class.java).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
       putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, pkg)
-      putExtra(BlockOverlayActivity.EXTRA_DISPLAY_NAME, decision.displayName)
-      putExtra(BlockOverlayActivity.EXTRA_REASON, decision.reason?.name ?: "")
+      putExtra(BlockOverlayActivity.EXTRA_DISPLAY_NAME, AppLabels.resolve(this, pkg))
+      putExtra(BlockOverlayActivity.EXTRA_REASON, decisionReason)
+      putExtra(BlockOverlayActivity.EXTRA_END_MS, endMs)
     }
-    startActivity(overlayIntent)
+    runCatching { startActivity(overlayIntent) }
+    // Kilit ekranı açılamazsa (arka plan etkinlik kısıtı) yine de uygulamadan çıkar.
+    handler.postDelayed({
+      if (currentForegroundPkg == pkg) performGlobalAction(GLOBAL_ACTION_HOME)
+    }, 700L)
   }
 
   private fun showPeekCard() {
     if (!GuardianPolicyStore.isShakePeekEnabled(this)) return
+    reconcileForeground()
     val pkg = currentForegroundPkg.orEmpty()
-    val ownPkg = packageName
-    val hidden = UsageSnapshot.hiddenPackages(this)
+        val hidden = UsageSnapshot.hiddenPackages(this)
     // Kart açıldığı anda güncel kullanım okunur (limit/odak olmasa da).
     val usageMap = runCatching { UsageSnapshot.todayMap(this) }.getOrDefault(emptyMap())
     val limits = GuardianPolicyStore.loadLimits(this)
     val social = SocialStatsStore.snapshot(this)
-    val isApp = pkg.isNotBlank() && pkg != ownPkg && pkg !in hidden
+    val isApp = pkg.isNotBlank() && pkg !in hidden
     val appName = if (isApp) resolveAppName(pkg, limits) else "Ana Ekran"
 
     overlay.show {
@@ -149,6 +237,7 @@ class GuardianAccessibilityService : AccessibilityService() {
             "Kilitli: $names · kalan $remaining"
           }
         }
+        isApp && CycleEngine.describe(this, pkg, now) != null -> CycleEngine.describe(this, pkg, now)!!
         isApp -> LimitEvaluator.describeRemainingLock(pkg, now, TimeZone.getDefault(), focus, limits, usageMap)
         else -> "Aktif uygulama kilidi yok"
       }
@@ -177,15 +266,8 @@ class GuardianAccessibilityService : AccessibilityService() {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
   }
 
-  private fun resolveAppName(pkg: String, limits: List<LimitEvaluator.LimitRule>): String {
-    if (pkg.isBlank()) return "Ana Ekran"
-    SocialStatsStore.socialPackages[pkg]?.let { return it }
-    limits.firstOrNull { it.appIdentifier == pkg }?.displayName?.takeIf { it.isNotBlank() }?.let { return it }
-    return runCatching {
-      val info = packageManager.getApplicationInfo(pkg, 0)
-      packageManager.getApplicationLabel(info).toString()
-    }.getOrDefault(pkg)
-  }
+  private fun resolveAppName(pkg: String, limits: List<LimitEvaluator.LimitRule>): String =
+    AppLabels.resolve(this, pkg)
 
   override fun onInterrupt() {
     if (::overlay.isInitialized) overlay.dismiss()
