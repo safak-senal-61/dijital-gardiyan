@@ -16,11 +16,11 @@ import java.util.Locale
  */
 object SocialStatsStore {
 
-  private const val PREFS_NAME = "dijital_gardiyan_social_stats_v1"
+  private const val PREFS_NAME = "dijital_gardiyan_social_stats_v2"
   private const val KEY_DATE = "stats_date"
   private const val KEY_SCROLLS_BY_PKG = "scrolls_by_pkg"
   private const val KEY_TRANSITIONS_BY_PKG = "transitions_by_pkg"
-  private const val SCROLL_DEBOUNCE_MS = 1_200L
+  private const val SCROLL_DEBOUNCE_MS = 700L
 
   val socialPackages: Map<String, String> = mapOf(
     "com.instagram.android" to "Instagram",

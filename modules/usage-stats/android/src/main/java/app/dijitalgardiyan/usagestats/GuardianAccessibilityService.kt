@@ -126,7 +126,7 @@ class GuardianAccessibilityService : AccessibilityService() {
     val pkg = event.packageName?.toString() ?: return
 
     if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-      SocialStatsStore.recordScroll(this, pkg)
+      countScroll(event, pkg)
       return
     }
 
@@ -136,10 +136,39 @@ class GuardianAccessibilityService : AccessibilityService() {
     lastEventAtMs = System.currentTimeMillis()
     if (pkg != currentForegroundPkg) {
       currentForegroundPkg = pkg
+      scrollAccumPx = 0
+      // Sadece uygulamaya girişler sayılır; uygulama içi pencere/diyalog değişimleri sayılmaz.
       SocialStatsStore.recordTransition(this, pkg)
     }
     startTicking()
     runCatching { enforce() }
+  }
+
+  private var scrollPkg: String? = null
+  private var scrollAccumPx = 0
+  private var lastIndexScrollAtMs = 0L
+
+  /**
+   * Yalnızca ekran açıkken, ön plandaki sosyal medya uygulamasında ve gerçek bir kaydırma
+   * olduğunda sayar: bir kaydırma = yaklaşık bir ekran boyu kayma ya da akıştaki öğe değişimi.
+   */
+  private fun countScroll(event: AccessibilityEvent, pkg: String) {
+    if (!SocialStatsStore.isSocialApp(pkg)) return
+    if (pkg != currentForegroundPkg || !isScreenOn()) return
+    if (scrollPkg != pkg) { scrollPkg = pkg; scrollAccumPx = 0 }
+    val now = System.currentTimeMillis()
+    val dy = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) Math.abs(event.scrollDeltaY) else 0
+    val itemChanged = event.fromIndex >= 0 && event.toIndex >= 0 && event.fromIndex != event.toIndex
+    if (itemChanged && dy == 0 && now - lastIndexScrollAtMs > 900L) {
+      lastIndexScrollAtMs = now
+      SocialStatsStore.recordScroll(this, pkg, now)
+      return
+    }
+    scrollAccumPx += dy
+    if (scrollAccumPx >= 1200) {
+      scrollAccumPx = 0
+      SocialStatsStore.recordScroll(this, pkg, now)
+    }
   }
 
   /** Her saniye ve her pencere değişiminde çalışır: sayaçları işler, gerekirse kilit ekranını açar. */
@@ -244,9 +273,9 @@ class GuardianAccessibilityService : AccessibilityService() {
 
       val pkgSocial = social.byApp.firstOrNull { it.packageName == pkg }
       val socialLine = if (pkgSocial != null) {
-        "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} geçiş"
+        "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} açılış"
       } else {
-        "Sosyal medya bugün: ~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} geçiş"
+        "Sosyal medya bugün: ~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} açılış"
       }
 
       TopPeekOverlay.CardData(title = appName, usageLine = usageLine, lockLine = lockLine, socialLine = socialLine)
