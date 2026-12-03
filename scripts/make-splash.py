@@ -49,16 +49,20 @@ def build(src: Image.Image, w: int, h: int) -> Image.Image:
     fg = src.resize((round(src.width * scale), round(src.height * scale)), Image.LANCZOS)
     fg = ImageEnhance.Sharpness(fg).enhance(1.12)
 
+    # Kenarları yumuşakça bulanık zemine karıştır: "kâğıda yapıştırılmış
+    # fotoğraf" görüntüsü olmasın, tek parça bir açılış ekranı kalsın.
+    mask = Image.new("L", (fg.width, fg.height), 255)
+    feather = max(18, int(min(fg.width, fg.height) * 0.035))
+    px = mask.load()
+    for y in range(fg.height):
+        for x in range(fg.width):
+            edge = min(x, y, fg.width - 1 - x, fg.height - 1 - y)
+            if edge < feather:
+                px[x, y] = int(255 * (edge / feather))
+    mask = mask.filter(ImageFilter.GaussianBlur(feather * 0.35))
+
     canvas = bg.copy()
-    # Çizimin arkasına çok hafif bir kâğıt halesi: kenarlar sert kesilmesin.
-    halo = Image.new("RGBA", (fg.width + 96, fg.height + 96), PAPER + (255,))
-    halo = halo.filter(ImageFilter.GaussianBlur(26))
-    canvas.paste(
-        halo,
-        ((w - halo.width) // 2, (h - halo.height) // 2),
-        halo,
-    )
-    canvas.paste(fg, ((w - fg.width) // 2, (h - fg.height) // 2))
+    canvas.paste(fg, ((w - fg.width) // 2, (h - fg.height) // 2), mask)
     return canvas
 
 

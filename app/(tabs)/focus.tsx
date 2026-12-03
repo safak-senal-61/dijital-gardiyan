@@ -20,12 +20,14 @@ import { startFocusBlock } from '@/features/usage/usageModule';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatClock } from '@/lib/format';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { useMotionLevel } from '@/design-system/useMotion';
 import { useDesign } from '@/design-system/theme';
 
 const durations = [15, 25, 45, 60, 90] as const;
 
 export default function FocusScreen() {
   const design = useDesign();
+  const motionLevel = useMotionLevel();
   const { t } = useTranslation();
   const defaultMinutes = useSettingsStore((s) => s.defaultFocusMinutes);
   const [minutes, setMinutes] = useState(defaultMinutes);
@@ -85,7 +87,7 @@ export default function FocusScreen() {
       <AppLockCard />
 
       {isActive ? (
-        <Animated.View entering={FadeInDown.duration(320)}>
+        <Animated.View entering={motionLevel === 'off' ? undefined : FadeInDown.duration(320)}>
           <SketchCard
             tone={status === 'paused' ? 'butter' : 'lavender'}
             seed={77}

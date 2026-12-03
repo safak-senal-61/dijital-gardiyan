@@ -4,6 +4,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 
 import { hatch, sketchCircle, smoothPath, wobblyLine, wobblyRect } from '@/design-system/pencil';
+import { useMotionLevel } from '@/design-system/useMotion';
 import { useDesign } from '@/design-system/theme';
 import { useMeasured } from '@/design-system/useMeasured';
 
@@ -163,6 +164,7 @@ function Line({
   onLayout,
 }: Extract<SketchChartProps, { variant: 'line' }> & Measured) {
   const design = useDesign();
+  const level = useMotionLevel();
   const max = useMemo(() => niceMax(data.map((d) => d.value)), [data]);
   const points = useMemo(() => {
     if (width <= 0 || data.length === 0) return [];
@@ -178,7 +180,7 @@ function Line({
   return (
     <View onLayout={onLayout}>
       {width > 0 && points.length > 1 ? (
-        <Animated.View entering={FadeIn.duration(320)}>
+        <Animated.View entering={level === 'off' ? undefined : FadeIn.duration(320)}>
           <Svg width={width} height={height}>
             <Path
               d={wobblyLine(4, height - 22, width - 4, height - 22, 12, 0.8, 6)}
@@ -227,6 +229,7 @@ function Donut({
   onLayout,
 }: Extract<SketchChartProps, { variant: 'donut' }> & Measured) {
   const design = useDesign();
+  const level = useMotionLevel();
   const total = data.reduce((sum, d) => sum + d.value, 0);
   const radius = diameter / 2 - 12;
   const center = diameter / 2;
@@ -300,7 +303,11 @@ function Donut({
 
       <View style={styles.legend}>
         {data.map((datum, index) => (
-          <Animated.View key={datum.label} entering={FadeInDown.delay(index * 60).duration(260)} style={styles.legendRow}>
+          <Animated.View
+            key={datum.label}
+            entering={level === 'off' ? undefined : FadeInDown.delay(index * 60).duration(260)}
+            style={styles.legendRow}
+          >
             <View style={[styles.legendDot, { backgroundColor: design.colors[datum.tone ?? 'mint'] }]} />
             <Text style={[design.type.body, { color: design.colors.ink, fontSize: 15, flex: 1 }]} numberOfLines={1}>
               {datum.label}
