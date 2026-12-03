@@ -40,11 +40,31 @@ class GuardianMonitorService : Service() {
    * olarak durmuş olsa bile sayaç doğru ilerlesin. CycleEngine zaman tabanlı
    * çalıştığı için iki yerden tetiklenmesi süreyi iki kez saymaz.
    */
+  private var lastOverlayAtMs = 0L
+
   private fun tickCycles() {
     if (!hasCycles()) return
     runCatching {
+      val now = System.currentTimeMillis()
       val fg = UsageSnapshot.currentForeground(this)?.first
-      CycleEngine.tick(this, fg, System.currentTimeMillis())
+      val lockedUntil = CycleEngine.tick(this, fg, now)
+      // Erişilebilirlik servisi ölmüş olsa bile döngü kilidi görünür olsun:
+      // kilitli uygulama ön plandaysa engel ekranını buradan da açmayı dene.
+      // (Android 10+ arka plandan etkinlik başlatmayı kısıtlayabilir; bu yüzden
+      // hata yutulur, erişilebilirlik servisi asıl güvenilir yoldur.)
+      if (lockedUntil != null && lockedUntil > now && fg != null && fg != packageName &&
+        now - lastOverlayAtMs > 2_000L
+      ) {
+        lastOverlayAtMs = now
+        val intent = Intent(this, BlockOverlayActivity::class.java).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+          putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, fg)
+          putExtra(BlockOverlayActivity.EXTRA_DISPLAY_NAME, AppLabels.resolve(this@GuardianMonitorService, fg))
+          putExtra(BlockOverlayActivity.EXTRA_REASON, "CYCLE")
+          putExtra(BlockOverlayActivity.EXTRA_END_MS, lockedUntil)
+        }
+        startActivity(intent)
+      }
     }
   }
 
@@ -114,7 +134,11 @@ class GuardianMonitorService : Service() {
       val serviceIntent = Intent(appCtx, GuardianMonitorService::class.java)
       if (GuardianPolicyStore.hasActiveProtection(appCtx)) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-          appCtx.startForegroundService(serviceIntent)
+          // Android 12+ arka plandan ön plan servisi başlatmayı kısıtlayabilir;
+          // başarısız olursa çökmeden normal servis olarak dene.
+          if (runCatching { appCtx.startForegroundService(serviceIntent) }.isFailure) {
+            runCatching { appCtx.startService(serviceIntent) }
+          }
         } else {
           appCtx.startService(serviceIntent)
         }

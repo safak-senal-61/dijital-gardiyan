@@ -439,7 +439,12 @@
     "pinConfirm": "Confirm",
     "pinWrong": "Wrong password.",
     "pinRemove": "Remove password",
-    "pinInvalid": "Password must be 4-8 digits."
+    "pinInvalid": "Password must be 4-8 digits.",
+    "cycleServiceStopped": "The cycle is saved and counting, but the lock service is not alive right now, so the block screen cannot appear. Tap Retry below; if that fails, turn the Dijital Gardiyan row off and on in Accessibility settings.",
+    "cycleRunning": "Cycle running · {{count}} apps",
+    "stopAll": "Stop cycles",
+    "selectFirst": "Pick at least one app from the list first.",
+    "grantUsage": "Open usage access to list apps"
   },
   "perm": {
     "usage": "Usage access",

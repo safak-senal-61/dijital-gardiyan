@@ -439,7 +439,12 @@
     "pinConfirm": "Onayla",
     "pinWrong": "Şifre yanlış.",
     "pinRemove": "Şifreyi kaldır",
-    "pinInvalid": "Şifre 4-8 rakam olmalı."
+    "pinInvalid": "Şifre 4-8 rakam olmalı.",
+    "cycleServiceStopped": "Döngü kaydedildi ve sayaç çalışıyor; ancak kilit servisi şu an canlı değil, bu yüzden uygulama açılırken kilit ekranı gösterilemez. Aşağıdaki \"Yeniden dene\" düğmesine bas, olmazsa erişilebilirlik ayarında Dijital Gardiyan satırını kapatıp yeniden aç.",
+    "cycleRunning": "Döngü çalışıyor · {{count}} uygulama",
+    "stopAll": "Döngüleri durdur",
+    "selectFirst": "Önce listeden en az bir uygulama seç.",
+    "grantUsage": "Uygulama listesi için kullanım erişimini aç"
   },
   "perm": {
     "usage": "Kullanım erişimi",

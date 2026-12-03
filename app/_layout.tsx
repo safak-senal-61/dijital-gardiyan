@@ -32,6 +32,10 @@ const queryClient = new QueryClient({
 
 function RootStack() {
   const design = useDesign();
+  const motion = useSettingsStore((s) => s.motion);
+  // Hareket kapalıysa ekran geçişleri de anında olur; yumuşak kaydırma yerine
+  // hiç animasyon kurulmaz.
+  const screenAnimation = motion === 'off' ? 'none' : 'slide_from_right';
   return (
     <>
       <StatusBar style={design.isDark ? 'light' : 'dark'} />
@@ -39,17 +43,17 @@ function RootStack() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: design.colors.paper },
-          animation: 'slide_from_right',
+          animation: screenAnimation,
         }}
       >
-        <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
-        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-        <Stack.Screen name="limits" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="goal-editor" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="(onboarding)" options={{ animation: motion === 'off' ? 'none' : 'fade' }} />
+        <Stack.Screen name="(tabs)" options={{ animation: motion === 'off' ? 'none' : 'fade' }} />
+        <Stack.Screen name="limits" options={{ presentation: 'modal', animation: motion === 'off' ? 'none' : 'slide_from_bottom' }} />
+        <Stack.Screen name="goal-editor" options={{ presentation: 'modal', animation: motion === 'off' ? 'none' : 'slide_from_bottom' }} />
         <Stack.Screen name="reports" />
         <Stack.Screen name="premium" />
         <Stack.Screen name="permissions" />
-        <Stack.Screen name="notifications" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="notifications" options={{ presentation: 'modal', animation: motion === 'off' ? 'none' : 'slide_from_bottom' }} />
       </Stack>
     </>
   );

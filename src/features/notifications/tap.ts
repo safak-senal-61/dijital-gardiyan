@@ -39,8 +39,11 @@ function navigate(target: string, attempt = 0): void {
     router.push(target as never);
   } catch {
     // Yönlendirici henüz hazır değilse kısa bir gecikmeyle bir kez daha dene.
-    if (attempt < 2) {
-      setTimeout(() => navigate(target, attempt + 1), 350);
+    // Yönlendirici (özellikle soğuk açılışta) henüz hazır olmayabilir: birkaç
+    // kez, artan aralıklarla denenir. Önceden tek denemeydi ve bildirime
+    // dokunulduğunda uygulama ana ekranda kalabiliyordu.
+    if (attempt < 6) {
+      setTimeout(() => navigate(target, attempt + 1), 250 + attempt * 200);
     }
   }
 }

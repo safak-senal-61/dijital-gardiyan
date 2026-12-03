@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dijital Gardiyan",
     "slug": "dijital-gardiyan",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "scheme": "gardiyan",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,13 +22,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FBF6F0",
-          "image": "./assets/icon.png",
-          "imageWidth": 220,
-          "resizeMode": "contain",
+          "backgroundColor": "#FAF4E9",
+          "image": "./assets/splash-bg.jpg",
+          "imageWidth": 412,
+          "resizeMode": "cover",
           "dark": {
-            "backgroundColor": "#FBF6F0",
-            "image": "./assets/icon.png"
+            "backgroundColor": "#111827",
+            "image": "./assets/splash-bg.jpg",
+            "resizeMode": "cover"
           }
         }
       ]

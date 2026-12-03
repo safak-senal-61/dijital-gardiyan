@@ -14,7 +14,7 @@ Bu dosya projedeki **her özelliğin** gerçek durumunu tek listede gösterir.
 > Platform kısıtlamaları (özellikle iOS Screen Time) ürün metinlerinde açıkça yazılır.
 > Arayüzde gösterilen hiçbir veri uydurulmaz; demo veriler `DemoTag` ile işaretlenir.
 
-**Özet:** 105 ✓ · 24 ◐ · 89 ✗
+**Özet:** 105 ✓ · 24 ◐ · 89 ✗ · ek fikir havuzunda 130+ ✗
 
 ---
 
@@ -350,3 +350,194 @@ Amaç: kullanıcıyı suçlamadan geri getirmek. Her satır bağımsız teslim e
 18. **Widget + Wear OS** — kalan süre ve odak başlatma.
 19. **Öğretmen/sınıf modu** — okul kodu, sınıf panosu.
 20. **Mağaza yayını** — EAS Build, TestFlight/Play iç test, ASO.
+
+---
+
+# Ek fikir havuzu (v0.2 → v2.0)
+
+Aşağıdaki liste, ürünün bugünkü çekirdeğinin üzerine kurulabilecek genişleme
+alanlarını tek yerde toplar. Her satır bağımsız bir iş paketi olarak
+planlanabilir. Etiketler: **P0** (ürünü çalışır tutmak için), **P1** (kısa
+vade, yüksek etki), **P2** (orta vade), **P3** (vizyon / deney).
+
+## 23. Kilitleme motorunu derinleştirme (ürünün asıl vaadi)
+
+- ✗ **Zaman pencereli kilit** — "22:00–07:00 arası hiç açılmasın" kuralı; gün ve hafta sonu ayrımı. `GuardianPolicyStore` içinde kural listesi, `LimitEvaluator`'a yeni `BlockReason.SCHEDULE`. **P0**
+- ✗ **Kademeli kilit** — 30 dk kullanım → 5 dk mola → 30 dk → 15 dk mola. Döngü motoruna çok aşamalı zincir (`CycleEngine.stages`). **P1**
+- ✗ **Toplu (tüm uygulamalar) mod** — "sosyal medya kategorisi" gibi hazır gruplarla tek dokunuşta kilit. `src/features/apps/catalog.ts` kategorileriyle beslenir. **P1**
+- ✗ **Kilit ekranında nefes egzersizi** — 4-7-8 döngüsü, 30 saniyelik animasyon; hareket kapalıyken sade sayaç. `BlockOverlayActivity` içinde Compose/View animasyonu. **P2**
+- ✗ **Kilit ekranında "neden kilitli" hikâyesi** — hedef, seri ve bugünkü kazanç tek cümlede; veri `GuardianPolicyStore` + günlük özetten. **P1**
+- ✗ **Panik / acil açma** — 3 dakika, günde 1 kez, ebeveyn şifresiyle; kötüye kullanım günlüğe yazılır. **P2**
+- ✗ **Şifre yerine biyometri** — `BiometricPrompt`; ebeveyn parmak izi ile açma. **P2**
+- ✗ **Uygulama içi kilit (in-app)** — tarayıcıda belirli alan adlarını engelleme (erişilebilirlik ile URL okuma). **P3**
+- ✗ **Bildirim susturma modu** — kilitliyken seçili uygulamaların bildirimlerini gizleme (NotificationListener). **P3**
+- ✗ **Kilit atlatma tespiti** — ayarların kapatılması, saat değişimi, uygulama kaldırma denemesi; ebeveyne rapor. **P2**
+- ✗ **Kilit süresi dolunca kutlama** — kısa konfeti + XP; hareket kapalıysa yalnızca metin. **P2**
+- ✗ **Widget'tan kilit başlatma** — ana ekran widget'ında "25 dk odak" düğmesi. **P2**
+- ✗ **Kilit servisi kendi kendini onarma** — heartbeat 30 sn yoksa `WorkManager` ile yeniden bağlanma denemesi ve kullanıcıya tek dokunuşluk bildirim. **P0**
+- ✗ **Cihaz yeniden başlatma sonrası doğrulama** — boot'tan sonra erişilebilirlik servisinin gerçekten bağlandığını ölç, olmazsa bildir. **P0**
+
+## 24. Odak modu ve zaman yönetimi
+
+- ✗ **Pomodoro zinciri** — 25/5 × 4, uzun mola; oturum geçmişi ve seri. **P1**
+- ✗ **Odak sesleri** — yağmur, kafe, beyaz gürültü; çevrimdışı dosyalar, ses seviyesi denetimi. **P2**
+- ✗ **Odak arkadaşı** — aynı anda odaklanan arkadaşla canlı sayaç (Supabase realtime yerine D1 + polling). **P3**
+- ✗ **Takvim entegrasyonu** — toplantı saatlerinde otomatik odak, `expo-calendar`. **P2**
+- ✗ **Odak hedefi ve ödül** — haftalık 10 saat odak → rozet + tema kilidi açma. **P1**
+- ✗ **Mola hatırlatması** — 50 dk kesintisiz kullanımda nazik mola kartı (sallama kartıyla aynı katman). **P2**
+- ✗ **Uyku modu** — yatmadan önce ekran süresi özeti + "yarın hedefin" kartı. **P2**
+- ✗ **Sabah ritüeli** — günün ilk açılışında 10 saniyelik niyet ekranı. **P3**
+- ✗ **Odak istatistiği ısı haritası** — 12 haftalık grid, saat bazlı yoğunluk. **P1**
+
+## 25. Bildirim ve geri kazanım (genişletilmiş)
+
+- ✗ **Bildirim aksiyonları** — "1 saat ertele", "bugün sessiz", "kilidi aç" (izinliyse). `expo-notifications` category + Android action. **P1**
+- ✗ **Sessiz saatler** — 23:00–08:00 arası hiç bildirim yok; plan üretimi saf fonksiyon + test. **P1**
+- ✗ **Hafta sonu farklı saat** — cumartesi/pazar için ayrı hatırlatma saati. **P2**
+- ✗ **Akıllı gönderim zamanı** — kullanıcının son 14 gündeki açılış saatlerine göre en uygun dilim (cihazda hesaplanır). **P3**
+- ✗ **Uygulama içi gelen kutusu** — son 30 bildirim, okundu sayacı, "hepsini okundu" işaretle. **P1**
+- ✗ **Bildirim analitiği** — `kind`/`route` bazlı gönderim/açılma oranı; D1'de hafif sayaç tablosu. **P2**
+- ✗ **Push kimlik eşleme sağlığı** — OneSignal `external_id` eşleşmeyen cihazları tespit edip yeniden bağla. **P0**
+- ✗ **Zengin push** — büyük görsel, buton, ses; OneSignal `big_picture` alanı. **P2**
+- ✗ **Web push** — PWA bildirimleri; `onesignal-expo-plugin` dışında web SDK. **P3**
+- ✗ **E-posta özeti** — haftalık rapor + "seni özledik" dizisi; OneSignal Email şablonları. **P2**
+- ✗ **SMS/WhatsApp kanalı** — yalnızca kritik uyarılar (kilit atlatma) için. **P3**
+- ✗ **Bildirim dili kişiselleştirme** — "sert / nazik / espirili" ton seçimi. **P2**
+- ✗ **A/B test altyapısı** — metin ve saat varyantları, D1'de deney tablosu. **P3**
+- ✗ **Geri kazanım serisi** — 3 gün üst üste dönen kullanıcıya özel "hoş geldin" akışı. **P2**
+
+## 26. Oyunlaştırma ekonomisi
+
+- ✗ **XP mağazası** — tema, çıkartma, çerçeve, illüstrasyon paketi; XP ile alım. **P1**
+- ✗ **Günlük görev üretimi** — 3 görev, zorluk seviyesine göre; sunucuda üretilip imzalanır. **P1**
+- ✗ **Haftalık lig** — bronz/gümüş/altın; arkadaş ve global tablo. **P2**
+- ✗ **Seri dondurucu** — 1 gün kaçırma hakkı, XP ile satın alma. **P2**
+- ✗ **Rozet koleksiyonu** — 40+ rozet, nadirlik dereceleri, vitrin. **P1**
+- ✗ **Meydan okuma şablonları** — "3 gün sosyal medya yok", "günde 2 saat altı"; katılım ve sonuç. **P1**
+- ✗ **Takım meydan okuması** — 5 kişilik takım, toplu hedef. **P3**
+- ✗ **Seviye atlama sinematiği** — kısa, atlanabilir; hareket kapalıysa statik kart. **P2**
+- ✗ **Sezonluk etkinlik** — yaz/okul dönemi temaları, sınırlı rozetler. **P3**
+- ✗ **Ebeveyn onaylı ödül** — "1 saat ekstra" jetonu, ebeveyn panelinden onay. **P2**
+
+## 27. Raporlar, veri ve içgörü
+
+- ✗ **Haftalık PDF raporu** — marka kimliğine uygun, paylaşılabilir; `expo-print` hazır. **P1**
+- ✗ **Aylık trend raporu** — kategori bazlı değişim, en çok artan uygulama. **P1**
+- ✗ **Karşılaştırma** — "geçen haftaya göre %18 azaldı" kartı. **P1**
+- ✗ **Uygulama kategorisi analizi** — oyun, sosyal, video, üretkenlik kırılımı. **P1**
+- ✗ **İlk açılış / son kapanış** — günün ritmi grafiği. **P2**
+- ✗ **Bildirim sayısı analizi** — hangi uygulamadan kaç bildirim (NotificationListener, izinli). **P3**
+- ✗ **Uyku ve ekran ilişkisi** — gece kullanımı ile ertesi gün yorgunluk tahmini (anket tabanlı). **P3**
+- ✗ **Veri dışa aktarma** — CSV/JSON/PDF, tarih aralığı seçimi. **P1**
+- ✗ **Panorama ekranı** — tabletlerde iki sütunlu rapor düzeni. **P2**
+- ✗ **AI yorumu** — haftalık veriden 3 cümlelik içgörü; cihazda şablon, sunucuda isteğe bağlı LLM. **P2**
+
+## 28. Aile ve ebeveyn modu
+
+- ✗ **Aile hesabı** — ebeveyn ve çocuk rolleri, davet kodu, tek fatura. **P1**
+- ✗ **Aile panosu** — çocukların günlük özeti, kilit durumu, son 7 gün. **P1**
+- ✗ **Uzaktan kilit** — ebeveyn telefondan çocuğun cihazına kilit koyar (push + yerel uygulama). **P2**
+- ✗ **Onay akışları** — "30 dk ekstra iste" → ebeveyne bildirim → tek dokunuş onay. **P2**
+- ✗ **Okul saatleri** — ders programına göre otomatik kilit. **P2**
+- ✗ **Konum ipucu** — yalnızca acil durumda, açık rıza ile (KVKK metni şart). **P3**
+- ✗ **Kardeş profilleri** — her çocuğa ayrı hedef ve tema. **P3**
+- ✗ **Ebeveyn raporu e-postası** — haftalık özet, PDF eki. **P2**
+- ✗ **Aile meydan okuması** — birlikte ekransız akşam hedefi. **P3**
+- ✗ **KVKK / COPPA akışı** — veli onayı, veri minimizasyonu, silme hakkı. **P0**
+
+## 29. Yapay zekâ ve kişiselleştirme
+
+- ✗ **Kişisel plan önerisi** — 14 günlük veriden hedef önerisi; cihazda kural motoru. **P1**
+- ✗ **Akıllı kilit önerisi** — en çok zaman kaybettiren uygulamayı öne çıkar. **P1**
+- ✗ **Sohbet koçu** — "bugün neden zorlandım?" günlük yansıma; şablon + opsiyonel LLM. **P2**
+- ✗ **Sesli koç** — TTS ile sabah niyeti, 30 saniye. **P3**
+- ✗ **İçerik özeti** — haftalık raporun 3 maddelik özeti. **P2**
+- ✗ **Risk tahmini** — seri bozulma olasılığı; müdahale bildirimi. **P3**
+- ✗ **Kişisel tema üretimi** — renk paleti önerisi, kullanıcı onayıyla. **P3**
+- ✗ **Görsel üretimi** — başarı kartları için AI illüstrasyon (önbelleklenir). **P3**
+- ✗ **Sesli günlük** — 30 saniyelik sesli not, cihazda saklanır. **P3**
+- ✗ **Gizlilik ilkesi** — AI özellikleri varsayılan kapalı, açık rıza, cihaz içi öncelik. **P0**
+
+## 30. Sosyal, topluluk ve büyüme
+
+- ✗ **Arkadaş ekranları** — istek, liste, silme; uçlar hazır. **P1**
+- ✗ **Davet bağlantısı** — `gardiyan://invite/CODE`, davet eden ve edilen XP alır. **P1**
+- ✗ **Paylaşılabilir haftalık kart** — 1080×1920 görsel, marka kimliği. **P1**
+- ✗ **Topluluk akışı** — başarı hikâyeleri, moderasyon ve raporlama. **P3**
+- ✗ **Meydan okuma keşfi** — popüler ve yeni meydan okumalar. **P2**
+- ✗ **Okul / sınıf modu** — öğretmen kodu, sınıf panosu, anonim sıralama. **P3**
+- ✗ **İş yeri modu** — ekip odak saati, takvim entegrasyonu. **P3**
+- ✗ **Referans programı** — 3 davet = 1 ay premium. **P2**
+- ✗ **App Store / Play puanlama istemi** — doğru anda, tek seferlik. **P1**
+- ✗ **Web sitesi ve blog** — SEO için ekran süresi rehberleri; ayrı statik site. **P2**
+- ✗ **Basın kiti** — logo, ekran görüntüleri, tek sayfalık tanıtım. **P3**
+- ✗ **Topluluk moderasyonu** — şikâyet, engelleme, içerik kuralları. **P3**
+
+## 31. Platform, erişilebilirlik, yerelleştirme
+
+- ✗ **iOS Screen Time** — FamilyControls yetkisi, DeviceActivity raporu, ManagedSettings kalkanı. **P1**
+- ✗ **Web PWA** — yükleme, çevrimdışı, ana ekran kısayolları. **P2**
+- ✗ **Wear OS** — kalan süre ve odak başlatma. **P3**
+- ✗ **Widget (Android/iOS)** — kalan süre, seri, hızlı odak. **P2**
+- ✗ **Hızlı ayarlar kutucuğu** — "25 dk odak" tek dokunuş. **P2**
+- ✗ **Kısayollar (iOS) / Tasker** — otomasyon tetikleri. **P3**
+- ✗ **Ekran okuyucu tam desteği** — tüm ikonlar `accessibilityLabel`, odak sırası, canlı bölge duyuruları. **P0**
+- ✗ **Büyük yazı / ölçek testi** — 1.3× ve 2× font ölçeğinde düzen kontrolü. **P0**
+- ✗ **Renk körlüğü modu** — desen + etiket ile renk dışı ayrım. **P1**
+- ✗ **Dokunma hedefi denetimi** — 48 dp altı hiçbir hedef kalmayana kadar otomatik test. **P0**
+- ✗ **Üçüncü dil: Almanca** — sözlük + tarih/sayı biçimi. **P2**
+- ✗ **Arapça / RTL** — `I18nManager`, ayna düzen testi. **P3**
+- ✗ **Türkçe büyük harf ve çoğul kuralları** — `i/İ` dönüşümü, çoğul yardımcısı. **P2**
+- ✗ **Sesli geri bildirim** — kilit açıldığında kısa sesli ipucu (opsiyonel). **P3**
+
+## 32. Altyapı, güvenlik, uyum
+
+- ✗ **Sentry** — JS + native çökme izleme, sürüm etiketi. **P1**
+- ✗ **Uptime izleme** — Worker `/health` için 5 dakikalık kontrol + e-posta uyarısı. **P1**
+- ✗ **D1 yedekleme** — günlük `wrangler d1 export`, R2'ye şifreli kopya. **P0**
+- ✗ **Şifreleme** — hassas yerel veriler `expo-secure-store` + Android Keystore. **P1**
+- ✗ **Hız sınırı genişletmesi** — IP + kullanıcı bazlı, uç başına kota. **P1**
+- ✗ **Denetim günlüğü** — ebeveyn işlemleri, kilit değişiklikleri. **P2**
+- ✗ **Veri saklama politikası** — 90 gün ham veri, sonra toplulaştırma. **P1**
+- ✗ **KVKK aydınlatma + açık rıza ekranı** — ilk açılışta, sürüm kaydı. **P0**
+- ✗ **Hesap silme doğrulaması** — e-posta onayı + 30 gün geri alma. **P1**
+- ✗ **Gizlilik politikası ve kullanım şartları** — uygulama içi ve web. **P0**
+- ✗ **Bağımlılık güncelleme otomasyonu** — Renovate/Dependabot, haftalık. **P1**
+- ✗ **CI genişletmesi** — Jest bileşen testleri, Maestro akışı, APK imza doğrulaması. **P1**
+- ✗ **Performans bütçesi** — açılış 1.2 sn altı, ilk etkileşim 2 sn; CI'da ölçüm. **P2**
+- ✗ **Erişilebilirlik otomasyonu** — `eslint-plugin-react-native-a11y` + özel kural. **P2**
+- ✗ **Şema doğrulama** — Worker uçlarında `zod` benzeri hafif doğrulayıcı. **P2**
+- ✗ **Kademeli dağıtım** — Play iç test → kapalı test → üretim. **P1**
+
+## 33. İş modeli ve mağaza
+
+- ✗ **RevenueCat entegrasyonu** — aylık/yıllık, aile planı, geri yükleme. **P1**
+- ✗ **Ücretsiz/premium ayrımı** — kilit sayısı, rapor geçmişi, tema. **P1**
+- ✗ **Webhook ile sunucu yetkisi** — satın alma doğrulaması, sahtekârlık önleme. **P2**
+- ✗ **Deneme akışı** — 7 gün, hatırlatma ve iptal kolaylığı. **P1**
+- ✗ **Mağaza görselleri** — 6 ekran görüntüsü, kısa video, açıklama metni. **P1**
+- ✗ **ASO** — anahtar kelime seti, yerelleştirilmiş başlık. **P2**
+- ✗ **Play Console veri güvenliği formu** — kullanım verisi beyanı. **P0**
+- ✗ **Kurumsal plan** — okul/iş yeri lisansı, fatura. **P3**
+- ✗ **Bağış / açık kaynak modeli** — çekirdek ücretsiz, eklentiler ücretli. **P3**
+- ✗ **Yerel ödeme** — Türkiye için IAP dışı alternatifler (mevzuata uygun). **P3**
+
+## Faz planı
+
+| Faz | Sürüm | Kapsam | Çıkış ölçütü |
+| --- | --- | --- | --- |
+| 1 | 0.2 | Açılış ekranı, hareket ayarı, buton ölçüleri, kilit döngüsü teşhisi | Yeni APK, cihazda kilit döngüsü çalışıyor |
+| 2 | 0.3 | Bildirim sıklığı + dokunma yönlendirmesi, sunucu push anahtarı, gelen kutusu | Push testi başarılı, 26 yerel bildirim |
+| 3 | 0.4 | Zaman pencereli kilit, kademeli döngü, kilit atlatma tespiti | Kilit kuralları uçtan uca |
+| 4 | 0.5 | Rapor PDF, haftalık kart, XP mağazası, rozetler | Paylaşım akışı çalışıyor |
+| 5 | 0.6 | Aile modu, uzaktan kilit, onay akışları | İki cihazla uçtan uca test |
+| 6 | 1.0 | iOS Screen Time, mağaza yayını, premium | İlk üretim sürümü |
+
+## Ölçülecek metrikler (genişletilmiş)
+
+- Aktivasyon: izin verenlerin oranı, ilk kilidi kuranların oranı
+- Elde tutma: D1 / D7 / D30, bildirim açılma oranı
+- Ürün: günlük kilit sayısı, ortalama odak süresi, seri uzunluğu
+- Kalite: çökme oranı, ANR, açılış süresi, kilit servisi çalışma oranı
+- Gelir: deneme → ücretli dönüşüm, aylık yenileme, iade oranı
+- Destek: kişi başı ticket, ilk yanıt süresi, en sık 5 sorun

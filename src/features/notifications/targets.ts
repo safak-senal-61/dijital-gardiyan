@@ -186,11 +186,12 @@ const wrapHour = (hour: number): number => ((Math.trunc(hour) % 24) + 24) % 24;
  * Geri çağırma takvimi.
  *
  * normal  : 2, 4, 7, 10. günlerde tek bildirim (eski davranış).
- * frequent: 1–7. günlerin her biri, sonra 10, 14, 21 ve 30. gün; ayrıca
- *           2, 5, 10 ve 21. günlerde dört saat sonra ikinci bir nazik hatırlatma.
+ * frequent: ilk 8 günün her biri, sonra 10, 12, 14, 17, 21, 25, 30, 45 ve 60.
+ *           günler; ayrıca 2, 4, 6, 10, 14 ve 21. günlerde dört saat sonra
+ *           ikinci bir nazik hatırlatma.
  *
- * Toplam bildirim sayısı normalde 4, sık modda 15'tir; iOS'un 64 bekleyen
- * bildirim sınırının çok altında kalır.
+ * Toplam bildirim sayısı normalde 4, sık modda 26'dır; iOS'un 64 bekleyen
+ * bildirim sınırının altında kalır.
  */
 export function reviveSlots(hour: number, minute: number, frequent: boolean): ReviveSlot[] {
   const h = Math.min(23, Math.max(0, Math.trunc(hour)));
@@ -206,8 +207,8 @@ export function reviveSlots(hour: number, minute: number, frequent: boolean): Re
     }));
   }
 
-  const offsets = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30];
-  const secondDays = new Set([2, 5, 10, 21]);
+  const offsets = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 17, 21, 25, 30, 45, 60];
+  const secondDays = new Set([2, 4, 6, 10, 14, 21]);
   const slots: ReviveSlot[] = [];
 
   offsets.forEach((offsetDays, index) => {

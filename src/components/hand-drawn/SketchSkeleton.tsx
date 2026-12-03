@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import { useMotionLevel } from '@/design-system/useMotion';
 import { wobblyRect } from '@/design-system/pencil';
 import { useDesign } from '@/design-system/theme';
 
@@ -27,14 +28,20 @@ export type SketchSkeletonProps = {
 function SketchSkeletonImpl({ width = '100%', height = 16, radius = 6, seed = 97, style }: SketchSkeletonProps) {
   const design = useDesign();
   const pulse = useSharedValue(0.45);
+  const level = useMotionLevel();
 
   React.useEffect(() => {
+    if (level === 'off') {
+      pulse.value = 0.8;
+      return undefined;
+    }
     pulse.value = withRepeat(
       withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }),
       -1,
       true,
     );
-  }, [pulse]);
+    return undefined;
+  }, [level, pulse]);
 
   const animated = useAnimatedStyle(() => ({ opacity: pulse.value }));
 

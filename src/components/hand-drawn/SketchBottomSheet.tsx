@@ -13,6 +13,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { tornEdge } from '@/design-system/pencil';
 import { springs } from '@/design-system/motion';
+import { useMotionLevel } from '@/design-system/useMotion';
 import { useDesign } from '@/design-system/theme';
 
 export type SketchBottomSheetProps = {
@@ -34,10 +35,15 @@ function SketchBottomSheetImpl({ visible, onClose, title, children, dismissAt = 
   const { height } = useWindowDimensions();
   const translateY = useSharedValue(height);
   const start = useSharedValue(0);
+  const level = useMotionLevel();
 
   useEffect(() => {
+    if (level === 'off') {
+      translateY.value = visible ? 0 : height;
+      return;
+    }
     translateY.value = visible ? withSpring(0, springs.float) : withTiming(height, { duration: 220 });
-  }, [height, translateY, visible]);
+  }, [height, level, translateY, visible]);
 
   const close = useCallback(() => onClose(), [onClose]);
 

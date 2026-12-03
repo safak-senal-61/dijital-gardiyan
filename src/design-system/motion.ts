@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Path } from 'react-native-svg';
 
+import { useMotionLevel } from './useMotion';
 import { durations } from './tokens';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -47,19 +48,26 @@ export function haptic(kind: 'light' | 'medium' | 'success' = 'light') {
 export function usePress(disabled = false, rotateDeg = 0) {
   const scale = useSharedValue(1);
   const lift = useSharedValue(0);
+  // Hareket kapalıysa basma animasyonu hiç kurulmaz; yalnızca dokunsal geri
+  // bildirim kalır. (Önceden bu ayar yalnızca giriş animasyonlarını etkiliyordu.)
+  const level = useMotionLevel();
+  const still = disabled || level === 'off';
 
   const onPressIn = useCallback(() => {
-    if (disabled) return;
+    if (still) {
+      if (!disabled) haptic('light');
+      return;
+    }
     scale.value = withSpring(0.965, springs.press);
     lift.value = withSpring(1.6, springs.press);
     haptic('light');
-  }, [disabled, lift, scale]);
+  }, [disabled, lift, scale, still]);
 
   const onPressOut = useCallback(() => {
-    if (disabled) return;
+    if (still) return;
     scale.value = withSpring(1, springs.press);
     lift.value = withSpring(0, springs.press);
-  }, [disabled, lift, scale]);
+  }, [lift, scale, still]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -78,9 +86,11 @@ export function usePress(disabled = false, rotateDeg = 0) {
  */
 export function useFloat(enabled = true, amplitude = 0.35, period = 5200) {
   const rotate = useSharedValue(0);
+  const level = useMotionLevel();
+  const on = enabled && level !== 'off';
 
   useEffect(() => {
-    if (!enabled) {
+    if (!on) {
       cancelAnimation(rotate);
       rotate.value = 0;
       return;
@@ -94,7 +104,7 @@ export function useFloat(enabled = true, amplitude = 0.35, period = 5200) {
       true,
     );
     return () => cancelAnimation(rotate);
-  }, [amplitude, enabled, period, rotate]);
+  }, [amplitude, on, period, rotate]);
 
   return useAnimatedStyle(() => ({ transform: [{ rotate: `${rotate.value}deg` }] }));
 }
@@ -105,9 +115,10 @@ export function useFloat(enabled = true, amplitude = 0.35, period = 5200) {
  */
 export function useDrawIn(length: number, delayMs = 0, active = true) {
   const progress = useSharedValue(active ? 0 : 1);
+  const level = useMotionLevel();
 
   useEffect(() => {
-    if (!active) {
+    if (!active || level === 'off') {
       progress.value = 1;
       return;
     }
@@ -117,7 +128,7 @@ export function useDrawIn(length: number, delayMs = 0, active = true) {
       withTiming(1, { duration: durations.draw, easing: Easing.out(Easing.cubic) }),
     );
     return () => cancelAnimation(progress);
-  }, [active, delayMs, progress]);
+  }, [active, delayMs, level, progress]);
 
   const animatedProps = useAnimatedProps(() => ({
     strokeDashoffset: length * (1 - progress.value),
@@ -129,29 +140,39 @@ export function useDrawIn(length: number, delayMs = 0, active = true) {
 /** Başarı anı: kısa büyüme + yerine oturma. */
 export function usePop(trigger: boolean) {
   const value = useSharedValue(0);
+  const level = useMotionLevel();
 
   useEffect(() => {
     if (!trigger) return;
+    if (level === 'off') {
+      value.value = 1;
+      return;
+    }
     value.value = withSequence(withTiming(1.14, { duration: 130 }), withSpring(1, springs.pop));
     return () => cancelAnimation(value);
-  }, [trigger, value]);
+  }, [level, trigger, value]);
 
   return useAnimatedStyle(() => ({ transform: [{ scale: value.value || 1 }] }));
 }
 
 /** Modal / sheet giriş animasyonu. */
 export function useEnter(visible: boolean, from: 'center' | 'bottom' = 'center') {
-  const progress = useSharedValue(0);
+  const progress = useSharedValue(visible ? 1 : 0);
+  const level = useMotionLevel();
 
   useEffect(() => {
+    if (level === 'off') {
+      progress.value = visible ? 1 : 0;
+      return;
+    }
     progress.value = visible
       ? withSpring(1, springs.pop)
       : withTiming(0, { duration: durations.fast });
     return () => cancelAnimation(progress);
-  }, [progress, visible]);
+  }, [level, progress, visible]);
 
   return useAnimatedStyle(() => ({
-    opacity: progress.value,
+    opacity: level === 'off' ? 1 : progress.value,
     transform:
       from === 'center'
         ? [{ scale: 0.92 + progress.value * 0.08 }, { rotate: `${(1 - progress.value) * -2}deg` }]

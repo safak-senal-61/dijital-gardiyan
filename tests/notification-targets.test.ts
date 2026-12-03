@@ -58,7 +58,7 @@ test('sık geri çağırma takvimi günleri ve çift hatırlatmaları kapsar', (
 
   const frequent = reviveSlots(21, 0, true);
   const days = new Set(frequent.map((s) => s.offsetDays));
-  assert.deepEqual([...days], [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30]);
+  assert.deepEqual([...days], [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 17, 21, 25, 30, 45, 60]);
   assert.ok(frequent.length > normal.length);
   // Çift hatırlatma dört saat sonra ve 24 saat sınırında sarar.
   const second = frequent.find((s) => s.second && s.offsetDays === 2);

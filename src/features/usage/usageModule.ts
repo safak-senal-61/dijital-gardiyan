@@ -27,7 +27,7 @@ type UsageStatsNativeModule = {
   getBackgroundStatus?: () => Promise<UsagePermissionStatus>;
   requestBackgroundPermission?: () => Promise<void>;
   startGuardian?: () => Promise<void>;
-  startUseCycle?: (apps: string[], useSeconds: number, lockSeconds: number) => Promise<boolean>;
+  startUseCycle?: (apps: string[], useSeconds: number, lockSeconds: number) => Promise<UseCycleStartResult>;
   getUseCycles?: () => Promise<UseCycle[]>;
   stopUseCycle?: (pkg: string | null) => Promise<void>;
   getProtectionStatus?: () => Promise<ProtectionStatus>;
@@ -186,9 +186,26 @@ export async function startGuardian(): Promise<void> {
   await native?.startGuardian?.();
 }
 
-export async function startUseCycle(apps: string[], useSeconds: number, lockSeconds: number): Promise<boolean> {
-  if (!native?.startUseCycle) return false;
-  return native.startUseCycle(apps, useSeconds, lockSeconds);
+/**
+ * Döngü başlatma sonucu.
+ *  ok              : döngü kaydedildi ve kilit servisi çalışıyor
+ *  service_stopped : döngü kaydedildi, sayaç işliyor ama erişilebilirlik
+ *                    servisi şu anda canlı değil (kilit ekranı gösterilemez)
+ *  no_accessibility: erişilebilirlik izni hiç verilmemiş
+ *  error           : native taraf beklenmeyen bir değer döndürdü
+ */
+export type UseCycleStartResult = 'ok' | 'service_stopped' | 'no_accessibility' | 'error';
+
+export async function startUseCycle(
+  apps: string[],
+  useSeconds: number,
+  lockSeconds: number,
+): Promise<UseCycleStartResult> {
+  if (!native?.startUseCycle) return 'error';
+  const result = await native.startUseCycle(apps, useSeconds, lockSeconds);
+  if (result === 'ok' || result === 'service_stopped' || result === 'no_accessibility') return result;
+  // Eski native sürümler boolean döndürür; geriye dönük uyumluluk.
+  return (result as unknown) === true ? 'ok' : 'error';
 }
 
 export async function getUseCycles(): Promise<UseCycle[]> {

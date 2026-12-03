@@ -100,7 +100,7 @@ const LAST_SEEN_SQL =
 
 /**
  * Uygun kullanıcıları gruplayıp OneSignal'a toplu push gönderir.
- * `push_log` güncellenir; böylece 48 saat içinde ikinci push gitmez.
+ * `push_log` güncellenir; böylece 24 saat içinde ikinci push gitmez.
  */
 export async function runRecallJob(env: Env, now = new Date()): Promise<RecallResult> {
   const configured = Boolean(env.ONESIGNAL_APP_ID?.trim() && env.ONESIGNAL_REST_API_KEY?.trim());
@@ -111,9 +111,9 @@ export async function runRecallJob(env: Env, now = new Date()): Promise<RecallRe
   await ensurePushLog(env);
 
   const nowIso = now.toISOString();
-  const twoDaysAgo = new Date(now.getTime() - 2 * 86_400_000).toISOString();
+  const oneDayAgo = new Date(now.getTime() - 86_400_000).toISOString();
 
-  // Son iki gündür görülmemiş, son iki gündür push almamış kullanıcılar.
+  // Son bir gündür görülmemiş, son bir gündür push almamış kullanıcılar.
   const { results } = await env.DB.prepare(
     `SELECT u.id AS id, ${LAST_SEEN_SQL} AS seen_at
        FROM users u
@@ -123,7 +123,7 @@ export async function runRecallJob(env: Env, now = new Date()): Promise<RecallRe
       ORDER BY seen_at ASC
       LIMIT 500`,
   )
-    .bind(twoDaysAgo, twoDaysAgo)
+    .bind(oneDayAgo, oneDayAgo)
     .all<{ id: string; seen_at: string }>();
 
   const rows = results ?? [];
@@ -132,8 +132,8 @@ export async function runRecallJob(env: Env, now = new Date()): Promise<RecallRe
   for (const row of rows) {
     const seen = Date.parse(row.seen_at);
     const daysAway = Number.isFinite(seen)
-      ? Math.max(2, Math.floor((now.getTime() - seen) / 86_400_000))
-      : 2;
+      ? Math.max(1, Math.floor((now.getTime() - seen) / 86_400_000))
+      : 1;
     groups[recallBucket(daysAway)].push(row.id);
   }
 

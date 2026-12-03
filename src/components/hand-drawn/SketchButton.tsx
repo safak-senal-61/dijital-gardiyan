@@ -29,8 +29,8 @@ export type SketchButtonProps = {
 
 // Dokunma hedefi 48 pt'nin altına inmez; küçük boy eskiden 44'tü ve
 // parmakla ıskalanıyordu.
-const heights: Record<SketchButtonSize, number> = { sm: 48, md: 56, lg: 66 };
-const fonts: Record<SketchButtonSize, number> = { sm: 17, md: 19, lg: 22 };
+const heights: Record<SketchButtonSize, number> = { sm: 52, md: 60, lg: 72 };
+const fonts: Record<SketchButtonSize, number> = { sm: 18, md: 20, lg: 23 };
 
 /**
  * El çizimi buton. Basıldığında kalemin kâğıda bastırması gibi hafifçe
@@ -79,7 +79,7 @@ function SketchButtonImpl({
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      hitSlop={6}
+      hitSlop={8}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -134,8 +134,8 @@ function SketchButtonImpl({
 const styles = StyleSheet.create({
   base: {
     justifyContent: 'center',
-    paddingHorizontal: 22,
-    paddingVertical: 6,
+    paddingHorizontal: 24,
+    paddingVertical: 10,
     position: 'relative',
   },
   row: {

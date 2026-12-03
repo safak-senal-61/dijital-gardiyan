@@ -13,6 +13,8 @@ ALLOWED_ORIGINS = "*"
 PBKDF2_ITERATIONS = "100000"
 # Erişim jetonu ömrü (gün)
 TOKEN_TTL_DAYS = "30"
+# OneSignal uygulama kimliği (istemcideki app.json ile aynı olmalı).
+ONESIGNAL_APP_ID = "e69aae36-4f0b-4481-8d85-4ca5a5ae4790"
 
 [[d1_databases]]
 binding = "DB"
@@ -21,10 +23,11 @@ database_id = "f481f41a-d6d5-4dee-a3df-fd5efadfd404"
 migrations_dir = "migrations"
 
 # 1) Haftalık özet + otomatik XP: pazartesi 06:00 UTC (09:00 İstanbul).
-# 2) Push geri çağırma: her gün 15:15 UTC (18:15 İstanbul) — son 2 gündür
-#    görünmeyen kullanıcılara en fazla iki günde bir push.
+# 2) Push geri çağırma: günde iki kez — 07:30 UTC (10:30 İstanbul) ve
+#    15:30 UTC (18:30 İstanbul). Son 24 saattir görünmeyen kullanıcıya
+#    en fazla günde bir push gider.
 [triggers]
-crons = ["0 6 * * 1", "15 15 * * *"]
+crons = ["0 6 * * 1", "30 7 * * *", "30 15 * * *"]
 
 [observability]
 enabled = true

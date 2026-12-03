@@ -153,9 +153,16 @@ class UsageStatsModule : Module() {
 
     AsyncFunction("startUseCycle") { apps: List<String>, useSeconds: Int, lockSeconds: Int ->
       CycleEngine.upsert(context, apps, useSeconds.toLong(), lockSeconds.toLong())
-      GuardianMonitorService.syncServiceState(context)
-      // "Ayarlarda açık" yeterli değil: servis süreci ölmüşse sayaç ilerlemez.
-      isAccessibilityEnabled() && GuardianAccessibilityService.isRunning()
+      // Döngü kaydedildi ve ön plan servisi sayacı işletecek. Erişilebilirlik
+      // servisi ölmüş olsa bile sayaç ilerler; kilit ekranını göstermek için
+      // ayrıca servisin çalışıyor olması gerekir. Hangi durumda olduğumuzu
+      // istemciye açıkça söylüyoruz ki "başlamadı" izlenimi doğmasın.
+      runCatching { GuardianMonitorService.syncServiceState(context) }
+      when {
+        !isAccessibilityEnabled() -> "no_accessibility"
+        !GuardianAccessibilityService.isRunning() -> "service_stopped"
+        else -> "ok"
+      }
     }
 
     AsyncFunction("getUseCycles") {
@@ -188,7 +195,7 @@ class UsageStatsModule : Module() {
 
     AsyncFunction("startFocusBlock") { blockedApps: List<String>, durationSeconds: Int ->
       GuardianPolicyStore.saveFocusSession(context, blockedApps, durationSeconds.toLong())
-      GuardianMonitorService.syncServiceState(context)
+      runCatching { GuardianMonitorService.syncServiceState(context) }
       isAccessibilityEnabled() && GuardianAccessibilityService.isRunning()
     }
 

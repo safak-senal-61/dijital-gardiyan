@@ -14,6 +14,8 @@ import {
   setParentPin,
   startFocusBlock,
   openAccessibilitySettings,
+  requestUsagePermission,
+  restartProtection,
   startUseCycle,
   stopFocusBlock,
   stopUseCycle,
@@ -55,6 +57,7 @@ export function AppLockCard() {
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<'info' | 'warn' | 'ok'>('info');
   const [mode, setMode] = useState<'now' | 'cycle'>('now');
   const [useText, setUseText] = useState('60');
   const [lockText, setLockText] = useState('60');
@@ -142,10 +145,12 @@ export function AppLockCard() {
       const enforced = await startFocusBlock(selected, minutes * 60);
       await refresh();
       setNow(Date.now());
-      if (enforced) setMessage(t('lock.applied'));
-      else {
+      if (enforced) {
+        setMessageTone('ok');
+        setMessage(t('lock.applied'));
+      } else {
+        setMessageTone('warn');
         setMessage(protection?.accessibilityEnabled ? t('perm.serviceStoppedHint') : t('lock.needsAccessibility'));
-        void openAccessibilitySettings();
       }
     } catch {
       setMessage(t('lock.failed'));
@@ -159,15 +164,53 @@ export function AppLockCard() {
     setBusy(true);
     setMessage(null);
     try {
-      const enforced = await startUseCycle(selected, useMin * 60, lockMin * 60);
+      // Döngü her durumda kaydedilir; sonuç yalnızca kilit ekranının
+      // gösterilip gösterilemeyeceğini söyler. Eski sürüm "false" dönünce
+      // kullanıcıya "başlamadı" deniyordu; oysa sayaç çalışıyordu.
+      const result = await startUseCycle(selected, useMin * 60, lockMin * 60);
       await refreshCycles();
-      if (enforced) setMessage(t('lock.cycleApplied'));
-      else {
-        setMessage(protection?.accessibilityEnabled ? t('perm.serviceStoppedHint') : t('lock.needsAccessibility'));
+      await refresh();
+      setNow(Date.now());
+      if (result === 'ok') {
+        setMessageTone('ok');
+        setMessage(t('lock.cycleApplied'));
+        setSelected([]);
+      } else if (result === 'service_stopped') {
+        setMessageTone('warn');
+        setMessage(t('lock.cycleServiceStopped'));
+      } else if (result === 'no_accessibility') {
+        setMessageTone('warn');
+        setMessage(t('lock.needsAccessibility'));
         void openAccessibilitySettings();
+      } else {
+        setMessageTone('warn');
+        setMessage(t('lock.failed'));
       }
     } catch {
+      setMessageTone('warn');
       setMessage(t('lock.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retryService = async () => {
+    setBusy(true);
+    try {
+      await restartProtection();
+      await refresh();
+      void openAccessibilitySettings();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stopAllCycles = async () => {
+    setBusy(true);
+    try {
+      await stopUseCycle(null);
+      await refreshCycles();
+      setMessage(null);
     } finally {
       setBusy(false);
     }
@@ -239,6 +282,34 @@ export function AppLockCard() {
       <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 20 }]}>{t('lock.title')}</Text>
       <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 2 }]}>{t('lock.hint')}</Text>
 
+      {cycles.length > 0 ? (
+        <View style={[styles.cycleBanner, { backgroundColor: design.colors.mint }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[design.type.label, { color: design.colors.ink }]}>
+              {t('lock.cycleRunning', { count: cycles.length })}
+            </Text>
+            <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>
+              {cycles
+                .map((c) => {
+                  const lockedLeft = c.lockedUntilMs > 0 ? (c.lockedUntilMs - now) / 1000 : 0;
+                  const left = Math.max(0, c.useSeconds - c.usedSeconds);
+                  return lockedLeft > 0
+                    ? `${c.displayName}: ${t('lock.cycleLocked', { time: formatClock(lockedLeft) })}`
+                    : `${c.displayName}: ${t('lock.cycleUsing', { time: formatClock(left), lock: Math.round(c.lockSeconds / 60) })}`;
+                })
+                .join('\n')}
+            </Text>
+          </View>
+          <SketchButton
+            label={t('lock.stopAll')}
+            size="sm"
+            variant="ghost"
+            loading={busy}
+            onPress={() => void stopAllCycles()}
+          />
+        </View>
+      ) : null}
+
       {active && status ? (
         <View style={{ marginTop: 12, gap: 6 }}>
           <Text style={[design.type.label, { color: design.colors.inkSoft }]}>{t('lock.activeTitle')}</Text>
@@ -265,9 +336,20 @@ export function AppLockCard() {
           />
           <ScrollView style={styles.list} nestedScrollEnabled showsVerticalScrollIndicator>
             {filtered.length === 0 ? (
-              <Text style={[design.type.caption, { color: design.colors.inkSoft, padding: 8 }]}>
-                {apps.length === 0 ? t('lock.noApps') : t('lock.noMatch')}
-              </Text>
+              <View style={{ padding: 8, gap: 8 }}>
+                <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                  {apps.length === 0 ? t('lock.noApps') : t('lock.noMatch')}
+                </Text>
+                {apps.length === 0 ? (
+                  <SketchButton
+                    label={t('lock.grantUsage')}
+                    size="sm"
+                    variant="outline"
+                    icon="apps"
+                    onPress={() => void requestUsagePermission()}
+                  />
+                ) : null}
+              </View>
             ) : null}
             {filtered.map((app) => (
               <View key={app.appIdentifier} style={styles.row}>
@@ -305,10 +387,24 @@ export function AppLockCard() {
                 seed={17}
               />
               {presetRow((m) => setMinutesText(String(m)))}
-              {protection && protection.accessibilityEnabled && !protection.serviceRunning ? (
+              {selected.length === 0 ? (
                 <Text style={[design.type.captionItalic, { color: design.colors.warning, marginBottom: 6 }]}>
-                  {t('perm.serviceStoppedHint')}
+                  {t('lock.selectFirst')}
                 </Text>
+              ) : null}
+              {protection && protection.accessibilityEnabled && !protection.serviceRunning ? (
+                <View style={{ marginBottom: 8, gap: 6 }}>
+                  <Text style={[design.type.captionItalic, { color: design.colors.warning }]}>
+                    {t('perm.serviceStoppedHint')}
+                  </Text>
+                  <SketchButton
+                    label={t('perm.retry')}
+                    size="sm"
+                    variant="outline"
+                    loading={busy}
+                    onPress={() => void retryService()}
+                  />
+                </View>
               ) : null}
               <SketchButton
                 label={t('lock.set', { count: selected.length })}
@@ -342,10 +438,24 @@ export function AppLockCard() {
                 seed={23}
               />
               {presetRow((m) => setLockText(String(m)))}
-              {protection && protection.accessibilityEnabled && !protection.serviceRunning ? (
+              {selected.length === 0 ? (
                 <Text style={[design.type.captionItalic, { color: design.colors.warning, marginBottom: 6 }]}>
-                  {t('perm.serviceStoppedHint')}
+                  {t('lock.selectFirst')}
                 </Text>
+              ) : null}
+              {protection && protection.accessibilityEnabled && !protection.serviceRunning ? (
+                <View style={{ marginBottom: 8, gap: 6 }}>
+                  <Text style={[design.type.captionItalic, { color: design.colors.warning }]}>
+                    {t('perm.serviceStoppedHint')}
+                  </Text>
+                  <SketchButton
+                    label={t('perm.retry')}
+                    size="sm"
+                    variant="outline"
+                    loading={busy}
+                    onPress={() => void retryService()}
+                  />
+                </View>
               ) : null}
               <SketchButton
                 label={t('lock.setCycle', { count: selected.length })}
@@ -426,7 +536,22 @@ export function AppLockCard() {
       <PermissionPanel onStatus={setProtection} />
 
       {message ? (
-        <Text style={[design.type.captionItalic, { color: design.colors.inkSoft, marginTop: 8 }]}>{message}</Text>
+        <Text
+          style={[
+            design.type.captionItalic,
+            {
+              color:
+                messageTone === 'ok'
+                  ? design.colors.success
+                  : messageTone === 'warn'
+                    ? design.colors.warning
+                    : design.colors.inkSoft,
+              marginTop: 8,
+            },
+          ]}
+        >
+          {message}
+        </Text>
       ) : null}
     </SketchCard>
   );
@@ -436,4 +561,12 @@ const styles = StyleSheet.create({
   list: { maxHeight: 300, marginVertical: 8 },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  cycleBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 16,
+  },
 });
