@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -124,14 +124,21 @@ export default function RootLayout() {
   }, [language]);
 
   const [loaded, error] = useFonts(fontAssets);
+  // Font isteği takılırsa açılış ekranında kilitli kalmayı önleyen emniyet.
+  const [splashFallback, setSplashFallback] = useState(false);
+
+  useEffect(() => {
+    const id = setTimeout(() => setSplashFallback(true), 2600);
+    return () => clearTimeout(id);
+  }, []);
 
   // Fontlar yüklenene kadar ekranı kilitlemiyoruz: kısıtlı ortamlarda (CSP'li
   // önizleme iframe'i, bazı webview'lar) font isteği engellenebiliyor ve
   // kullanıcı boş ekranla kalıyordu. Yedek fontlarla çizip, fontlar gelince
   // yeniden çiziyoruz.
   useEffect(() => {
-    void SplashScreen.hideAsync();
-  }, [loaded, error]);
+    if (loaded || error || splashFallback) void SplashScreen.hideAsync();
+  }, [error, loaded, splashFallback]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -141,7 +148,7 @@ export default function RootLayout() {
             <RootStack />
             <GuestPrompt />
             <NotificationNudge />
-            <AnimatedSplash active={loaded || Boolean(error)} />
+            <AnimatedSplash active={loaded || Boolean(error) || splashFallback} />
           </DesignProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
