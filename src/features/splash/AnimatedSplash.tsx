@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Image, Platform, StyleSheet } from 'react-native';
 
 import { useMotionLevel } from '@/design-system/useMotion';
 import Animated, {
@@ -8,7 +8,6 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -26,14 +25,7 @@ import Animated, {
  * animasyonlu dosyayla değiştirmek yeterli; zaman çizelgesi aynı kalır.
  */
 
-const ART_SOURCE = require('../../../assets/splash-mark.png');
-
-// Native splash "cover" ile basılıyor: görselin ekranda kapladığı genişlik
-// ekranın en-boy oranına göre değişiyor. İşaretin native görünümle aynı
-// boyutta devam etmesi için oranlar burada yeniden hesaplanıyor.
-const ART_IMAGE_ASPECT = 1242 / 2688; // splash-full.png
-const ART_INSET_RATIO = 406 / 1242; // işaretin görsel genişliğine oranı
-const ART_ASPECT = 406 / 516; // işaretin kendi en-boy oranı
+const ART_SOURCE = require('../../../assets/splash-animated.jpg');
 
 const GLIDE_MS = 2100;
 const EXIT_MS = 460;
@@ -50,14 +42,12 @@ type Props = {
 };
 
 export function AnimatedSplash({ active = true, onFinish }: Props) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
   const [done, setDone] = useState(false);
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const motionLevel = useMotionLevel();
 
   const zoom = useSharedValue(1);
   const float = useSharedValue(0);
-  const glow = useSharedValue(0.22);
   const exit = useSharedValue(1);
 
   useEffect(() => {
@@ -100,12 +90,10 @@ export function AnimatedSplash({ active = true, onFinish }: Props) {
     }
 
     // Nefes alan görsel: hafif büyüme + yukarı süzülme + ışıma nabzı.
-    zoom.value = withTiming(1.055, { duration: GLIDE_MS, easing: Easing.inOut(Easing.quad) });
-    float.value = withTiming(-10, { duration: GLIDE_MS, easing: Easing.inOut(Easing.quad) });
-    glow.value = withSequence(
-      withTiming(0.46, { duration: 1050, easing: Easing.inOut(Easing.quad) }),
-      withTiming(0.3, { duration: 1050, easing: Easing.inOut(Easing.quad) }),
-    );
+    // Tam ekran görsel çok hafif nefes alır: kırpma kenarları oynamasın diye
+    // büyütme küçük tutuluyor.
+    zoom.value = withTiming(1.04, { duration: GLIDE_MS, easing: Easing.inOut(Easing.quad) });
+    float.value = withTiming(-4, { duration: GLIDE_MS, easing: Easing.inOut(Easing.quad) });
 
     const timer = setTimeout(fade, EXIT_DELAY_MS);
     return () => {
@@ -113,9 +101,8 @@ export function AnimatedSplash({ active = true, onFinish }: Props) {
       cancelAnimation(exit);
       cancelAnimation(zoom);
       cancelAnimation(float);
-      cancelAnimation(glow);
     };
-  }, [active, done, motionLevel, reduceMotion, zoom, float, glow, exit]);
+  }, [active, done, motionLevel, reduceMotion, zoom, float, exit]);
 
   useEffect(() => {
     if (!done) return;
@@ -126,23 +113,12 @@ export function AnimatedSplash({ active = true, onFinish }: Props) {
     transform: [{ translateY: float.value }, { scale: zoom.value }],
   }));
 
-  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
-
-  // "cover" ölçeği: görselin ekranda kaç piksel genişliğe yayıldığı.
-  const coverWidth = Math.max(screenW, screenH / ART_IMAGE_ASPECT);
-  const artWidth = Math.round(coverWidth * ART_INSET_RATIO);
-  const artHeight = Math.round(artWidth / ART_ASPECT);
-  const glowSize = Math.round(Math.min(screenW, screenH) * 0.62);
-
   if (Platform.OS === 'web' || done) return null;
 
   return (
     <Animated.View style={[styles.root, { opacity: exit }]} pointerEvents="auto">
-      <Animated.View style={[styles.glow, { width: glowSize, height: glowSize, borderRadius: glowSize / 2 }, glowStyle]} />
-      <Animated.View
-        style={[styles.art, { width: artWidth, height: artHeight }, artStyle]}
-      >
-        <Image source={ART_SOURCE} style={styles.image} resizeMode="contain" />
+      <Animated.View style={[styles.fill, artStyle]}>
+        <Image source={ART_SOURCE} style={StyleSheet.absoluteFill} resizeMode="cover" fadeDuration={0} />
       </Animated.View>
     </Animated.View>
   );
@@ -155,22 +131,16 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: '#FBF6F0',
+    overflow: 'hidden',
     zIndex: 999,
     elevation: 999,
   },
-  glow: {
+  fill: {
     position: 'absolute',
-    backgroundColor: '#D8E9F3',
-  },
-  art: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  image: {
-    width: '100%',
-    height: '100%',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
 });
