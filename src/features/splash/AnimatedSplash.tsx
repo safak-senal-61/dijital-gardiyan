@@ -31,7 +31,7 @@ import Animated, {
  *    bir sönümle kapanır.
  */
 
-const ART_SOURCE = require('../../../assets/splash-source.jpg');
+const ART_SOURCE = require('../../../assets/splash-art.jpg');
 
 const BACKGROUNDS = {
   short: require('../../../assets/splash/bg-9x16.jpg'),
