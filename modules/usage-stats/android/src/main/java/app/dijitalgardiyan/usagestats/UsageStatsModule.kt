@@ -251,6 +251,7 @@ class UsageStatsModule : Module() {
         "date" to snap.date,
         "totalScrolls" to snap.totalScrolls,
         "totalTransitions" to snap.totalTransitions,
+        "lastScrollAtMs" to snap.lastScrollAtMs,
         "byApp" to snap.byApp.map { app ->
           mapOf(
             "packageName" to app.packageName,

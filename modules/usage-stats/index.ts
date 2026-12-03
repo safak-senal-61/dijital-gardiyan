@@ -20,6 +20,7 @@ export type SocialStatsSnapshot = {
   date: string;
   totalScrolls: number;
   totalTransitions: number;
+  lastScrollAtMs?: number;
   byApp: {
     packageName: string;
     displayName: string;

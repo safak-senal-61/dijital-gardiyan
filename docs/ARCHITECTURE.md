@@ -24,7 +24,7 @@ Uygulama listesi `LauncherApps.getActivityList()` ile alınır; **QUERY_ALL_PACK
 
 ## Engelleme
 
-- **Android:** `AccessibilityService` ön plandaki paketi `TYPE_WINDOW_STATE_CHANGED` olayından okur, `LimitEvaluator` ile kuralı değerlendirir ve tam ekran engel overlay'i gösterir. Servis **ekran içeriğini okumaz**, yalnızca paket adına bakar; `canRetrieveWindowContent=false`. Kullanıcıya açıkça izin ekranında anlatılır.
+- **Android:** `AccessibilityService` ön plandaki paketi `TYPE_WINDOW_STATE_CHANGED` olayından okur, `LimitEvaluator` ile kuralı değerlendirir ve tam ekran engel overlay'i gösterir. Servis **ekran metnini okumaz**, düğüm ağacından tek bir metin bile almaz; yalnızca paket adı, olay türü, kaydırma deltası ve görünüm sınıf adına bakar. `canRetrieveWindowContent=true` yalnızca Android'in `TYPE_VIEW_SCROLLED` / `TYPE_WINDOW_CONTENT_CHANGED` olaylarını bu servise teslim etmesi için gereklidir; sosyal medya sayımı bu olaylara dayanır.
 - **iOS:** `FamilyControls` + `ManagedSettings` shield'ları; `DeviceActivityMonitor` uzantısı eşik aşımını yakalar, `ShieldConfiguration` görünümü, `ShieldAction` da "5 dakika daha" gibi sınırlı esneklikleri yönetir. iOS'ta kullanım verisi Apple kısıtı nedeniyle uygulamaya aktarılamaz; bu durumda **veri uydurulmaz**, ekran "iOS'ta kullanım verisi paylaşılamıyor" der.
 
 Engelleme gerçekten aktif değilse odak oturumu `completed` olarak kaydedilmez; `abortedReason: 'blocking-inactive'` ile düşer.

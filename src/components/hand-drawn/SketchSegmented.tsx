@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { haptic, settle } from '@/design-system/motion';
+import { haptic } from '@/design-system/motion';
 import { useDesign } from '@/design-system/theme';
 import { useMotionLevel } from '@/design-system/useMotion';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';

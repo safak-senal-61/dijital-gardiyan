@@ -20,6 +20,14 @@ import { useUsage } from '@/features/usage/useUsage';
 import { formatDuration } from '@/lib/format';
 import { useDesign } from '@/design-system/theme';
 
+function formatSince(ms: number): string {
+  const sec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (sec < 60) return `${sec} sn önce`;
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} dk önce`;
+  return `${Math.round(min / 60)} sa önce`;
+}
+
 export default function UsageScreen() {
   const design = useDesign();
   const { t, i18n } = useTranslation();
@@ -172,6 +180,15 @@ export default function UsageScreen() {
                 <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 17 }]}>
                   {`~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} geçiş`}
                 </Text>
+                {social.lastScrollAtMs ? (
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 4 }]}>
+                    {`Son algılanan geçiş: ${formatSince(social.lastScrollAtMs)}`}
+                  </Text>
+                ) : (
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 4 }]}>
+                    Henüz geçiş sayılmadı. Instagram/TikTok açıkken Reels veya hikâye kaydırınca sayaç artar.
+                  </Text>
+                )}
                 <View style={{ marginTop: 8, gap: 4 }}>
                   {social.byApp.map((item) => (
                     <Text key={item.packageName} style={[design.type.caption, { color: design.colors.inkSoft }]}>

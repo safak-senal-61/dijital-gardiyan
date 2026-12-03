@@ -10,9 +10,9 @@ import java.util.Locale
  * Sosyal medya uygulamalarındaki günlük kaydırma (Reels/Shorts/akış) ve
  * pencere/hikâye geçişi sayılarını cihazda saklar.
  *
- * `canRetrieveWindowContent=false` ilkesini korur: ekran metni okumaz,
- * yalnızca `TYPE_VIEW_SCROLLED` ve `TYPE_WINDOW_STATE_CHANGED` olaylarını
- * debounce ederek paket bazlı sayar.
+ * Ekran metni okunmaz; yalnızca servisin ürettiği jest/akış sayımı paket bazında
+ * saklanır. Sayımın doğruluğu servis tarafında (tek jest = tek geçiş) sağlanır,
+ * burada yalnızca çok kısa bir güvenlik aralığı uygulanır.
  */
 object SocialStatsStore {
 
@@ -20,7 +20,8 @@ object SocialStatsStore {
   private const val KEY_DATE = "stats_date"
   private const val KEY_SCROLLS_BY_PKG = "scrolls_by_pkg"
   private const val KEY_TRANSITIONS_BY_PKG = "transitions_by_pkg"
-  private const val SCROLL_DEBOUNCE_MS = 450L
+  private const val KEY_LAST_SCROLL_AT = "last_scroll_at"
+  private const val SCROLL_DEBOUNCE_MS = 120L
 
   val socialPackages: Map<String, String> = mapOf(
     "com.instagram.android" to "Instagram",
@@ -38,6 +39,8 @@ object SocialStatsStore {
     val totalScrolls: Int,
     val totalTransitions: Int,
     val byApp: List<AppSocialCount>,
+    /** En son sayılan geçişin zamanı; 0 ise bugün hiç sayım yok. */
+    val lastScrollAtMs: Long,
   )
 
   data class AppSocialCount(
@@ -64,6 +67,7 @@ object SocialStatsStore {
         .putString(KEY_DATE, today)
         .putString(KEY_SCROLLS_BY_PKG, "{}")
         .putString(KEY_TRANSITIONS_BY_PKG, "{}")
+        .putLong(KEY_LAST_SCROLL_AT, 0L)
         .apply()
     }
     return today
@@ -77,6 +81,7 @@ object SocialStatsStore {
     lastScrollPkg = packageName
     lastScrollAtMs = nowMs
     incrementKey(context, KEY_SCROLLS_BY_PKG, packageName)
+    prefs(context).edit().putLong(KEY_LAST_SCROLL_AT, nowMs).apply()
   }
 
   fun recordTransition(context: Context, packageName: String) {
@@ -113,6 +118,7 @@ object SocialStatsStore {
       totalScrolls = byApp.sumOf { it.scrolls },
       totalTransitions = byApp.sumOf { it.transitions },
       byApp = byApp,
+      lastScrollAtMs = p.getLong(KEY_LAST_SCROLL_AT, 0L),
     )
   }
 
