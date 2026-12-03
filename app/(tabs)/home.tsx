@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import {
+  Appear,
   Illustration,
   SketchBadge,
   SketchButton,
@@ -79,6 +80,7 @@ export default function HomeScreen() {
 
       <GuestBanner />
 
+      <Appear index={0}>
       {/* Bugünün özeti */}
       <SketchCard tone="butter" seed={17} padding={16} rotate={-0.6} tape style={{ marginTop: 18 }} hatch>
         <View style={styles.cardHead}>
@@ -141,7 +143,9 @@ export default function HomeScreen() {
           valueLabel={formatDuration(usage.timeEarned, locale)}
         />
       </SketchCard>
+      </Appear>
 
+      <Appear index={1}>
       {/* Üç küçük istatistik */}
       <View style={styles.statRow}>
         <StatTile
@@ -156,8 +160,10 @@ export default function HomeScreen() {
         <StatTile label={t('home.weekAvg')} value={formatDuration(usage.weekAverage, locale)} tone="mint" rotate={0.4} />
         <StatTile label={t('home.streak')} value={`${usage.streak} gün`} tone="lavender" rotate={-0.3} />
       </View>
+      </Appear>
 
       <SectionTitle>{t('home.quickActions')}</SectionTitle>
+      <Appear index={2}>
       <View style={styles.quickGrid}>
         <QuickAction
           icon="target"
@@ -188,6 +194,7 @@ export default function HomeScreen() {
           onPress={() => router.push('/reports')}
         />
       </View>
+      </Appear>
 
       <SectionTitle
         action={<LinkAction label={t('home.seeAll')} onPress={() => router.push('/reports')} />}

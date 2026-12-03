@@ -77,7 +77,7 @@ export function ListRow({
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[design.type.caption, { color: design.colors.inkSoft }]} numberOfLines={1}>
+          <Text style={[design.type.caption, { color: design.colors.inkSoft }]} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}

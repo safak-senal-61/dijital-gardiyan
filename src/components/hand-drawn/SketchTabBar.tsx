@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { squiggle, tornEdge } from '@/design-system/pencil';
-import { haptic, springs } from '@/design-system/motion';
+import { haptic, settle } from '@/design-system/motion';
 import { useDesign } from '@/design-system/theme';
 import { useMeasured } from '@/design-system/useMeasured';
 
@@ -38,8 +38,8 @@ function TabButton({ item, active, badge, onPress }: ItemProps) {
   const draw = useSharedValue(active ? 1 : 0);
 
   useEffect(() => {
-    lift.value = withSpring(active ? -2.5 : 0, springs.press);
-    draw.value = withSpring(active ? 1 : 0, springs.float);
+    settle(lift, active ? -2.5 : 0, 'press');
+    settle(draw, active ? 1 : 0, 'float');
   }, [active, draw, lift]);
 
   const iconStyle = useAnimatedStyle(() => ({

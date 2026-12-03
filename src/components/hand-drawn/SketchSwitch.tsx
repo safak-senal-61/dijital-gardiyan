@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import Svg, { Path } from 'react-native-svg';
 
 import { hatch, sketchCircle, wobblyRect } from '@/design-system/pencil';
-import { haptic, springs } from '@/design-system/motion';
+import { haptic, settle } from '@/design-system/motion';
 import { useDesign } from '@/design-system/theme';
 
 export type SketchSwitchProps = {
@@ -25,7 +25,7 @@ function SketchSwitchImpl({ value, onChange, disabled = false, label, seed = 34 
   const x = useSharedValue(value ? W - THUMB - 5 : 5);
 
   useEffect(() => {
-    x.value = withSpring(value ? W - THUMB - 5 : 5, springs.pop);
+    settle(x, value ? W - THUMB - 5 : 5, 'pop');
   }, [value, x]);
 
   const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

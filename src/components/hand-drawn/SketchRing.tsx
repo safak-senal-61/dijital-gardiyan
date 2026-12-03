@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { springs } from '@/design-system/motion';
+import { settle, springs } from '@/design-system/motion';
 import { sketchCircle } from '@/design-system/pencil';
 import { useDesign } from '@/design-system/theme';
 
@@ -38,7 +38,7 @@ function SketchRingImpl({
 
   const value = useSharedValue(clamped);
   useEffect(() => {
-    value.value = withSpring(clamped, springs.float);
+    settle(value, clamped, 'float');
   }, [clamped, value]);
 
   const animatedProps = useAnimatedProps(() => ({

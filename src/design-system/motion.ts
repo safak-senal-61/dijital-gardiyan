@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
+  type SharedValue,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -15,7 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Path } from 'react-native-svg';
 
-import { useMotionLevel } from './useMotion';
+import { currentMotionLevel, useMotionLevel } from './useMotion';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { durations } from './tokens';
 
@@ -43,6 +44,23 @@ export function haptic(kind: 'light' | 'medium' | 'success' = 'light') {
   } catch {
     // Donanım yoksa sessizce geç: geri bildirim kritik değil.
   }
+}
+
+/**
+ * Değeri yayla hedefe taşır; hareket "kapalı" ise animasyon kurmadan doğrudan
+ * hedefe oturtur. Böylece hareket kapalıyken hiçbir bileşen titremez.
+ */
+export function settle(
+  value: SharedValue<number>,
+  target: number,
+  config: 'press' | 'float' | 'pop' = 'press',
+) {
+  if (currentMotionLevel() === 'off') {
+    cancelAnimation(value);
+    value.value = target;
+    return;
+  }
+  value.value = withSpring(target, springs[config]);
 }
 
 /**

@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import Svg, { ClipPath, Defs, G, Path } from 'react-native-svg';
 
 import { hatch, wobblyRect } from '@/design-system/pencil';
-import { springs } from '@/design-system/motion';
+import { settle, springs } from '@/design-system/motion';
 import { pastelColor, useDesign, type PastelTone } from '@/design-system/theme';
 import { useMeasured } from '@/design-system/useMeasured';
 
@@ -37,7 +37,7 @@ function SketchProgressBarImpl({
   const progress = useSharedValue(clamped);
 
   useEffect(() => {
-    progress.value = withSpring(clamped, springs.float);
+    settle(progress, clamped, 'float');
   }, [clamped, progress]);
 
   const fillStyle = useAnimatedStyle(() => ({

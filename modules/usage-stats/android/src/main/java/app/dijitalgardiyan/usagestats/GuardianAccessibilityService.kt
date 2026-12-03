@@ -211,14 +211,19 @@ class GuardianAccessibilityService : AccessibilityService() {
     }
   }
 
-  /** Tam ekran dikey akışlarda (Reels, Shorts, TikTok) içerik değişimini sayar. */
+  /**
+   * Tam ekran dikey akışlarda (Reels, Shorts, TikTok) içerik değişimini sayar.
+   *
+   * Instagram Reels bir `ViewPager2` içinde çalışır ve kaydırma sırasında çoğu
+   * cihazda `TYPE_VIEW_SCROLLED` hiç gönderilmez; yalnızca içerik değişimi
+   * gelir. Bu yüzden akış benzeri bir görünümden gelen içerik değişimi, kısa
+   * bir histerezisle tek video geçişi olarak sayılır.
+   */
   private fun countFeedChange(event: AccessibilityEvent, pkg: String) {
     if (!SocialStatsStore.isSocialApp(pkg)) return
     if (pkg != currentForegroundPkg || !isScreenOn()) return
     val cls = event.className?.toString().orEmpty().lowercase()
-    val looksLikeFeed = cls.contains("reel") || cls.contains("clip") || cls.contains("pager") ||
-      cls.contains("viewpager") || cls.contains("recycler") || cls.contains("feed") ||
-      cls.contains("short") || cls.contains("video")
+    val looksLikeFeed = FEED_CLASS_HINTS.any { cls.contains(it) }
     if (!looksLikeFeed) return
     val now = System.currentTimeMillis()
     if (now - lastFeedCountAtMs < FEED_STEP_MS) return
@@ -294,19 +299,26 @@ class GuardianAccessibilityService : AccessibilityService() {
   private fun showPeekCard() {
     if (!GuardianPolicyStore.isShakePeekEnabled(this)) return
     reconcileForeground()
-    val pkg = currentForegroundPkg.orEmpty()
-        val hidden = UsageSnapshot.hiddenPackages(this)
-    // Kart açıldığı anda güncel kullanım okunur (limit/odak olmasa da).
+    val hidden = UsageSnapshot.hiddenPackages(this)
+    val fg = currentForegroundPkg
+    // Kilit ekranı açıkken ön plandaki pencere bizim uygulamamızdır. Bu yüzden
+    // "hangi uygulamanın kilidi" sorusunun cevabı son engellenen pakettedir.
+    val contextPkg = when {
+      fg != null && fg != packageName && fg !in hidden -> fg
+      lastBlockedPkg != null && System.currentTimeMillis() - lastBlockedAtMs < CONTEXT_TTL_MS -> lastBlockedPkg
+      else -> null
+    }
     val usageMap = runCatching { UsageSnapshot.todayMap(this) }.getOrDefault(emptyMap())
     val limits = GuardianPolicyStore.loadLimits(this)
     val social = SocialStatsStore.snapshot(this)
-    val isApp = pkg.isNotBlank() && pkg !in hidden
-    val appName = if (isApp) resolveAppName(pkg, limits) else "Ana Ekran"
+    val appName = contextPkg?.let { AppLabels.resolve(this, it) } ?: "Ana Ekran"
+    val isApp = contextPkg != null
 
     overlay.show {
       val now = System.currentTimeMillis()
       val focus = GuardianPolicyStore.loadFocusRule(this)
-      val usedSec = if (isApp) (usageMap[pkg] ?: 0L) else 0L
+      val cycles = CycleEngine.load(this)
+      val usedSec = contextPkg?.let { usageMap[it] ?: 0L } ?: 0L
       val totalSec = usageMap.values.sum()
 
       val usageLine = if (isApp) {
@@ -315,22 +327,45 @@ class GuardianAccessibilityService : AccessibilityService() {
         "Bugün toplam ekran süresi: ${fmtDuration(totalSec)}"
       }
 
-      val lockLine = when {
-        focus.active && now < focus.endEpochMs -> {
-          val names = focus.blockedApps.joinToString(", ") { resolveAppName(it, limits) }
-          val remaining = fmtClock((focus.endEpochMs - now) / 1000L)
-          if (isApp && pkg in focus.blockedApps) {
-            "Bu uygulama kilitli · kalan $remaining"
-          } else {
-            "Kilitli: $names · kalan $remaining"
+      // Kilit satırı: önce ön plandaki (veya az önce engellenen) uygulama,
+      // sonra kilitli olan diğer uygulamalar. Süre her saniye güncellenir.
+      val lines = mutableListOf<String>()
+
+      fun focusRemaining(): Long? =
+        if (focus.active && now < focus.endEpochMs) focus.endEpochMs - now else null
+
+      val fgCycle = contextPkg?.let { p -> cycles.firstOrNull { it.pkg == p } }
+      when {
+        fgCycle != null && fgCycle.lockedUntilMs > now ->
+          lines += "$appName kilitli · açılmasına ${fmtClock((fgCycle.lockedUntilMs - now) / 1000L)}"
+        isApp && focusRemaining() != null && focus.blockedApps.contains(contextPkg) ->
+          lines += "$appName odak kilidinde · kalan ${fmtClock(focusRemaining()!! / 1000L)}"
+        isApp -> CycleEngine.describe(this, contextPkg!!, now)?.let { lines += "$appName · $it" }
+          ?: run {
+            val rem = LimitEvaluator.describeRemainingLock(contextPkg, now, TimeZone.getDefault(), focus, limits, usageMap)
+            lines += "$appName · $rem"
           }
+        else -> {
+          val focusLeft = focusRemaining()
+          if (focusLeft != null) lines += "Odak kilidi · kalan ${fmtClock(focusLeft / 1000L)}"
         }
-        isApp && CycleEngine.describe(this, pkg, now) != null -> CycleEngine.describe(this, pkg, now)!!
-        isApp -> LimitEvaluator.describeRemainingLock(pkg, now, TimeZone.getDefault(), focus, limits, usageMap)
-        else -> "Aktif uygulama kilidi yok"
       }
 
-      val pkgSocial = social.byApp.firstOrNull { it.packageName == pkg }
+      if (isApp && focusRemaining() != null && !focus.blockedApps.contains(contextPkg)) {
+        lines += "Odak kilidi · kalan ${fmtClock(focusRemaining()!! / 1000L)}"
+      }
+
+      cycles
+        .filter { it.pkg != contextPkg && it.lockedUntilMs > now }
+        .sortedBy { it.lockedUntilMs }
+        .take(3)
+        .forEach { cy ->
+          lines += "${AppLabels.resolve(this, cy.pkg)} kilitli · açılmasına ${fmtClock((cy.lockedUntilMs - now) / 1000L)}"
+        }
+
+      val lockLine = if (lines.isEmpty()) "Aktif uygulama kilidi yok" else lines.joinToString("\n")
+
+      val pkgSocial = contextPkg?.let { p -> social.byApp.firstOrNull { it.packageName == p } }
       val socialLine = if (pkgSocial != null) {
         "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} açılış"
       } else {
@@ -367,7 +402,12 @@ class GuardianAccessibilityService : AccessibilityService() {
     // Jest araları: Reels'te parmak kaldırınca gelen ilk olay yeni kaydırma sayılır.
     private const val GESTURE_GAP_MS = 320L
     // İçerik değişimi tabanlı akış sayacı: aynı videoyu iki kez saymasın.
-    private const val FEED_STEP_MS = 1_100L
+    private const val FEED_STEP_MS = 1_200L
+    /** Sallama kartında "hangi uygulama" bağlamını ne kadar süre koruyalım. */
+    private const val CONTEXT_TTL_MS = 15 * 60 * 1000L
+    private val FEED_CLASS_HINTS = listOf(
+      "reel", "clip", "pager", "recycler", "feed", "short", "video", "media", "story",
+    )
 
     @Volatile
     private var instance: GuardianAccessibilityService? = null

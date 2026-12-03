@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import Svg, { Path } from 'react-native-svg';
 
 import { checkPath, wobblyRect } from '@/design-system/pencil';
-import { haptic, springs } from '@/design-system/motion';
+import { haptic, settle } from '@/design-system/motion';
 import { useDesign } from '@/design-system/theme';
 
 export type SketchCheckboxProps = {
@@ -24,7 +24,7 @@ function SketchCheckboxImpl({ checked, onChange, label, description, disabled = 
   const progress = useSharedValue(checked ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withSpring(checked ? 1 : 0, springs.pop);
+    settle(progress, checked ? 1 : 0, 'pop');
   }, [checked, progress]);
 
   const checkStyle = useAnimatedStyle(() => ({

@@ -1,4 +1,5 @@
 export { AppIcon, type AppIconProps } from './AppIcon';
+export { Appear } from './Appear';
 export { SketchBadge } from './SketchBadge';
 export { SketchBackground } from './SketchBackground';
 export { SketchBottomSheet } from './SketchBottomSheet';
@@ -15,6 +16,7 @@ export { SketchModal } from './SketchModal';
 export { SketchNavigationBar } from './SketchNavigationBar';
 export { SketchProgressBar } from './SketchProgressBar';
 export { SketchRing } from './SketchRing';
+export { SketchSegmented, type SegmentedOption } from './SketchSegmented';
 export { SketchSwitch } from './SketchSwitch';
 export { SketchTabBar, type TabItem } from './SketchTabBar';
 export { SketchDivider, SketchSkeleton } from './SketchSkeleton';

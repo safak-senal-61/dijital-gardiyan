@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
@@ -12,6 +13,7 @@ import {
   SketchIcon,
   SketchModal,
   SketchProgressBar,
+  SketchSegmented,
   SketchSwitch,
 } from '@/components/hand-drawn';
 import { ListRow } from '@/components/layout/Bits';
@@ -64,6 +66,8 @@ export default function ProfileScreen() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteState, setDeleteState] = useState<'idle' | 'busy' | 'error'>('idle');
   const [protection, setProtection] = useState<ProtectionStatus | null>(null);
+  // Sabit yazı yerine gerçek sürüm: kullanıcı hangi APK'yı kurduğunu görsün.
+  const appVersion = Constants.expoConfig?.version ?? '—';
 
   const refreshProtection = useCallback(() => {
     if (Platform.OS !== 'android') return;
@@ -231,46 +235,17 @@ export default function ProfileScreen() {
           }
         />
         <SketchDivider style={{ marginVertical: 4 }} />
-        <View style={{ paddingVertical: 6 }}>
-          <ListRow
-            icon="sparkle"
-            title={t('profile.motion')}
-            subtitle={t('profile.motionHint')}
-            right={
-              <View style={styles.motionRow}>
-                {(['full', 'soft', 'off'] as const).map((level) => {
-                  const active = motion === level;
-                  return (
-                    <Pressable
-                      key={level}
-                      onPress={() => {
-                        setMotion(level);
-                        if (level !== 'off') haptic('light');
-                      }}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      hitSlop={6}
-                      style={({ pressed }) => [
-                        styles.motionChip,
-                        {
-                          backgroundColor: active ? design.colors.mint : design.colors.cardAlt,
-                          borderColor: design.colors.ink,
-                          opacity: pressed ? 0.75 : 1,
-                        },
-                      ]}
-                    >
-                      <Text style={[design.type.label, { color: design.colors.ink, fontSize: 12 }]}>
-                        {level === 'full'
-                          ? t('profile.motionFull')
-                          : level === 'soft'
-                            ? t('profile.motionSoft')
-                            : t('profile.motionOff')}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            }
+        <View style={{ paddingVertical: 8, gap: 10 }}>
+          <ListRow icon="sparkle" title={t('profile.motion')} subtitle={t('profile.motionHint')} />
+          <SketchSegmented
+            label={t('profile.motion')}
+            value={motion}
+            onChange={setMotion}
+            options={[
+              { value: 'full', label: t('profile.motionFull') },
+              { value: 'soft', label: t('profile.motionSoft') },
+              { value: 'off', label: t('profile.motionOff') },
+            ]}
           />
         </View>
         <SketchDivider style={{ marginVertical: 4 }} />
@@ -418,7 +393,7 @@ export default function ProfileScreen() {
           }}
         />
         <Text style={[design.type.captionItalic, styles.about, { color: design.colors.inkSoft }]}>
-          {t('profile.about')} · v0.2.0
+          {t('profile.about')} · sürüm {appVersion}
         </Text>
       </View>
 

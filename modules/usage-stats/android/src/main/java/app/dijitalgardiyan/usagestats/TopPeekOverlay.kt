@@ -177,10 +177,10 @@ class TopPeekOverlay(private val service: AccessibilityService) {
       ellipsize = TextUtils.TruncateAt.END
     }
     lockTv = TextView(service).apply {
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
       setTextColor(Color.parseColor("#B45309"))
-      setPadding(0, dp(2), 0, dp(4))
-      maxLines = 3
+      setPadding(0, dp(4), 0, dp(4))
+      maxLines = 6
       ellipsize = TextUtils.TruncateAt.END
     }
     socialTv = TextView(service).apply {
