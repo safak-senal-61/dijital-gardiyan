@@ -17,3 +17,6 @@ workers/api/.wrangler/
 .env.*
 !.env.example
 preview-*.png
+
+# Derleme çıktıları
+out/
