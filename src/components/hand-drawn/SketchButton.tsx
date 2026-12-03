@@ -27,10 +27,12 @@ export type SketchButtonProps = {
   accessibilityHint?: string;
 };
 
-// Dokunma hedefi 48 pt'nin altına inmez; küçük boy eskiden 44'tü ve
-// parmakla ıskalanıyordu.
-const heights: Record<SketchButtonSize, number> = { sm: 52, md: 60, lg: 72 };
-const fonts: Record<SketchButtonSize, number> = { sm: 18, md: 20, lg: 23 };
+// Dokunma hedefi 48 pt'nin altına inmez. Yazı boyutları büyütülünce yatay
+// dolgu azaltıldı; aksi halde "30 dk" gibi kısa etiketler bile taşıyor ve
+// butonlar bozuk görünüyordu.
+const heights: Record<SketchButtonSize, number> = { sm: 48, md: 56, lg: 64 };
+const fonts: Record<SketchButtonSize, number> = { sm: 15, md: 17, lg: 20 };
+const pads: Record<SketchButtonSize, number> = { sm: 14, md: 20, lg: 24 };
 
 /**
  * El çizimi buton. Basıldığında kalemin kâğıda bastırması gibi hafifçe
@@ -92,7 +94,7 @@ function SketchButtonImpl({
           onLayout={onLayout}
           style={[
             styles.base,
-            { minHeight: heights[size], opacity: isDisabled ? 0.55 : 1 },
+            { minHeight: heights[size], paddingHorizontal: pads[size], opacity: isDisabled ? 0.55 : 1 },
             fullWidth ? styles.full : styles.auto,
             style,
           ]}
@@ -115,10 +117,13 @@ function SketchButtonImpl({
               <SketchIcon name={icon} size={size === 'lg' ? 24 : 21} color={textColor} strokeWidth={1.8} />
             ) : null}
             <Text
-              numberOfLines={2}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              allowFontScaling={false}
               style={[
                 design.type.bodyStrong,
-                { color: textColor, fontSize, letterSpacing: 0.3, textAlign: 'center' },
+                { color: textColor, fontSize, letterSpacing: 0.3, textAlign: 'center', flexShrink: 1 },
               ]}
             >
               {label}
@@ -134,8 +139,7 @@ function SketchButtonImpl({
 const styles = StyleSheet.create({
   base: {
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 10,
+    paddingVertical: 8,
     position: 'relative',
   },
   row: {

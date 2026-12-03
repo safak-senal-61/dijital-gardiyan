@@ -96,11 +96,13 @@ export function AppLockCard() {
 
   const active = Boolean(status?.active) && (status?.endEpochMs ?? 0) > now;
 
+  // Sayaç her zaman işler: döngü kilitliyken kalan kilit süresi ancak böyle
+  // görünür. Önceden bu saat yalnızca odak kilidi açıkken dönüyordu ve döngü
+  // kartında kilit süresi hiç görünmüyordu.
   useEffect(() => {
-    if (!active) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [active]);
+  }, []);
 
   // Süre dolunca durumu tazele.
   useEffect(() => {
@@ -272,7 +274,15 @@ export function AppLockCard() {
   const presetRow = (onPick: (m: number) => void) => (
     <View style={styles.presets}>
       {PRESETS.map((m) => (
-        <SketchButton key={m} label={m >= 60 && m % 60 === 0 ? `${m / 60} sa` : `${m} dk`} size="sm" variant="outline" onPress={() => onPick(m)} />
+        <View key={m} style={styles.presetCell}>
+          <SketchButton
+            label={m >= 60 && m % 60 === 0 ? `${m / 60} sa` : `${m} dk`}
+            size="sm"
+            variant="outline"
+            fullWidth
+            onPress={() => onPick(m)}
+          />
+        </View>
       ))}
     </View>
   );
@@ -284,27 +294,40 @@ export function AppLockCard() {
 
       {cycles.length > 0 ? (
         <View style={[styles.cycleBanner, { backgroundColor: design.colors.mint }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[design.type.label, { color: design.colors.ink }]}>
-              {t('lock.cycleRunning', { count: cycles.length })}
-            </Text>
-            <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>
-              {cycles
-                .map((c) => {
-                  const lockedLeft = c.lockedUntilMs > 0 ? (c.lockedUntilMs - now) / 1000 : 0;
-                  const left = Math.max(0, c.useSeconds - c.usedSeconds);
-                  return lockedLeft > 0
-                    ? `${c.displayName}: ${t('lock.cycleLocked', { time: formatClock(lockedLeft) })}`
-                    : `${c.displayName}: ${t('lock.cycleUsing', { time: formatClock(left), lock: Math.round(c.lockSeconds / 60) })}`;
-                })
-                .join('\n')}
-            </Text>
+          <Text style={[design.type.label, { color: design.colors.ink }]}>
+            {t('lock.cycleRunning', { count: cycles.length })}
+          </Text>
+          <View style={{ gap: 6 }}>
+            {cycles.map((c) => {
+              const lockedLeft = c.lockedUntilMs > 0 ? Math.max(0, (c.lockedUntilMs - now) / 1000) : 0;
+              const left = Math.max(0, c.useSeconds - c.usedSeconds);
+              return (
+                <View key={c.appIdentifier} style={{ gap: 1 }}>
+                  <Text style={[design.type.bodyStrong, { color: design.colors.ink }]} numberOfLines={1}>
+                    {c.displayName}
+                  </Text>
+                  <Text style={[design.type.caption, { color: design.colors.ink }]}>
+                    {lockedLeft > 0
+                      ? t('lock.cycleLocked', { time: formatClock(lockedLeft) })
+                      : t('lock.cycleUsing', { time: formatClock(left), lock: Math.round(c.lockSeconds / 60) })}
+                  </Text>
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                    {t('lock.cycleProgress', {
+                      used: formatClock(c.usedSeconds),
+                      total: formatClock(c.useSeconds),
+                    })}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
+          <Text style={[design.type.caption, { color: design.colors.inkSoft }]}>{t('lock.cycleNextHint')}</Text>
           <SketchButton
             label={t('lock.stopAll')}
             size="sm"
-            variant="ghost"
+            variant="outline"
             loading={busy}
+            fullWidth
             onPress={() => void stopAllCycles()}
           />
         </View>
@@ -487,6 +510,7 @@ export function AppLockCard() {
                     {lockedLeft > 0
                       ? t('lock.cycleLocked', { time: formatClock(lockedLeft) })
                       : t('lock.cycleUsing', { time: formatClock(left), lock: Math.round(c.lockSeconds / 60) })}
+
                   </Text>
                 </View>
                 <SketchButton label={t('lock.remove')} size="sm" variant="ghost" onPress={() => void guarded({ kind: 'cycle', pkg: c.appIdentifier })} />
@@ -559,14 +583,13 @@ export function AppLockCard() {
 
 const styles = StyleSheet.create({
   list: { maxHeight: 300, marginVertical: 8 },
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 },
+  presetCell: { width: '31%', minWidth: 92, flexGrow: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   cycleBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 10,
     marginTop: 10,
-    padding: 12,
+    padding: 14,
     borderRadius: 16,
   },
 });

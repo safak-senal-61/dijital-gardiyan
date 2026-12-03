@@ -31,6 +31,8 @@ type SettingsState = {
   shakePeekEnabled: boolean;
   /** Arayüz hareketleri: tam / hafif / kapalı. */
   motion: MotionLevel;
+  /** Dokunsal geri bildirim (titreşim) açık mı. */
+  haptics: boolean;
   /** Push + yerel bildirimler için kullanıcı tercihi. */
   notificationsEnabled: boolean;
   /** Uzun süre girilmeyince geri çağıran bildirimler. */
@@ -46,6 +48,7 @@ type SettingsState = {
   setReminder: (enabled: boolean, hour?: number, minute?: number) => void;
   setShakePeekEnabled: (value: boolean) => void;
   setMotion: (motion: MotionLevel) => void;
+  setHaptics: (value: boolean) => void;
   setNotificationsEnabled: (value: boolean) => void;
   setReviveNudges: (value: boolean) => void;
   setFrequentRevive: (value: boolean) => void;
@@ -65,6 +68,7 @@ export const useSettingsStore = create<SettingsState>()(
       reminderMinute: 0,
       shakePeekEnabled: true,
       motion: 'full',
+      haptics: true,
       notificationsEnabled: true,
       reviveNudges: true,
       frequentRevive: true,
@@ -82,6 +86,7 @@ export const useSettingsStore = create<SettingsState>()(
         })),
       setShakePeekEnabled: (shakePeekEnabled) => set({ shakePeekEnabled }),
       setMotion: (motion) => set({ motion }),
+      setHaptics: (haptics) => set({ haptics }),
       setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
       setReviveNudges: (reviveNudges) => set({ reviveNudges }),
       setFrequentRevive: (frequentRevive) => set({ frequentRevive }),
@@ -101,6 +106,7 @@ export const useSettingsStore = create<SettingsState>()(
         reminderMinute,
         shakePeekEnabled,
         motion,
+        haptics,
         notificationsEnabled,
         reviveNudges,
         frequentRevive,
@@ -116,6 +122,7 @@ export const useSettingsStore = create<SettingsState>()(
         reminderMinute,
         shakePeekEnabled,
         motion,
+        haptics,
         notificationsEnabled,
         reviveNudges,
         frequentRevive,

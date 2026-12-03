@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dijital Gardiyan",
     "slug": "dijital-gardiyan",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "scheme": "gardiyan",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -52,7 +52,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/favicon.png",

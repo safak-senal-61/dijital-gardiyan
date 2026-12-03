@@ -131,6 +131,14 @@ class GuardianAccessibilityService : AccessibilityService() {
       return
     }
 
+    // Reels/TikTok akışı çoğu cihazda yalnızca içerik değişimi olarak bildirilir;
+    // kaydırma deltası hiç gelmez. Bu yüzden tam ekran akışlarda içerik
+    // değişimini de tek bir "video geçişi" olarak sayıyoruz (histerezisli).
+    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+      countFeedChange(event, pkg)
+      return
+    }
+
     if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
     if (isIgnoredWindowPackage(pkg)) return
 
@@ -149,6 +157,7 @@ class GuardianAccessibilityService : AccessibilityService() {
   private var scrollAccumPx = 0
   private var lastIndexScrollAtMs = 0L
   private var lastScrollEventAtMs = 0L
+  private var lastFeedCountAtMs = 0L
 
   /**
    * Yalnızca ekran açıkken, ön plandaki sosyal medya uygulamasında ve gerçek bir kaydırma
@@ -200,6 +209,22 @@ class GuardianAccessibilityService : AccessibilityService() {
     if (gap > GESTURE_GAP_MS) {
       SocialStatsStore.recordScroll(this, pkg, now)
     }
+  }
+
+  /** Tam ekran dikey akışlarda (Reels, Shorts, TikTok) içerik değişimini sayar. */
+  private fun countFeedChange(event: AccessibilityEvent, pkg: String) {
+    if (!SocialStatsStore.isSocialApp(pkg)) return
+    if (pkg != currentForegroundPkg || !isScreenOn()) return
+    val cls = event.className?.toString().orEmpty().lowercase()
+    val looksLikeFeed = cls.contains("reel") || cls.contains("clip") || cls.contains("pager") ||
+      cls.contains("viewpager") || cls.contains("recycler") || cls.contains("feed") ||
+      cls.contains("short") || cls.contains("video")
+    if (!looksLikeFeed) return
+    val now = System.currentTimeMillis()
+    if (now - lastFeedCountAtMs < FEED_STEP_MS) return
+    lastFeedCountAtMs = now
+    scrollAccumPx = 0
+    SocialStatsStore.recordScroll(this, pkg, now)
   }
 
   /** Her saniye ve her pencere değişiminde çalışır: sayaçları işler, gerekirse kilit ekranını açar. */
@@ -339,7 +364,10 @@ class GuardianAccessibilityService : AccessibilityService() {
   companion object {
     private const val SCROLL_STEP_PX = 900
     private const val MIN_SWIPE_PX = 140
-    private const val GESTURE_GAP_MS = 550L
+    // Jest araları: Reels'te parmak kaldırınca gelen ilk olay yeni kaydırma sayılır.
+    private const val GESTURE_GAP_MS = 320L
+    // İçerik değişimi tabanlı akış sayacı: aynı videoyu iki kez saymasın.
+    private const val FEED_STEP_MS = 1_100L
 
     @Volatile
     private var instance: GuardianAccessibilityService? = null

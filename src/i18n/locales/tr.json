@@ -298,7 +298,9 @@
     "motionOff": "Kapalı",
     "notificationsHint": "Hatırlatmalar, geri çağırma ve izin durumu",
     "shakeTitle": "Sallayınca özet kartı",
-    "shakeHint": "Başka uygulamalardayken telefonu sallayınca süre, kilit ve sosyal medya kartını gösterir"
+    "shakeHint": "Başka uygulamalardayken telefonu sallayınca süre, kilit ve sosyal medya kartını gösterir",
+    "haptics": "Titreşim",
+    "hapticsHint": "Butonlara ve seçimlere dokununca telefon hafifçe titresin"
   },
   "limits": {
     "title": "Uygulama kilitleri",
@@ -444,7 +446,9 @@
     "cycleRunning": "Döngü çalışıyor · {{count}} uygulama",
     "stopAll": "Döngüleri durdur",
     "selectFirst": "Önce listeden en az bir uygulama seç.",
-    "grantUsage": "Uygulama listesi için kullanım erişimini aç"
+    "grantUsage": "Uygulama listesi için kullanım erişimini aç",
+    "cycleProgress": "Kullanılan {{used}} / {{total}}",
+    "cycleNextHint": "Süre dolunca uygulama kendiliğinden kilitlenir, kilit bitince sayaç sıfırlanır."
   },
   "perm": {
     "usage": "Kullanım erişimi",

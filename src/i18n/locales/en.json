@@ -298,7 +298,9 @@
     "motionOff": "Off",
     "notificationsHint": "Reminders, callbacks and permission state",
     "shakeTitle": "Shake for a summary card",
-    "shakeHint": "While you are in another app, shake the phone to see time, lock and social media details"
+    "shakeHint": "While you are in another app, shake the phone to see time, lock and social media details",
+    "haptics": "Vibration",
+    "hapticsHint": "Light vibration when you tap buttons and switches"
   },
   "limits": {
     "title": "App locks",
@@ -444,7 +446,9 @@
     "cycleRunning": "Cycle running · {{count}} apps",
     "stopAll": "Stop cycles",
     "selectFirst": "Pick at least one app from the list first.",
-    "grantUsage": "Open usage access to list apps"
+    "grantUsage": "Open usage access to list apps",
+    "cycleProgress": "Used {{used}} / {{total}}",
+    "cycleNextHint": "When the time is up the app locks itself; the counter resets when the lock ends."
   },
   "perm": {
     "usage": "Usage access",

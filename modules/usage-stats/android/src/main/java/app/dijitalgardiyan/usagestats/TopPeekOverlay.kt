@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.text.TextUtils
+import android.util.TypedValue
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -125,19 +127,25 @@ class TopPeekOverlay(private val service: AccessibilityService) {
 
   private fun button(label: String, onClick: () -> Unit) = TextView(service).apply {
     text = label
-    textSize = 13f
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
     setTypeface(typeface, Typeface.BOLD)
     setTextColor(Color.parseColor("#241F1B"))
-    setPadding(36, 14, 36, 14)
+    gravity = Gravity.CENTER
+    setPadding(dp(18), dp(10), dp(18), dp(10))
+    minHeight = dp(48)
     background = pill("#EFE6DA")
     isClickable = true
+    isFocusable = true
     setOnClickListener { onClick() }
   }
+
+  private fun dp(value: Int): Int =
+    (value * service.resources.displayMetrics.density).toInt()
 
   private fun buildCardView(): View {
     val outer = LinearLayout(service).apply {
       orientation = LinearLayout.VERTICAL
-      setPadding(32, 16, 32, 8)
+      setPadding(dp(16), dp(12), dp(16), dp(8))
     }
 
     val cardBg = GradientDrawable().apply {
@@ -149,34 +157,43 @@ class TopPeekOverlay(private val service: AccessibilityService) {
     val card = LinearLayout(service).apply {
       orientation = LinearLayout.VERTICAL
       background = cardBg
-      setPadding(40, 28, 40, 24)
+      setPadding(dp(20), dp(16), dp(20), dp(14))
       elevation = 16f
     }
 
     titleTv = TextView(service).apply {
-      textSize = 12f
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
       setTypeface(typeface, Typeface.BOLD)
       setTextColor(Color.parseColor("#5B4E42"))
+      maxLines = 1
+      ellipsize = TextUtils.TruncateAt.END
     }
     usageTv = TextView(service).apply {
-      textSize = 17f
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
       setTypeface(typeface, Typeface.BOLD)
       setTextColor(Color.parseColor("#241F1B"))
-      setPadding(0, 6, 0, 4)
+      setPadding(0, dp(6), 0, dp(4))
+      maxLines = 3
+      ellipsize = TextUtils.TruncateAt.END
     }
     lockTv = TextView(service).apply {
-      textSize = 14f
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
       setTextColor(Color.parseColor("#B45309"))
-      setPadding(0, 2, 0, 4)
+      setPadding(0, dp(2), 0, dp(4))
+      maxLines = 3
+      ellipsize = TextUtils.TruncateAt.END
     }
     socialTv = TextView(service).apply {
-      textSize = 13f
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
       setTextColor(Color.parseColor("#5B4E42"))
+      maxLines = 3
+      ellipsize = TextUtils.TruncateAt.END
     }
 
     val actions = LinearLayout(service).apply {
       orientation = LinearLayout.HORIZONTAL
-      setPadding(0, 16, 0, 0)
+      setPadding(0, dp(12), 0, 0)
+      gravity = Gravity.CENTER_VERTICAL
     }
     val pin = button("Sabitle") {
       pinned = !pinned
@@ -186,10 +203,13 @@ class TopPeekOverlay(private val service: AccessibilityService) {
     }
     pinTv = pin
     val close = button("Kapat") { dismiss() }
-    val gap = View(service)
-    actions.addView(pin)
-    actions.addView(gap, LinearLayout.LayoutParams(24, 1))
-    actions.addView(close)
+    actions.addView(
+      pin,
+      LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+        marginEnd = dp(10)
+      },
+    )
+    actions.addView(close, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
     card.addView(titleTv)
     card.addView(usageTv)

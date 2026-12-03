@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -29,6 +29,7 @@ import { supabase } from '@/lib/supabase';
 import { formatDuration } from '@/lib/format';
 import { useLimitsStore } from '@/features/limits/useLimitsStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { haptic } from '@/design-system/motion';
 import { useDesign } from '@/design-system/theme';
 
 export default function ProfileScreen() {
@@ -47,6 +48,8 @@ export default function ProfileScreen() {
     setShakePeekEnabled,
     motion,
     setMotion,
+    haptics,
+    setHaptics,
   } = useSettingsStore();
   const focus = useFocusStore();
   const limits = useLimitsStore((s) => s.limits);
@@ -238,33 +241,54 @@ export default function ProfileScreen() {
                 {(['full', 'soft', 'off'] as const).map((level) => {
                   const active = motion === level;
                   return (
-                    <Text
+                    <Pressable
                       key={level}
-                      onPress={() => setMotion(level)}
+                      onPress={() => {
+                        setMotion(level);
+                        if (level !== 'off') haptic('light');
+                      }}
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}
-                      style={[
-                        design.type.label,
+                      hitSlop={6}
+                      style={({ pressed }) => [
                         styles.motionChip,
                         {
                           backgroundColor: active ? design.colors.mint : design.colors.cardAlt,
                           borderColor: design.colors.ink,
-                          color: design.colors.ink,
+                          opacity: pressed ? 0.75 : 1,
                         },
                       ]}
                     >
-                      {level === 'full'
-                        ? t('profile.motionFull')
-                        : level === 'soft'
-                          ? t('profile.motionSoft')
-                          : t('profile.motionOff')}
-                    </Text>
+                      <Text style={[design.type.label, { color: design.colors.ink, fontSize: 12 }]}>
+                        {level === 'full'
+                          ? t('profile.motionFull')
+                          : level === 'soft'
+                            ? t('profile.motionSoft')
+                            : t('profile.motionOff')}
+                      </Text>
+                    </Pressable>
                   );
                 })}
               </View>
             }
           />
         </View>
+        <SketchDivider style={{ marginVertical: 4 }} />
+        <ListRow
+          icon="sparkle"
+          title={t('profile.haptics')}
+          subtitle={t('profile.hapticsHint')}
+          right={
+            <SketchSwitch
+              value={haptics}
+              onChange={(next) => {
+                setHaptics(next);
+                if (next) haptic('light');
+              }}
+              label={t('profile.haptics')}
+            />
+          }
+        />
         <SketchDivider style={{ marginVertical: 4 }} />
         <ListRow
           icon="target"
@@ -466,13 +490,14 @@ const styles = StyleSheet.create({
   badgeRow: { flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' },
   statRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   about: { textAlign: 'center' },
-  motionRow: { flexDirection: 'row', gap: 4 },
+  motionRow: { flexDirection: 'row', gap: 6 },
   motionChip: {
-    fontSize: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1.2,
-    overflow: 'hidden',
+    minHeight: 44,
+    minWidth: 54,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1.4,
   },
 });

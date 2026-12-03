@@ -16,6 +16,7 @@ import Animated, {
 import { Path } from 'react-native-svg';
 
 import { useMotionLevel } from './useMotion';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { durations } from './tokens';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -29,6 +30,8 @@ export const springs = {
 
 export function haptic(kind: 'light' | 'medium' | 'success' = 'light') {
   if (Platform.OS === 'web') return;
+  // Ayarlar > Titreşim kapalıysa hiçbir dokunsal geri bildirim gönderilmez.
+  if (!useSettingsStore.getState().haptics) return;
   try {
     if (kind === 'success') {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
