@@ -22,7 +22,6 @@ type UsageStatsNativeModule = {
   stopFocusBlock?: () => Promise<void>;
   getFocusLockStatus?: () => Promise<FocusLockStatus>;
   setShakePeekEnabled?: (enabled: boolean) => Promise<void>;
-  getTodaySocialStats?: () => Promise<SocialStatsSnapshot>;
   openAppDetails?: () => Promise<void>;
   getBackgroundStatus?: () => Promise<UsagePermissionStatus>;
   requestBackgroundPermission?: () => Promise<void>;
@@ -65,19 +64,6 @@ export type FocusLockStatus = {
   apps: string[];
   appNames?: string[];
   accessibilityEnabled: boolean;
-};
-
-export type SocialStatsSnapshot = {
-  date: string;
-  totalScrolls: number;
-  totalTransitions: number;
-  lastScrollAtMs?: number;
-  byApp: {
-    packageName: string;
-    displayName: string;
-    scrolls: number;
-    transitions: number;
-  }[];
 };
 
 // Expo modülleri NativeModules içinde görünmez; requireOptionalNativeModule ile alınır.
@@ -163,11 +149,6 @@ export async function restartProtection(): Promise<boolean> {
 export async function setShakePeekEnabled(enabled: boolean): Promise<void> {
   if (!native?.setShakePeekEnabled) return;
   await native.setShakePeekEnabled(enabled);
-}
-
-export async function getTodaySocialStats(): Promise<SocialStatsSnapshot | null> {
-  if (!native?.getTodaySocialStats) return null;
-  return native.getTodaySocialStats();
 }
 
 export async function openAppDetails(): Promise<void> {

@@ -13,13 +13,11 @@ import java.util.TimeZone
 
 /**
  * Ön plandaki uygulamanın paket adını `TYPE_WINDOW_STATE_CHANGED` olayından okur,
- * sosyal medya kaydırmalarını `TYPE_VIEW_SCROLLED` üzerinden paket bazında sayar
- * ve telefon sallandığında üst özet kartını (`TopPeekOverlay`) gösterir.
+ * kilit kurallarını uygular ve telefon sallandığında üst özet kartını
+ * (`TopPeekOverlay`) gösterir.
  *
- * Ekran metnini okumaz: yalnızca olay türü, kaydırma deltası ve görünüm sınıf adı
- * kullanılır. `canRetrieveWindowContent` açık olmasının tek sebebi, Android'in
- * `TYPE_VIEW_SCROLLED` / `TYPE_WINDOW_CONTENT_CHANGED` olaylarını bu servise
- * gerçekten teslim etmesidir.
+ * Ekran içeriğini okumaz; `canRetrieveWindowContent=false`. Sosyal medya kaydırma
+ * sayacı kaldırıldı.
  */
 class GuardianAccessibilityService : AccessibilityService() {
 
@@ -41,7 +39,6 @@ class GuardianAccessibilityService : AccessibilityService() {
     override fun run() {
       ticking = true
       lastBeatMs = System.currentTimeMillis()
-      runCatching { settleGesture() }
       runCatching { enforce() }
       if (isScreenOn()) handler.postDelayed(this, 1_000L) else ticking = false
     }
@@ -70,20 +67,6 @@ class GuardianAccessibilityService : AccessibilityService() {
     instance = this
     overlay = TopPeekOverlay(this)
     shakeDetector = ShakeDetector(this) { showPeekCard() }
-    screenHeightPx = resources.displayMetrics.heightPixels.coerceAtLeast(480)
-    // Olay maskesini çalışma anında da teyit et: XML'de beyan edilen türlerin
-    // yanı sıra etkileşimli pencereleri de isteyelim.
-    runCatching {
-      val info = serviceInfo ?: return@runCatching
-      info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-        AccessibilityEvent.TYPE_VIEW_SCROLLED or
-        AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-      info.flags = info.flags or
-        android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
-        android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
-      info.notificationTimeout = 60L
-      serviceInfo = info
-    }
 
     val filter = IntentFilter().apply {
       addAction(Intent.ACTION_SCREEN_ON)
@@ -142,151 +125,16 @@ class GuardianAccessibilityService : AccessibilityService() {
 
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
     if (event == null) return
+    if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+    val pkg = event.packageName?.toString() ?: return
+    if (isIgnoredWindowPackage(pkg)) return
 
-    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-      val pkg = event.packageName?.toString() ?: return
-      if (isIgnoredWindowPackage(pkg)) return
-      lastEventAtMs = System.currentTimeMillis()
-      lastFrontPkg = pkg
-      lastFrontAtMs = lastEventAtMs
-      if (pkg != currentForegroundPkg) {
-        currentForegroundPkg = pkg
-        resetGesture(pkg)
-        // Sadece uygulamaya girişler sayılır; uygulama içi pencere/diyalog değişimleri sayılmaz.
-        SocialStatsStore.recordTransition(this, pkg)
-      }
-      startTicking()
-      runCatching { enforce() }
-      return
+    lastEventAtMs = System.currentTimeMillis()
+    if (pkg != currentForegroundPkg) {
+      currentForegroundPkg = pkg
     }
-
-    // İçerik olaylarında paket adı bazı uygulamalarda boş gelir; ön plan bilgisiyle tamamlanır.
-    val pkg = event.packageName?.toString() ?: currentForegroundPkg ?: return
-
-    when (event.eventType) {
-      AccessibilityEvent.TYPE_VIEW_SCROLLED -> countScroll(event, pkg)
-      AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> countFeedChange(event, pkg)
-      else -> Unit
-    }
-  }
-
-  private var lastFrontPkg: String? = null
-  private var lastFrontAtMs = 0L
-  private var screenHeightPx = 1080
-
-  /** Açık jest (parmak sürükleme) durumu; tek jest tek sayım kuralını korur. */
-  private var feedPkg: String? = null
-  private var lastScrollAtMs = 0L
-  private var gestureMovePx = 0L
-  private var gestureCounted = 0
-  private var lastCountAtMs = 0L
-  private var lastCountPkg: String? = null
-
-  /** Bir "sayfa" (bir reels/video geçişi) sayılan dikey mesafe. */
-  private fun pagePx(): Long = (screenHeightPx.toLong() * 8L / 10L).coerceAtLeast(400L)
-
-  private fun resetGesture(pkg: String?) {
-    feedPkg = pkg
-    lastScrollAtMs = 0L
-    gestureMovePx = 0L
-    gestureCounted = 0
-  }
-
-  /**
-   * Sayım için gerçekten sosyal medya uygulaması ön planda mı?
-   * Pencere olayı kaçmış olsa bile aynı paketten çok yeni bir pencere olayı varsa kabul edilir.
-   */
-  private fun isCountingContext(pkg: String): Boolean {
-    if (!SocialStatsStore.isSocialApp(pkg)) return false
-    if (!isScreenOn()) return false
-    if (pkg == currentForegroundPkg) return true
-    return lastFrontPkg == pkg && System.currentTimeMillis() - lastFrontAtMs < 20_000L
-  }
-
-  /**
-   * Kaydırma sayacı. Üç sinyal birlikte kullanılır:
-   *  - `scrollDeltaX/Y` (raporlandığında gerçek piksel mesafesi),
-   *  - `fromIndex/toIndex` değişimi (liste/sayfa indeksi),
-   *  - hiçbiri gelmediğinde jest süresi (bir parmak hareketi = bir geçiş).
-   *
-   * Tek jest içinde sayfa eşiği kaç kez aşıldıysa o kadar sayılır (en fazla 3),
-   * böylece hızlı çift kaydırma iki reels olarak görünür, tek uzun kaydırma iki kez sayılmaz.
-   */
-  private fun countScroll(event: AccessibilityEvent, pkg: String) {
-    if (!isCountingContext(pkg)) return
-    val now = System.currentTimeMillis()
-    if (feedPkg != pkg) resetGesture(pkg)
-
-    val gap = if (lastScrollAtMs == 0L) Long.MAX_VALUE else now - lastScrollAtMs
-    if (gap > GESTURE_IDLE_MS) {
-      // Yeni jest başladı: önceki jest hareket raporlamadıysa onu tek geçiş olarak kapat.
-      if (lastScrollAtMs != 0L && gestureMovePx == 0L && gestureCounted == 0) {
-        gestureCounted = 1
-        recordScrollCount(pkg, now)
-      }
-      gestureMovePx = 0L
-      gestureCounted = 0
-    }
-    lastScrollAtMs = now
-
-    var moved = Math.abs(event.scrollDeltaY).toLong() + Math.abs(event.scrollDeltaX).toLong()
-    if (event.fromIndex >= 0 && event.toIndex > event.fromIndex) {
-      val pages = (event.toIndex - event.fromIndex).toLong()
-      moved = maxOf(moved, pages * pagePx())
-    }
-    gestureMovePx += moved
-
-    val pages = (gestureMovePx / pagePx()).toInt().coerceAtMost(MAX_COUNTS_PER_GESTURE)
-    if (pages > gestureCounted) {
-      // Tek jest = tek geçiş. Uzun bir fırlatma birden fazla sayfa kaydırsa bile
-      // tek parmak hareketi tek geçiş olarak sayılır; şişirme yapılmaz.
-      gestureCounted = pages
-      recordScrollCount(pkg, now)
-    }
-  }
-
-  /**
-   * Jest bittiğinde (olay akışı durduğunda) çağrılır: delta hiç raporlanmayan
-   * uygulamalarda her parmak hareketi tek geçiş sayılır. Küçük dokunuşlar sayılmaz.
-   */
-  private fun settleGesture() {
-    val pkg = feedPkg ?: return
-    if (lastScrollAtMs == 0L) return
-    val now = System.currentTimeMillis()
-    if (now - lastScrollAtMs < GESTURE_IDLE_MS + 120L) return
-    if (gestureMovePx < pagePx() / 3 && gestureCounted == 0) {
-      gestureCounted = 1
-      recordScrollCount(pkg, now)
-    }
-    lastScrollAtMs = 0L
-    gestureMovePx = 0L
-    gestureCounted = 0
-  }
-
-  private fun recordScrollCount(pkg: String, now: Long) {
-    if (lastCountPkg == pkg && now - lastCountAtMs < COUNT_MIN_GAP_MS) return
-    lastCountPkg = pkg
-    lastCountAtMs = now
-    SocialStatsStore.recordScroll(this, pkg, now)
-  }
-
-  /**
-   * Tam ekran akışlarda (Reels, Shorts, TikTok, hikâye) kaydırma olayı hiç
-   * gelmediğinde yalnızca sayfa/viewpager sınıfından gelen içerik değişimi sayılır.
-   * Akıştaki beğeni/görsel yüklemeleri sayaç şişirmesin diye sınıf süzgeci dar
-   * tutulur ve en fazla 1,2 saniyede bir sayılır.
-   */
-  private fun countFeedChange(event: AccessibilityEvent, pkg: String) {
-    if (!isCountingContext(pkg)) return
-    val cls = event.className?.toString().orEmpty().lowercase()
-    if (PAGE_CLASS_HINTS.none { cls.contains(it) }) return
-    val now = System.currentTimeMillis()
-    // Aynı geçiş hem kaydırma hem içerik olarak geldiyse iki kez sayılmasın.
-    if (lastScrollAtMs != 0L && now - lastScrollAtMs < 1_200L) return
-    if (lastCountPkg == pkg && now - lastCountAtMs < FEED_STEP_MS) return
-    lastCountPkg = pkg
-    lastCountAtMs = now
-    SocialStatsStore.recordScroll(this, pkg, now)
+    startTicking()
+    runCatching { enforce() }
   }
 
   /** Her saniye ve her pencere değişiminde çalışır: sayaçları işler, gerekirse kilit ekranını açar. */
@@ -367,7 +215,6 @@ class GuardianAccessibilityService : AccessibilityService() {
     }
     val usageMap = runCatching { UsageSnapshot.todayMap(this) }.getOrDefault(emptyMap())
     val limits = GuardianPolicyStore.loadLimits(this)
-    val social = SocialStatsStore.snapshot(this)
     val appName = contextPkg?.let { AppLabels.resolve(this, it) } ?: "Ana Ekran"
     val isApp = contextPkg != null
 
@@ -428,14 +275,7 @@ class GuardianAccessibilityService : AccessibilityService() {
 
       val lockLine = if (lines.isEmpty()) "Aktif uygulama kilidi yok" else lines.joinToString("\n")
 
-      val pkgSocial = contextPkg?.let { p -> social.byApp.firstOrNull { it.packageName == p } }
-      val socialLine = if (pkgSocial != null) {
-        "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} açılış"
-      } else {
-        "Sosyal medya bugün: ~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} açılış"
-      }
-
-      TopPeekOverlay.CardData(title = appName, usageLine = usageLine, lockLine = lockLine, socialLine = socialLine)
+      TopPeekOverlay.CardData(title = appName, usageLine = usageLine, lockLine = lockLine)
     }
   }
 
@@ -460,17 +300,8 @@ class GuardianAccessibilityService : AccessibilityService() {
   }
 
   companion object {
-    /** Bir parmak hareketinin bittiğini anladığımız sessizlik süresi. */
-    private const val GESTURE_IDLE_MS = 220L
-    /** Çok hızlı ardışık kaydırmalarda bile iki ayrı geçiş sayılabilsin. */
-    private const val COUNT_MIN_GAP_MS = 200L
-    private const val MAX_COUNTS_PER_GESTURE = 3
-    private const val FEED_STEP_MS = 1_200L
     /** Sallama kartında "hangi uygulama" bağlamını ne kadar süre koruyalım. */
     private const val CONTEXT_TTL_MS = 15 * 60 * 1000L
-    private val PAGE_CLASS_HINTS = listOf(
-      "viewpager", "pager", "reel", "clip", "short", "story", "pageable",
-    )
 
     @Volatile
     private var instance: GuardianAccessibilityService? = null

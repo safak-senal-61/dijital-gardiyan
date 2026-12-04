@@ -15,7 +15,6 @@ import { DesignProvider, useDesign } from '@/design-system/theme';
 import { useSession } from '@/features/cloud/useSession';
 import { GuestPrompt } from '@/features/auth/GuestPrompt';
 import { NotificationNudge } from '@/features/notifications/NotificationNudge';
-import { AnimatedSplash } from '@/features/splash/AnimatedSplash';
 import { syncNotificationPlan } from '@/features/notifications/plan';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
 import { attachNotificationRouter } from '@/features/notifications/tap';
@@ -148,7 +147,6 @@ export default function RootLayout() {
             <RootStack />
             <GuestPrompt />
             <NotificationNudge />
-            <AnimatedSplash active={loaded || Boolean(error) || splashFallback} />
           </DesignProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
