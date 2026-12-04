@@ -15,15 +15,38 @@ import {
 import { AppUsageRow, EmptyState } from '@/components/layout/Bits';
 import { Screen, SectionTitle, StatTile } from '@/components/layout/Screen';
 import { byCategory, hourlyBuckets, topApps, totalSeconds } from '@/features/usage/analytics';
+import { getTodaySocialStats, type SocialStatsSnapshot } from '@/features/usage/usageModule';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatDuration } from '@/lib/format';
 import { useDesign } from '@/design-system/theme';
+
+function formatSince(ms: number): string {
+  const sec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (sec < 60) return `${sec} sn önce`;
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} dk önce`;
+  return `${Math.round(min / 60)} sa önce`;
+}
 
 export default function UsageScreen() {
   const design = useDesign();
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'tr' ? 'tr' : 'en';
   const usage = useUsage();
+  const [social, setSocial] = useState<SocialStatsSnapshot | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let alive = true;
+    void getTodaySocialStats()
+      .then((snap) => {
+        if (alive && snap) setSocial(snap);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [usage.usedSeconds]);
 
   const apps = topApps(usage.today, 12);
   const maxSeconds = apps[0]?.durationSeconds ?? 1;
@@ -150,6 +173,32 @@ export default function UsageScreen() {
             <EmptyState art="state-chart" title={t('usage.empty')} body={t('usage.emptyBody')} />
           )}
 
+          {Platform.OS === 'android' && social && (social.totalScrolls > 0 || social.totalTransitions > 0) ? (
+            <>
+              <SectionTitle>Sosyal Medya Etkileşimi</SectionTitle>
+              <SketchCard tone="butter" seed={73} padding={14}>
+                <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 17 }]}>
+                  {`~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} geçiş`}
+                </Text>
+                {social.lastScrollAtMs ? (
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 4 }]}>
+                    {`Son algılanan geçiş: ${formatSince(social.lastScrollAtMs)}`}
+                  </Text>
+                ) : (
+                  <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 4 }]}>
+                    Henüz geçiş sayılmadı. Instagram/TikTok açıkken Reels veya hikâye kaydırınca sayaç artar.
+                  </Text>
+                )}
+                <View style={{ marginTop: 8, gap: 4 }}>
+                  {social.byApp.map((item) => (
+                    <Text key={item.packageName} style={[design.type.caption, { color: design.colors.inkSoft }]}>
+                      • {item.displayName}: ~{item.scrolls} kaydırma · {item.transitions} geçiş
+                    </Text>
+                  ))}
+                </View>
+              </SketchCard>
+            </>
+          ) : null}
         </>
       )}
     </Screen>

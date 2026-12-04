@@ -16,6 +16,19 @@ export type NativeDayUsage = {
   hourlySeconds: number[];
 };
 
+export type SocialStatsSnapshot = {
+  date: string;
+  totalScrolls: number;
+  totalTransitions: number;
+  lastScrollAtMs?: number;
+  byApp: {
+    packageName: string;
+    displayName: string;
+    scrolls: number;
+    transitions: number;
+  }[];
+};
+
 export type NativeUsageStatsModule = {
   getPermissionStatus(): Promise<'granted' | 'denied' | 'unavailable'>;
   requestUsagePermission(): Promise<void>;
@@ -30,6 +43,7 @@ export type NativeUsageStatsModule = {
   stopFocusBlock(): Promise<void>;
   getFocusLockStatus(): Promise<{ active: boolean; endEpochMs: number; apps: string[]; accessibilityEnabled: boolean }>;
   setShakePeekEnabled(enabled: boolean): Promise<void>;
+  getTodaySocialStats(): Promise<SocialStatsSnapshot>;
 };
 
 export default requireNativeModule<NativeUsageStatsModule>('UsageStats');

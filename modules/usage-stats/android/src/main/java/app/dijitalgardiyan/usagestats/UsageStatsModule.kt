@@ -245,6 +245,23 @@ class UsageStatsModule : Module() {
       GuardianAccessibilityService.refreshShakeState()
     }
 
+    AsyncFunction("getTodaySocialStats") {
+      val snap = SocialStatsStore.snapshot(context)
+      mapOf(
+        "date" to snap.date,
+        "totalScrolls" to snap.totalScrolls,
+        "totalTransitions" to snap.totalTransitions,
+        "lastScrollAtMs" to snap.lastScrollAtMs,
+        "byApp" to snap.byApp.map { app ->
+          mapOf(
+            "packageName" to app.packageName,
+            "displayName" to app.displayName,
+            "scrolls" to app.scrolls,
+            "transitions" to app.transitions,
+          )
+        },
+      )
+    }
   }
 
   /** Dijital Gardiyan AccessibilityService'i ayarlardan etkinleştirilmiş mi? */

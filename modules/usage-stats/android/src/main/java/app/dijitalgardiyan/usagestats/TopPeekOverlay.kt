@@ -38,6 +38,7 @@ class TopPeekOverlay(private val service: AccessibilityService) {
   private var titleTv: TextView? = null
   private var usageTv: TextView? = null
   private var lockTv: TextView? = null
+  private var socialTv: TextView? = null
   private var pinTv: TextView? = null
 
   private val autoHide = Runnable { if (!pinned) dismissImmediate() }
@@ -53,6 +54,7 @@ class TopPeekOverlay(private val service: AccessibilityService) {
     val title: String,
     val usageLine: String,
     val lockLine: String,
+    val socialLine: String,
   )
 
   fun show(dataProvider: () -> CardData) {
@@ -111,6 +113,7 @@ class TopPeekOverlay(private val service: AccessibilityService) {
     titleTv?.text = "DİJİTAL GARDİYAN · ${data.title}"
     usageTv?.text = data.usageLine
     lockTv?.text = data.lockLine
+    socialTv?.text = data.socialLine
     pinTv?.text = if (pinned) "Sabitlendi" else "Sabitle"
     pinTv?.background = pill(if (pinned) "#241F1B" else "#EFE6DA")
     pinTv?.setTextColor(Color.parseColor(if (pinned) "#FBF6F0" else "#241F1B"))
@@ -180,6 +183,12 @@ class TopPeekOverlay(private val service: AccessibilityService) {
       maxLines = 6
       ellipsize = TextUtils.TruncateAt.END
     }
+    socialTv = TextView(service).apply {
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+      setTextColor(Color.parseColor("#5B4E42"))
+      maxLines = 3
+      ellipsize = TextUtils.TruncateAt.END
+    }
 
     val actions = LinearLayout(service).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -205,6 +214,7 @@ class TopPeekOverlay(private val service: AccessibilityService) {
     card.addView(titleTv)
     card.addView(usageTv)
     card.addView(lockTv)
+    card.addView(socialTv)
     card.addView(actions)
     outer.addView(card)
     return outer
