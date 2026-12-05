@@ -1,4 +1,4 @@
-import { safeStorage } from '@/store/safeStorage';
+import { clearSessionRaw, loadSessionRaw, saveSessionRaw } from '@/store/sessionStorage';
 
 import { apiBaseUrl, isApiConfigured } from './env';
 
@@ -12,7 +12,6 @@ import { apiBaseUrl, isApiConfigured } from './env';
 
 export { isApiConfigured };
 
-const STORAGE_KEY = 'dg.api.session';
 const TIMEOUT_MS = 12_000;
 
 export type ApiUser = {
@@ -411,27 +410,27 @@ export const api = {
 
   /** Saklanan oturumu okur; süresi dolmuş jetonu temizler. */
   async loadStoredSession(): Promise<ApiSession | null> {
-    const raw = await safeStorage.getItem(STORAGE_KEY);
+    const raw = await loadSessionRaw();
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw) as ApiSession;
       if (!parsed?.token || !parsed.user?.id) return null;
       if (parsed.expiresAt && Date.parse(parsed.expiresAt) <= Date.now()) {
-        await safeStorage.removeItem(STORAGE_KEY);
+        await clearSessionRaw();
         return null;
       }
       return parsed;
     } catch {
-      await safeStorage.removeItem(STORAGE_KEY);
+      await clearSessionRaw();
       return null;
     }
   },
 
   async saveSession(session: ApiSession): Promise<void> {
-    await safeStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    await saveSessionRaw(JSON.stringify(session));
   },
 
   async clearSession(): Promise<void> {
-    await safeStorage.removeItem(STORAGE_KEY);
+    await clearSessionRaw();
   },
 };

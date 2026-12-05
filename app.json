@@ -26,7 +26,7 @@
           "image": "./assets/splash-blank.png",
           "resizeMode": "contain",
           "dark": {
-            "backgroundColor": "#111827",
+            "backgroundColor": "#0B1020",
             "image": "./assets/splash-blank.png",
             "resizeMode": "contain"
           }
@@ -70,6 +70,8 @@
       },
       "oneSignalAppId": "e69aae36-4f0b-4481-8d85-4ca5a5ae4790",
       "apiUrl": "https://dijital-gardiyan-api.dijital-gardiyan.workers.dev"
-    }
+    },
+    "jsEngine": "hermes",
+    "backgroundColor": "#FAF4E9"
   }
 }

@@ -15,6 +15,8 @@ export type Language = 'tr' | 'en';
 export type MotionLevel = 'full' | 'soft' | 'off';
 
 type SettingsState = {
+  /** Diskteki ayarlar okundu mu? İlk kare yanlış yönlendirme yapmasın. */
+  hydrated: boolean;
   hasOnboarded: boolean;
   theme: ThemeName;
   language: Language;
@@ -54,9 +56,56 @@ type SettingsState = {
   setFrequentRevive: (value: boolean) => void;
 };
 
+const THEMES: ThemeName[] = ['paper', 'ink'];
+const LANGUAGES: Language[] = ['tr', 'en'];
+const MOTIONS: MotionLevel[] = ['full', 'soft', 'off'];
+
+function intOr(value: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+function boolOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+/**
+ * Eski sürümden, bozulmuş kayıttan veya elle düzenlenmiş depodan gelen
+ * değerleri güvenli aralığa çeker. Tema/dil gibi alanlar tanınmıyorsa
+ * varsayılana döner; böylece açılışta okunamayan bir renk paleti yüzünden
+ * ekran boş kalmaz.
+ */
+function sanitizeSettings(raw: unknown): Partial<SettingsState> {
+  if (!raw || typeof raw !== 'object') return {};
+  const value = raw as Record<string, unknown>;
+  const out: Partial<SettingsState> = {};
+  if ('hasOnboarded' in value) out.hasOnboarded = boolOr(value.hasOnboarded, false);
+  if (THEMES.includes(value.theme as ThemeName)) out.theme = value.theme as ThemeName;
+  if (LANGUAGES.includes(value.language as Language)) out.language = value.language as Language;
+  if (MOTIONS.includes(value.motion as MotionLevel)) out.motion = value.motion as MotionLevel;
+  if ('dailyGoalSeconds' in value) out.dailyGoalSeconds = intOr(value.dailyGoalSeconds, 4 * 60 * 60, 15 * 60, 16 * 60 * 60);
+  if ('defaultFocusMinutes' in value) out.defaultFocusMinutes = intOr(value.defaultFocusMinutes, 25, 5, 240);
+  if ('reminderHour' in value) out.reminderHour = intOr(value.reminderHour, 21, 0, 23);
+  if ('reminderMinute' in value) out.reminderMinute = intOr(value.reminderMinute, 0, 0, 59);
+  for (const key of [
+    'logoLookup',
+    'reminderEnabled',
+    'shakePeekEnabled',
+    'haptics',
+    'notificationsEnabled',
+    'reviveNudges',
+    'frequentRevive',
+  ] as const) {
+    if (key in value) out[key] = boolOr(value[key], true);
+  }
+  return out;
+}
+
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
+      hydrated: false,
       hasOnboarded: false,
       theme: 'paper',
       language: 'tr',
@@ -93,7 +142,13 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'gardiyan-settings-v1',
+      version: 2,
       storage: createJSONStorage(() => safeStorage),
+      migrate: (persisted) => sanitizeSettings(persisted) as SettingsState,
+      merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),
+      onRehydrateStorage: () => () => {
+        useSettingsStore.setState({ hydrated: true });
+      },
       partialize: ({
         hasOnboarded,
         theme,
@@ -130,3 +185,8 @@ export const useSettingsStore = create<SettingsState>()(
     },
   ),
 );
+
+/** Ayarlar diskten okunana kadar yönlendirme/ekran kararı vermeyin. */
+export function useSettingsHydrated(): boolean {
+  return useSettingsStore((s) => s.hydrated);
+}

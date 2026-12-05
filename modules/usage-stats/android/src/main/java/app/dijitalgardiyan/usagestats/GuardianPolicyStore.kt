@@ -17,6 +17,8 @@ object GuardianPolicyStore {
   private const val KEY_FOCUS_APPS = "focus_apps_json"
   private const val KEY_USAGE_MAP = "usage_map_json"
   private const val KEY_SHAKE_PEEK = "shake_peek_enabled"
+  private const val KEY_LAST_BLOCKED_PKG = "last_blocked_pkg"
+  private const val KEY_LAST_BLOCKED_AT = "last_blocked_at"
 
   private fun prefs(context: Context) =
     context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -164,4 +166,22 @@ object GuardianPolicyStore {
 
   fun isShakePeekEnabled(context: Context): Boolean =
     prefs(context).getBoolean(KEY_SHAKE_PEEK, true)
+
+  /**
+   * Sallama kartı, kilit ekranı kapandıktan sonra da "hangi uygulamanın kilidi"
+   * sorusunu cevaplayabilmeli. Son engellenen paket süreç yeniden başlasa bile
+   * kaybolmasın diye burada saklanır.
+   */
+  fun recordBlocked(context: Context, packageName: String, nowMs: Long) {
+    prefs(context).edit()
+      .putString(KEY_LAST_BLOCKED_PKG, packageName)
+      .putLong(KEY_LAST_BLOCKED_AT, nowMs)
+      .apply()
+  }
+
+  fun lastBlockedPackage(context: Context): String? =
+    prefs(context).getString(KEY_LAST_BLOCKED_PKG, null)?.takeIf { it.isNotBlank() }
+
+  fun lastBlockedAt(context: Context): Long =
+    prefs(context).getLong(KEY_LAST_BLOCKED_AT, 0L)
 }

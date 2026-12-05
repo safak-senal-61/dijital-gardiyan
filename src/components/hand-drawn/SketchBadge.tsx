@@ -41,15 +41,26 @@ function SketchBadgeImpl({ label, tone = 'butter', icon, dot = false, dotColor, 
         ) : icon ? (
           <SketchIcon name={icon} size={13} color={design.colors.ink} strokeWidth={2} />
         ) : null}
-        <Text style={[design.type.label, { color: design.colors.ink, fontSize: 10.5 }]}>{label}</Text>
+        <Text
+          numberOfLines={1}
+          style={[design.type.label, { color: design.colors.ink, fontSize: 10.5, flexShrink: 1 }]}
+        >
+          {label}
+        </Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { alignSelf: 'flex-start', minHeight: 26, justifyContent: 'center', paddingHorizontal: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  badge: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    minHeight: 26,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   dot: { width: 6, height: 6, borderRadius: 3 },
 });
 

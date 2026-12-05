@@ -31,8 +31,11 @@ class GuardianAccessibilityService : AccessibilityService() {
   private var lastTickAtMs: Long = 0L
   private var lastReconcileAtMs: Long = 0L
   private var lastUsageRefreshAtMs: Long = 0L
+  private var lastEnforceAtMs: Long = 0L
   private var usageMap: Map<String, Long> = emptyMap()
   private var ticking = false
+  /** Ön plandaki uygulamanın kesintisiz görüldüğü ilk an. */
+  private var foregroundSinceMs: Long = 0L
 
   private val handler = Handler(Looper.getMainLooper())
   private lateinit var overlay: TopPeekOverlay
@@ -43,8 +46,15 @@ class GuardianAccessibilityService : AccessibilityService() {
       ticking = true
       lastBeatMs = System.currentTimeMillis()
       runCatching { settleGesture() }
-      runCatching { enforce() }
-      if (isScreenOn()) handler.postDelayed(this, 1_000L) else ticking = false
+      val now = System.currentTimeMillis()
+      // Pencere değişimleri anında değerlendirilir; yoklama 2 saniyede bir
+      // yapılır. Böylece kilit denetimi gecikmeden çalışırken gereksiz
+      // SharedPreferences okumaları yarıya iner.
+      if (now - lastEnforceAtMs >= 2_000L) {
+        lastEnforceAtMs = now
+        runCatching { enforce() }
+      }
+      if (isScreenOn()) handler.postDelayed(this, 2_000L) else ticking = false
     }
   }
 
@@ -53,6 +63,9 @@ class GuardianAccessibilityService : AccessibilityService() {
       when (intent?.action) {
         Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
           syncShakeState()
+          // Ekran açıldığında uygulama "yeniden girilmiş" sayılır: akış kartı
+          // açılışta sayılmasın diye sayaç bağlamı sıfırdan kurulur.
+          resetSocialContext()
           startTicking()
         }
         Intent.ACTION_SCREEN_OFF -> {
@@ -60,6 +73,7 @@ class GuardianAccessibilityService : AccessibilityService() {
           overlay.dismiss()
           handler.removeCallbacks(tick)
           ticking = false
+          resetSocialContext()
           currentForegroundPkg = null
         }
       }
@@ -143,6 +157,12 @@ class GuardianAccessibilityService : AccessibilityService() {
     val fg = UsageSnapshot.currentForeground(this) ?: return
     if (fg.second > lastEventAtMs + 500L && fg.first != currentForegroundPkg && !isIgnoredWindowPackage(fg.first)) {
       currentForegroundPkg = fg.first
+      foregroundSinceMs = now
+      // Ön plan bilgisi pencere olayı olmadan değiştiyse sayaç bağlamı da
+      // sıfırlanır; aksi halde yeni uygulamanın ilk olayları sayılabilir.
+      resetSocialContext()
+      resetGesture(fg.first)
+      resetPager(fg.first)
     }
   }
 
@@ -153,13 +173,19 @@ class GuardianAccessibilityService : AccessibilityService() {
       val pkg = event.packageName?.toString() ?: return
       if (isIgnoredWindowPackage(pkg)) return
       lastEventAtMs = System.currentTimeMillis()
-      lastFrontPkg = pkg
-      lastFrontAtMs = lastEventAtMs
       if (pkg != currentForegroundPkg) {
+        val previous = currentForegroundPkg
         currentForegroundPkg = pkg
+        foregroundSinceMs = lastEventAtMs
+        // Uygulamaya giriş/çıkışta akış sayaç bağlamı sıfırlanır. Böylece
+        // Reels listesi geri yüklendiğinde sayfa indeksi değişse bile bu bir
+        // "kaydırma" olarak sayılmaz.
+        if (previous != null && previous != pkg) resetSocialContext()
         resetGesture(pkg)
-        // Sadece uygulamaya girişler sayılır; uygulama içi pencere/diyalog değişimleri sayılmaz.
-        SocialStatsStore.recordTransition(this, pkg)
+        resetPager(pkg)
+        // Sadece sosyal uygulamaya gerçek girişler sayılır; uygulama içi
+        // pencere/diyalog değişimleri sayılmaz.
+        if (SocialStatsStore.isSocialApp(pkg)) SocialStatsStore.recordTransition(this, pkg)
       }
       startTicking()
       runCatching { enforce() }
@@ -176,8 +202,6 @@ class GuardianAccessibilityService : AccessibilityService() {
     }
   }
 
-  private var lastFrontPkg: String? = null
-  private var lastFrontAtMs = 0L
   private var screenHeightPx = 1080
 
   /** Açık jest (parmak sürükleme) durumu; tek jest tek sayım kuralını korur. */
@@ -187,6 +211,17 @@ class GuardianAccessibilityService : AccessibilityService() {
   private var gestureCounted = 0
   private var lastCountAtMs = 0L
   private var lastCountPkg: String? = null
+
+  /** Uygulamadan çıkışta/ekran kapanışında tüm akış sayaç bağlamını temizler. */
+  private fun resetSocialContext() {
+    feedPkg = null
+    lastScrollAtMs = 0L
+    gestureMovePx = 0L
+    gestureCounted = 0
+    currentPagePkg = null
+    lastPageIndex = -1
+    lastPageCountAtMs = 0L
+  }
 
   /** Bir "sayfa" (bir reels/video geçişi) sayılan dikey mesafe. */
   private fun pagePx(): Long = (screenHeightPx.toLong() * 8L / 10L).coerceAtLeast(400L)
@@ -200,23 +235,23 @@ class GuardianAccessibilityService : AccessibilityService() {
 
   /**
    * Sayım için gerçekten sosyal medya uygulaması ön planda mı?
-   * Pencere olayı kaçmış olsa bile aynı paketten çok yeni bir pencere olayı varsa kabul edilir.
+   * Yalnızca gerçekten ön planda olan paket sayılır; uygulamadan çıkıldıktan
+   * sonra kuyrukta kalan olaylar sayaca dahil edilmez. Uygulama yeni
+   * açıldığında/geri döndüğünde kısa bir ısınma süresi beklenir.
    */
   private fun isCountingContext(pkg: String): Boolean {
     if (!SocialStatsStore.isSocialApp(pkg)) return false
     if (!isScreenOn()) return false
-    if (pkg == currentForegroundPkg) return true
-    return lastFrontPkg == pkg && System.currentTimeMillis() - lastFrontAtMs < 20_000L
+    if (pkg != currentForegroundPkg) return false
+    return System.currentTimeMillis() - foregroundSinceMs >= COUNT_GRACE_MS
   }
 
   /**
-   * Kaydırma sayacı. Üç sinyal birlikte kullanılır:
+   * Kaydırma sayacı. Sayım yalnızca gerçek sinyallere dayanır:
    *  - `scrollDeltaX/Y` (raporlandığında gerçek piksel mesafesi),
-   *  - `fromIndex/toIndex` değişimi (liste/sayfa indeksi),
-   *  - hiçbiri gelmediğinde jest süresi (bir parmak hareketi = bir geçiş).
-   *
-   * Tek jest içinde sayfa eşiği kaç kez aşıldıysa o kadar sayılır (en fazla 3),
-   * böylece hızlı çift kaydırma iki reels olarak görünür, tek uzun kaydırma iki kez sayılmaz.
+   *  - `fromIndex/toIndex` değişimi (liste/sayfa indeksi).
+   * Sıfır mesafeli olaylar (liste hazırlanması, uygulamaya dönüş) sayılmaz.
+   * Tek parmak hareketi tek geçiş sayılır; fırlatma artıkları şişirmez.
    */
   private fun countScroll(event: AccessibilityEvent, pkg: String) {
     if (!isCountingContext(pkg)) return
@@ -225,11 +260,6 @@ class GuardianAccessibilityService : AccessibilityService() {
 
     val gap = if (lastScrollAtMs == 0L) Long.MAX_VALUE else now - lastScrollAtMs
     if (gap > GESTURE_IDLE_MS) {
-      // Yeni jest başladı: önceki jest hareket raporlamadıysa onu tek geçiş olarak kapat.
-      if (lastScrollAtMs != 0L && gestureMovePx == 0L && gestureCounted == 0) {
-        gestureCounted = 1
-        recordScrollCount(pkg, now)
-      }
       gestureMovePx = 0L
       gestureCounted = 0
     }
@@ -237,33 +267,22 @@ class GuardianAccessibilityService : AccessibilityService() {
 
     var moved = Math.abs(event.scrollDeltaY).toLong() + Math.abs(event.scrollDeltaX).toLong()
     if (event.fromIndex >= 0 && event.toIndex > event.fromIndex) {
-      val pages = (event.toIndex - event.fromIndex).toLong()
-      moved = maxOf(moved, pages * pagePx())
+      moved = maxOf(moved, (event.toIndex - event.fromIndex).toLong() * pagePx())
     }
+    if (moved <= 0L) return
     gestureMovePx += moved
 
-    val pages = (gestureMovePx / pagePx()).toInt().coerceAtMost(MAX_COUNTS_PER_GESTURE)
-    if (pages > gestureCounted) {
-      // Tek jest = tek geçiş. Uzun bir fırlatma birden fazla sayfa kaydırsa bile
-      // tek parmak hareketi tek geçiş olarak sayılır; şişirme yapılmaz.
-      gestureCounted = pages
+    if (gestureCounted == 0 && gestureMovePx >= pagePx() / 2) {
+      gestureCounted = 1
       recordScrollCount(pkg, now)
     }
   }
 
-  /**
-   * Jest bittiğinde (olay akışı durduğunda) çağrılır: delta hiç raporlanmayan
-   * uygulamalarda her parmak hareketi tek geçiş sayılır. Küçük dokunuşlar sayılmaz.
-   */
+  /** Jest bittiğinde yalnızca durumu kapatır; kendi başına sayım yapmaz. */
   private fun settleGesture() {
-    val pkg = feedPkg ?: return
-    if (lastScrollAtMs == 0L) return
+    if (feedPkg == null || lastScrollAtMs == 0L) return
     val now = System.currentTimeMillis()
     if (now - lastScrollAtMs < GESTURE_IDLE_MS + 120L) return
-    if (gestureMovePx < pagePx() / 3 && gestureCounted == 0) {
-      gestureCounted = 1
-      recordScrollCount(pkg, now)
-    }
     lastScrollAtMs = 0L
     gestureMovePx = 0L
     gestureCounted = 0
@@ -278,26 +297,33 @@ class GuardianAccessibilityService : AccessibilityService() {
 
   /**
    * Tam ekran akışlarda (Reels, Shorts, TikTok, hikâye) kaydırma olayı hiç
-   * gelmediğinde yalnızca sayfa/viewpager sınıfından gelen içerik değişimi sayılır.
-   * Akıştaki beğeni/görsel yüklemeleri sayaç şişirmesin diye sınıf süzgeci dar
-   * tutulur ve en fazla 1,2 saniyede bir sayılır.
+   * gelmediğinde yalnızca açık bir jest sırasında gelen sayfa/viewpager
+   * değişimini sayar. Uygulama açılışında, geri dönüşte veya kendiliğinden
+   * oynayan akışlarda sayım yapmaz.
    */
   private fun countFeedChange(event: AccessibilityEvent, pkg: String) {
     if (!isCountingContext(pkg)) return
+    if (feedPkg != pkg || lastScrollAtMs == 0L) return
+    // Sıfır mesafeli bir olay jesti açmış olsa bile sayım yapılmaz.
+    if (gestureMovePx <= 0L || gestureCounted > 0) return
     val cls = event.className?.toString().orEmpty().lowercase()
     if (PAGE_CLASS_HINTS.none { cls.contains(it) }) return
     val now = System.currentTimeMillis()
-    // Aynı geçiş hem kaydırma hem içerik olarak geldiyse iki kez sayılmasın.
-    if (lastScrollAtMs != 0L && now - lastScrollAtMs < 1_200L) return
+    if (now - lastScrollAtMs > 1_400L) return
     if (lastCountPkg == pkg && now - lastCountAtMs < FEED_STEP_MS) return
-    lastCountPkg = pkg
-    lastCountAtMs = now
-    SocialStatsStore.recordScroll(this, pkg, now)
+    gestureCounted = 1
+    recordScrollCount(pkg, now)
   }
 
   private var currentPagePkg: String? = null
   private var lastPageIndex = -1
   private var lastPageCountAtMs = 0L
+
+  private fun resetPager(pkg: String?) {
+    currentPagePkg = pkg
+    lastPageIndex = -1
+    lastPageCountAtMs = 0L
+  }
 
   private val pagePoller = object : Runnable {
     override fun run() {
@@ -309,12 +335,16 @@ class GuardianAccessibilityService : AccessibilityService() {
   /**
    * Yedek sayaç: kaydırma olayı hiç gelmese bile, akıştaki kaydırılabilir kabın
    * seçili/odaklı çocuk indeksini yoklar. İndeks değiştiğinde bir video/hikâye
-   * geçişi sayılır. Yalnızca yapı (sınıf, çocuk sırası) okunur; metin okunmaz.
+   * geçişi sayılır. Uygulamaya yeni girildiğinde ilk indeks yalnızca başlangıç
+   * noktası olarak kaydedilir, sayılmaz. Yalnızca yapı (sınıf, çocuk sırası)
+   * okunur; metin okunmaz.
    */
   private fun pollPagerIndex() {
     if (!isScreenOn()) return
     val pkg = currentForegroundPkg ?: return
     if (!SocialStatsStore.isSocialApp(pkg)) return
+    val now = System.currentTimeMillis()
+    if (now - foregroundSinceMs < PAGE_POLL_GRACE_MS) return
     if (currentPagePkg != pkg) {
       currentPagePkg = pkg
       lastPageIndex = -1
@@ -327,7 +357,6 @@ class GuardianAccessibilityService : AccessibilityService() {
     }
     if (idx == lastPageIndex) return
     lastPageIndex = idx
-    val now = System.currentTimeMillis()
     if (now - lastPageCountAtMs < PAGE_COUNT_MIN_GAP_MS) return
     lastPageCountAtMs = now
     SocialStatsStore.recordScroll(this, pkg, now)
@@ -404,6 +433,7 @@ class GuardianAccessibilityService : AccessibilityService() {
     if (pkg == lastBlockedPkg && (now - lastBlockedAtMs) < 1_500L) return
     lastBlockedPkg = pkg
     lastBlockedAtMs = now
+    runCatching { GuardianPolicyStore.recordBlocked(this, pkg, now) }
 
     val overlayIntent = Intent(this, BlockOverlayActivity::class.java).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -425,26 +455,44 @@ class GuardianAccessibilityService : AccessibilityService() {
   private fun showPeekCard() {
     if (!GuardianPolicyStore.isShakePeekEnabled(this)) return
     reconcileForeground()
+    val now0 = System.currentTimeMillis()
     val hidden = UsageSnapshot.hiddenPackages(this)
-    val fg = currentForegroundPkg
-    // Kilit ekranı açıkken ön plandaki pencere bizim uygulamamızdır. Bu yüzden
-    // "hangi uygulamanın kilidi" sorusunun cevabı son engellenen pakettedir.
+    val fg = currentForegroundPkg?.takeIf { it != packageName && it !in hidden }
+    val focus0 = GuardianPolicyStore.loadFocusRule(this)
+    val cycles0 = CycleEngine.load(this)
+    val limits0 = GuardianPolicyStore.loadLimits(this)
+    val locked0 = cycles0.filter { it.lockedUntilMs > now0 }.sortedBy { it.lockedUntilMs }
+    val lastBlocked = GuardianPolicyStore.lastBlockedPackage(this)?.takeIf { p ->
+      p != packageName && now0 - GuardianPolicyStore.lastBlockedAt(this) < CONTEXT_TTL_MS
+    }
+    // Kartın bağlamı: önce gerçekten kilitli olan uygulama, sonra odak kilidi,
+    // sonra az önce engellenen, en son ön plandaki uygulama. Böylece kullanıcı
+    // ana ekrandayken de "hangi uygulama kilitli" sorusu doğru cevaplanır.
+    val foregroundLocked = fg != null &&
+      ((focus0.active && fg in focus0.blockedApps) || locked0.any { it.pkg == fg })
     val contextPkg = when {
-      fg != null && fg != packageName && fg !in hidden -> fg
-      lastBlockedPkg != null && System.currentTimeMillis() - lastBlockedAtMs < CONTEXT_TTL_MS -> lastBlockedPkg
-      else -> null
+      foregroundLocked -> fg
+      locked0.isNotEmpty() -> locked0.first().pkg
+      focus0.active && focus0.blockedApps.isNotEmpty() -> focus0.blockedApps.first()
+      lastBlocked != null -> lastBlocked
+      else -> fg
+    }
+    val hasRules = cycles0.isNotEmpty() || focus0.active || limits0.any { it.enabled }
+    val appName = when {
+      contextPkg != null -> AppLabels.resolve(this, contextPkg)
+      hasRules -> "Genel Bakış"
+      else -> "Ana Ekran"
     }
     val usageMap = runCatching { UsageSnapshot.todayMap(this) }.getOrDefault(emptyMap())
-    val limits = GuardianPolicyStore.loadLimits(this)
     val social = SocialStatsStore.snapshot(this)
-    val appName = contextPkg?.let { AppLabels.resolve(this, it) } ?: "Ana Ekran"
     val isApp = contextPkg != null
 
     overlay.show {
       val now = System.currentTimeMillis()
       val focus = GuardianPolicyStore.loadFocusRule(this)
       val cycles = CycleEngine.load(this)
-      val usedSec = contextPkg?.let { usageMap[it] ?: 0L } ?: 0L
+      val target = contextPkg
+      val usedSec = target?.let { usageMap[it] ?: 0L } ?: 0L
       val totalSec = usageMap.values.sum()
 
       val usageLine = if (isApp) {
@@ -453,37 +501,29 @@ class GuardianAccessibilityService : AccessibilityService() {
         "Bugün toplam ekran süresi: ${fmtDuration(totalSec)}"
       }
 
-      // Kilit satırı: önce ön plandaki (veya az önce engellenen) uygulama,
-      // sonra kilitli olan diğer uygulamalar. Süre her saniye güncellenir.
+      // Kilit satırları her saniye yeniden hesaplanır; geri sayım canlı kalır.
       val lines = mutableListOf<String>()
-
-      fun focusRemaining(): Long? =
-        if (focus.active && now < focus.endEpochMs) focus.endEpochMs - now else null
-
-      val target = contextPkg
-      val fgCycle = target?.let { p -> cycles.firstOrNull { it.pkg == p } }
-      val focusLeft = focusRemaining()
+      val focusLeft = if (focus.active && now < focus.endEpochMs) focus.endEpochMs - now else null
+      val targetCycle = target?.let { p -> cycles.firstOrNull { it.pkg == p } }
+      val targetInFocus = target != null && focus.active && target in focus.blockedApps
+      val targetHasLimit = target != null && limits0.any { it.enabled && it.appIdentifier == target }
 
       when {
-        target != null && fgCycle != null && fgCycle.lockedUntilMs > now ->
-          lines += "$appName kilitli · açılmasına ${fmtClock((fgCycle.lockedUntilMs - now) / 1000L)}"
-        target != null && focusLeft != null && focus.blockedApps.contains(target) ->
+        target != null && targetCycle != null && targetCycle.lockedUntilMs > now ->
+          lines += "$appName kilitli · açılmasına ${fmtClock((targetCycle.lockedUntilMs - now) / 1000L)}"
+        target != null && targetInFocus && focusLeft != null ->
           lines += "$appName odak kilidinde · kalan ${fmtClock(focusLeft / 1000L)}"
-        target != null -> {
+        target != null && (targetCycle != null || targetHasLimit) -> {
           val described = CycleEngine.describe(this, target, now)
-          if (described != null) {
-            lines += "$appName · $described"
+          lines += if (described != null) {
+            "$appName · $described"
           } else {
-            val rem = LimitEvaluator.describeRemainingLock(
-              target, now, TimeZone.getDefault(), focus, limits, usageMap,
-            )
-            lines += "$appName · $rem"
+            "$appName · ${LimitEvaluator.describeRemainingLock(target, now, TimeZone.getDefault(), focus, limits0, usageMap)}"
           }
         }
-        focusLeft != null -> lines += "Odak kilidi · kalan ${fmtClock(focusLeft / 1000L)}"
       }
 
-      if (target != null && focusLeft != null && !focus.blockedApps.contains(target)) {
+      if (focusLeft != null && !targetInFocus) {
         lines += "Odak kilidi · kalan ${fmtClock(focusLeft / 1000L)}"
       }
 
@@ -495,16 +535,40 @@ class GuardianAccessibilityService : AccessibilityService() {
           lines += "${AppLabels.resolve(this, cy.pkg)} kilitli · açılmasına ${fmtClock((cy.lockedUntilMs - now) / 1000L)}"
         }
 
-      val lockLine = if (lines.isEmpty()) "Aktif uygulama kilidi yok" else lines.joinToString("\n")
+      // Hiçbir kilit/limit yoksa açıkça söyle. Kural varsa ama şu an kilit yoksa
+      // "kilit yok" yerine kuralların durumunu göster.
+      if (lines.isEmpty()) {
+        if (!hasRules) {
+          lines += "Aktif uygulama kilidi yok"
+        } else {
+          focusLeft?.let { lines += "Odak kilidi · kalan ${fmtClock(it / 1000L)}" }
+          cycles
+            .filter { it.lockedUntilMs <= now && it.pkg != target }
+            .take(2)
+            .forEach { cy ->
+              lines += "${AppLabels.resolve(this, cy.pkg)} · ${CycleEngine.describe(this, cy.pkg, now) ?: "kural izleniyor"}"
+            }
+          if (lines.isEmpty()) lines += "Limitler açık · şu an kilitli uygulama yok"
+        }
+      }
 
-      val pkgSocial = contextPkg?.let { p -> social.byApp.firstOrNull { it.packageName == p } }
+      val lockLine = lines.joinToString("\n")
+      val lockActive = cycles.any { it.lockedUntilMs > now } || focusLeft != null
+
+      val pkgSocial = target?.let { p -> social.byApp.firstOrNull { it.packageName == p } }
       val socialLine = if (pkgSocial != null) {
         "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} açılış"
       } else {
         "Sosyal medya bugün: ~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} açılış"
       }
 
-      TopPeekOverlay.CardData(title = appName, usageLine = usageLine, lockLine = lockLine, socialLine = socialLine)
+      TopPeekOverlay.CardData(
+        title = appName,
+        usageLine = usageLine,
+        lockLine = lockLine,
+        socialLine = socialLine,
+        holdOpen = lockActive,
+      )
     }
   }
 
@@ -533,9 +597,11 @@ class GuardianAccessibilityService : AccessibilityService() {
     private const val GESTURE_IDLE_MS = 220L
     /** Çok hızlı ardışık kaydırmalarda bile iki ayrı geçiş sayılabilsin. */
     private const val COUNT_MIN_GAP_MS = 200L
-    private const val MAX_COUNTS_PER_GESTURE = 3
     private const val FEED_STEP_MS = 1_200L
-    private const val PAGE_POLL_MS = 500L
+    private const val PAGE_POLL_MS = 800L
+    /** Uygulama açılışında/geri dönüşte gelen olayların sayılmaması için. */
+    private const val COUNT_GRACE_MS = 900L
+    private const val PAGE_POLL_GRACE_MS = 1_200L
     private const val PAGE_COUNT_MIN_GAP_MS = 400L
     private const val MAX_SCAN_NODES = 220
     private const val MAX_SCAN_DEPTH = 14

@@ -74,7 +74,7 @@ export function GuestBanner() {
 
       <View style={styles.actions}>
         <SketchButton label={t('guest.cta')} size="sm" icon="user" onPress={() => router.push('/(auth)/sign-in')} />
-        <SketchBadge label={t('guest.freeBadge')} tone="mint" icon="shield" />
+        <SketchBadge label={t('guest.freeBadge')} tone="mint" icon="shield" style={styles.badge} />
       </View>
     </SketchCard>
   );
@@ -84,5 +84,12 @@ const styles = StyleSheet.create({
   card: { marginTop: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   iconWrap: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  badge: { flexShrink: 0, maxWidth: '100%' },
 });

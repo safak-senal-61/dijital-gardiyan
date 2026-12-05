@@ -55,6 +55,8 @@ class TopPeekOverlay(private val service: AccessibilityService) {
     val usageLine: String,
     val lockLine: String,
     val socialLine: String,
+    /** Kilit/geri sayım varken kart daha uzun açık kalır. */
+    val holdOpen: Boolean = false,
   )
 
   fun show(dataProvider: () -> CardData) {
@@ -85,12 +87,26 @@ class TopPeekOverlay(private val service: AccessibilityService) {
         y = 72
       }
 
-      runCatching {
-        wm.addView(view, params)
+      fun attach() {
         currentView = view
-        bind()
-        handler.postDelayed(autoHide, AUTO_HIDE_MS)
+        val data = bind()
+        handler.postDelayed(
+          autoHide,
+          if (data?.holdOpen == true) AUTO_HIDE_LOCK_MS else AUTO_HIDE_MS,
+        )
         handler.postDelayed(ticker, 1_000L)
+      }
+
+      val added = runCatching { wm.addView(view, params) }.isSuccess
+      if (added) {
+        attach()
+      } else {
+        // Pencere yöneticisi kısa süreli meşgulse bir kez daha dene.
+        handler.postDelayed({
+          if (currentView != null) return@postDelayed
+          runCatching { wm.addView(view, params) }
+            .onSuccess { attach() }
+        }, 300L)
       }
     }
   }
@@ -108,8 +124,8 @@ class TopPeekOverlay(private val service: AccessibilityService) {
     runCatching { windowManager?.removeViewImmediate(existing) }
   }
 
-  private fun bind() {
-    val data = runCatching { provider?.invoke() }.getOrNull() ?: return
+  private fun bind(): CardData? {
+    val data = runCatching { provider?.invoke() }.getOrNull() ?: return null
     titleTv?.text = "DİJİTAL GARDİYAN · ${data.title}"
     usageTv?.text = data.usageLine
     lockTv?.text = data.lockLine
@@ -117,6 +133,7 @@ class TopPeekOverlay(private val service: AccessibilityService) {
     pinTv?.text = if (pinned) "Sabitlendi" else "Sabitle"
     pinTv?.background = pill(if (pinned) "#241F1B" else "#EFE6DA")
     pinTv?.setTextColor(Color.parseColor(if (pinned) "#FBF6F0" else "#241F1B"))
+    return data
   }
 
   private fun pill(fill: String) = GradientDrawable().apply {
@@ -222,5 +239,6 @@ class TopPeekOverlay(private val service: AccessibilityService) {
 
   companion object {
     private const val AUTO_HIDE_MS = 5_000L
+    private const val AUTO_HIDE_LOCK_MS = 15_000L
   }
 }

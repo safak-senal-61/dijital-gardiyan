@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { SketchButton, SketchCard, SketchCheckbox, SketchInput } from '@/components/hand-drawn';
@@ -68,6 +69,8 @@ export function AppLockCard() {
   const [pinEntry, setPinEntry] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [protection, setProtection] = useState<ProtectionStatus | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
 
   const refresh = useCallback(async () => {
     const next = await getFocusLockStatus().catch(() => null);
@@ -87,12 +90,29 @@ export function AppLockCard() {
     setCycles(await getUseCycles().catch(() => []));
   }, []);
 
+  // Sekme görünür değilken yoklama durur: arka planda 2 saniyede bir yerel
+  // modül çağırmak gereksiz pil/IO harcamasıydı.
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => setAppActive(next === 'active'));
+    return () => sub.remove();
+  }, []);
+
+  const live = focused && appActive;
+
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     void refreshCycles();
+    if (!live) return;
     const id = setInterval(() => void refreshCycles(), 2000);
     return () => clearInterval(id);
-  }, [refreshCycles]);
+  }, [live, refreshCycles]);
 
   const active = Boolean(status?.active) && (status?.endEpochMs ?? 0) > now;
 
@@ -100,9 +120,11 @@ export function AppLockCard() {
   // görünür. Önceden bu saat yalnızca odak kilidi açıkken dönüyordu ve döngü
   // kartında kilit süresi hiç görünmüyordu.
   useEffect(() => {
+    if (!live) return;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [live]);
 
   // Süre dolunca durumu tazele.
   useEffect(() => {

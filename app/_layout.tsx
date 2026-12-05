@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Platform } from 'react-native';
+import * as SystemUI from 'expo-system-ui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/i18n';
@@ -19,13 +20,30 @@ import { syncNotificationPlan } from '@/features/notifications/plan';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
 import { attachNotificationRouter } from '@/features/notifications/tap';
 import { setShakePeekEnabled, startGuardian } from '@/features/usage/usageModule';
-import { useSettingsStore } from '@/store/useSettingsStore';
+import { useSettingsHydrated, useSettingsStore } from '@/store/useSettingsStore';
+import { palettes } from '@/design-system/tokens';
 
 void SplashScreen.preventAutoHideAsync();
 
+// Ağ hatası ile sunucu hatasını ayırır: yalnızca geçici hatalarda yeniden
+// denenir; 4xx yanıtları boşuna tekrarlanmaz.
+function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 2) return false;
+  const status = (error as { status?: number } | null)?.status;
+  if (typeof status === 'number' && status >= 400 && status < 500) return false;
+  return true;
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, staleTime: 60_000, gcTime: 5 * 60_000 },
+    queries: {
+      retry: shouldRetry,
+      staleTime: 60_000,
+      gcTime: 10 * 60_000,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: true,
+    },
+    mutations: { retry: 0 },
   },
 });
 
@@ -70,19 +88,28 @@ export default function RootLayout() {
   const reminderMinute = useSettingsStore((s) => s.reminderMinute);
   const session = useSession();
 
-  // OneSignal'ı başlat ve bildirim dokunmalarını yönlendiriciye bağla.
-  // Uygulama kapalıyken gelen bildirim, açılışta ilgili ekrana götürür.
+  // Bildirim dokunmalarını hemen bağla: uygulama kapalıyken gelen bildirim
+  // açılışta ilgili ekrana götürmeli. OneSignal motorunun kendisi ilk kareden
+  // sonra başlatılır; açılışı yavaşlatmasın.
   useEffect(() => {
-    initOneSignal();
-    return attachNotificationRouter();
+    const detach = attachNotificationRouter();
+    const id = setTimeout(() => initOneSignal(), 500);
+    return () => {
+      clearTimeout(id);
+      detach();
+    };
   }, []);
 
   useEffect(() => {
-    if (Platform.OS === 'android') {
+    if (Platform.OS !== 'android') return;
+    // Gardiyan servisi ilk kareden sonra başlar; açılışta JS iş parçacığını
+    // ve yerel köprüyü meşgul etmez.
+    const id = setTimeout(() => {
       void setShakePeekEnabled(shakePeekEnabled)
         .then(() => startGuardian())
         .catch(() => {});
-    }
+    }, 900);
+    return () => clearTimeout(id);
   }, [shakePeekEnabled]);
 
   const signedInUserId = session.status === 'signed_in' ? session.userId : null;
@@ -94,15 +121,18 @@ export default function RootLayout() {
   // Bildirim planı kişiye göre yeniden kurulur: giriş yapınca üye metinleri,
   // çıkış yapınca misafir metinleri. İzin yoksa sessizce atlanır.
   useEffect(() => {
-    void syncNotificationPlan({
-      persona: signedInUserId ? 'member' : 'guest',
-      language,
-      hour: reminderHour,
-      minute: reminderMinute,
-      daily: notificationsEnabled && reminderEnabled,
-      revive: notificationsEnabled && reviveNudges,
-      frequentRevive,
-    });
+    const id = setTimeout(() => {
+      void syncNotificationPlan({
+        persona: signedInUserId ? 'member' : 'guest',
+        language,
+        hour: reminderHour,
+        minute: reminderMinute,
+        daily: notificationsEnabled && reminderEnabled,
+        revive: notificationsEnabled && reviveNudges,
+        frequentRevive,
+      });
+    }, 1_200);
+    return () => clearTimeout(id);
   }, [
     frequentRevive,
     language,
@@ -123,24 +153,37 @@ export default function RootLayout() {
   }, [language]);
 
   const [loaded, error] = useFonts(fontAssets);
-  // Font isteği takılırsa açılış ekranında kilitli kalmayı önleyen emniyet.
+  const hydrated = useSettingsHydrated();
+  // Font isteği veya depolama takılırsa açılış ekranında kilitli kalmayı
+  // önleyen emniyet.
   const [splashFallback, setSplashFallback] = useState(false);
+  // İlk yerleşim tamamlanmadan splash kapatılmaz; aksi halde gri/tema
+  // değiştiren bir kare görünüyordu.
+  const [laidOut, setLaidOut] = useState(false);
 
   useEffect(() => {
-    const id = setTimeout(() => setSplashFallback(true), 2600);
+    const id = setTimeout(() => setSplashFallback(true), 2_600);
     return () => clearTimeout(id);
   }, []);
 
-  // Fontlar yüklenene kadar ekranı kilitlemiyoruz: kısıtlı ortamlarda (CSP'li
-  // önizleme iframe'i, bazı webview'lar) font isteği engellenebiliyor ve
-  // kullanıcı boş ekranla kalıyordu. Yedek fontlarla çizip, fontlar gelince
-  // yeniden çiziyoruz.
+  // Tema değişince yerel pencere zemini de kâğıt rengine çekilir; kök View
+  // ile aynı renk olduğu için açılışta renk sıçraması olmaz.
   useEffect(() => {
-    if (loaded || error || splashFallback) void SplashScreen.hideAsync();
-  }, [error, loaded, splashFallback]);
+    if (Platform.OS === 'web') return;
+    void SystemUI.setBackgroundColorAsync(palettes[themeMode].paper).catch(() => {});
+  }, [themeMode]);
+
+  const ready = (loaded || !!error || splashFallback) && hydrated;
+
+  useEffect(() => {
+    if (ready && laidOut) void SplashScreen.hideAsync();
+  }, [laidOut, ready]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: palettes[themeMode].paper }}
+      onLayout={() => setLaidOut(true)}
+    >
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <DesignProvider mode={themeMode}>
