@@ -68,6 +68,7 @@ function RootStack() {
         <Stack.Screen name="limits" options={{ presentation: 'modal', animation: motion === 'off' ? 'none' : 'slide_from_bottom' }} />
         <Stack.Screen name="goal-editor" options={{ presentation: 'modal', animation: motion === 'off' ? 'none' : 'slide_from_bottom' }} />
         <Stack.Screen name="reports" />
+        <Stack.Screen name="reels" />
         <Stack.Screen name="premium" />
         <Stack.Screen name="permissions" />
         <Stack.Screen name="notifications" options={{ presentation: 'modal', animation: motion === 'off' ? 'none' : 'slide_from_bottom' }} />

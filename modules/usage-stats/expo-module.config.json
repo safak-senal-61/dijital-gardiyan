@@ -1,9 +1,17 @@
 {
-  "platforms": ["android", "ios"],
+  "platforms": [
+    "android",
+    "ios"
+  ],
   "android": {
-    "modules": ["app.dijitalgardiyan.usagestats.UsageStatsModule"]
+    "modules": [
+      "app.dijitalgardiyan.usagestats.UsageStatsModule",
+      "app.dijitalgardiyan.usagestats.ReelsTrackingModule"
+    ]
   },
   "ios": {
-    "modules": ["UsageStatsModule"]
+    "modules": [
+      "UsageStatsModule"
+    ]
   }
 }

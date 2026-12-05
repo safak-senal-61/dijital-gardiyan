@@ -10,6 +10,14 @@ import android.os.Looper
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import app.dijitalgardiyan.usagestats.reels.AccessibilityNodeAnalyzer
+import app.dijitalgardiyan.usagestats.reels.LimitEnforcementService
+import app.dijitalgardiyan.usagestats.reels.ReelsCounter
+import app.dijitalgardiyan.usagestats.reels.ReelsDate
+import app.dijitalgardiyan.usagestats.reels.ReelsDetectionConfig
+import app.dijitalgardiyan.usagestats.reels.ReelsDetectionEngine
+import app.dijitalgardiyan.usagestats.reels.ReelsRepository
+import app.dijitalgardiyan.usagestats.reels.ReelsSettingsStore
 import java.util.TimeZone
 
 /**
@@ -40,6 +48,11 @@ class GuardianAccessibilityService : AccessibilityService() {
   private val handler = Handler(Looper.getMainLooper())
   private lateinit var overlay: TopPeekOverlay
   private lateinit var shakeDetector: ShakeDetector
+  private val reelsEngine = ReelsDetectionEngine()
+  private val reelsAnalyzer = AccessibilityNodeAnalyzer()
+  private var lastReelsObserveAtMs = 0L
+  private var lastReelsInState: Boolean? = null
+  private val reelsConfig = ReelsDetectionConfig()
 
   private val tick = object : Runnable {
     override fun run() {
@@ -54,6 +67,7 @@ class GuardianAccessibilityService : AccessibilityService() {
         lastEnforceAtMs = now
         runCatching { enforce() }
       }
+      runCatching { tickReels(now) }
       if (isScreenOn()) handler.postDelayed(this, 2_000L) else ticking = false
     }
   }
@@ -73,6 +87,8 @@ class GuardianAccessibilityService : AccessibilityService() {
           overlay.dismiss()
           handler.removeCallbacks(tick)
           ticking = false
+          reelsEngine.onBackground()
+          runCatching { ReelsCounter.endSession(this@GuardianAccessibilityService) }
           resetSocialContext()
           currentForegroundPkg = null
         }
@@ -123,6 +139,8 @@ class GuardianAccessibilityService : AccessibilityService() {
     runCatching { unregisterReceiver(screenReceiver) }
     if (::shakeDetector.isInitialized) shakeDetector.stop()
     if (::overlay.isInitialized) overlay.dismiss()
+    reelsEngine.onBackground()
+    runCatching { ReelsCounter.endSession(this) }
     super.onDestroy()
   }
 
@@ -173,8 +191,8 @@ class GuardianAccessibilityService : AccessibilityService() {
       val pkg = event.packageName?.toString() ?: return
       if (isIgnoredWindowPackage(pkg)) return
       lastEventAtMs = System.currentTimeMillis()
+      val previous = currentForegroundPkg
       if (pkg != currentForegroundPkg) {
-        val previous = currentForegroundPkg
         currentForegroundPkg = pkg
         foregroundSinceMs = lastEventAtMs
         // Uygulamaya giriş/çıkışta akış sayaç bağlamı sıfırlanır. Böylece
@@ -187,6 +205,18 @@ class GuardianAccessibilityService : AccessibilityService() {
         // pencere/diyalog değişimleri sayılmaz.
         if (SocialStatsStore.isSocialApp(pkg)) SocialStatsStore.recordTransition(this, pkg)
       }
+      if (pkg == reelsConfig.instagramPackage) {
+        reelsEngine.onForeground(pkg, lastEventAtMs)
+        if (ReelsSettingsStore.load(this).trackingEnabled) {
+          handler.postDelayed({
+            if (currentForegroundPkg == pkg) runCatching { observeInstagramReels(System.currentTimeMillis(), force = true) }
+          }, 260L)
+        }
+      } else if (previous == reelsConfig.instagramPackage && pkg != previous) {
+        reelsEngine.onBackground(previous)
+        runCatching { ReelsCounter.endSession(this) }
+        ReelsRepository.log(this, "leave", 0.0, "instagram_background", lastEventAtMs)
+      }
       startTicking()
       runCatching { enforce() }
       return
@@ -196,8 +226,28 @@ class GuardianAccessibilityService : AccessibilityService() {
     val pkg = event.packageName?.toString() ?: currentForegroundPkg ?: return
 
     when (event.eventType) {
-      AccessibilityEvent.TYPE_VIEW_SCROLLED -> countScroll(event, pkg)
-      AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> countFeedChange(event, pkg)
+      AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+        if (pkg == reelsConfig.instagramPackage) {
+          handleInstagramScroll(event, pkg)
+        } else {
+          countScroll(event, pkg)
+        }
+      }
+      AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+        if (pkg == reelsConfig.instagramPackage) {
+          if (ReelsSettingsStore.load(this).trackingEnabled) {
+            val now = System.currentTimeMillis()
+            val outcome = reelsEngine.onContentChange(event.className?.toString(), now)
+            if (now - lastReelsObserveAtMs >= reelsConfig.observeThrottleMs) {
+              observeInstagramReels(now, force = false)
+            } else {
+              handleReelsOutcome(outcome, now)
+            }
+          }
+        } else {
+          countFeedChange(event, pkg)
+        }
+      }
       else -> Unit
     }
   }
@@ -254,6 +304,9 @@ class GuardianAccessibilityService : AccessibilityService() {
    * Tek parmak hareketi tek geçiş sayılır; fırlatma artıkları şişirmez.
    */
   private fun countScroll(event: AccessibilityEvent, pkg: String) {
+    // Instagram artık ReelsDetectionEngine tarafından ayrı değerlendirilir;
+    // genel sosyal sayaç aynı kaydırmayı ikinci kez saymaz.
+    if (pkg == reelsConfig.instagramPackage) return
     if (!isCountingContext(pkg)) return
     val now = System.currentTimeMillis()
     if (feedPkg != pkg) resetGesture(pkg)
@@ -302,6 +355,7 @@ class GuardianAccessibilityService : AccessibilityService() {
    * oynayan akışlarda sayım yapmaz.
    */
   private fun countFeedChange(event: AccessibilityEvent, pkg: String) {
+    if (pkg == reelsConfig.instagramPackage) return
     if (!isCountingContext(pkg)) return
     if (feedPkg != pkg || lastScrollAtMs == 0L) return
     // Sıfır mesafeli bir olay jesti açmış olsa bile sayım yapılmaz.
@@ -342,8 +396,16 @@ class GuardianAccessibilityService : AccessibilityService() {
   private fun pollPagerIndex() {
     if (!isScreenOn()) return
     val pkg = currentForegroundPkg ?: return
-    if (!SocialStatsStore.isSocialApp(pkg)) return
     val now = System.currentTimeMillis()
+    if (pkg == reelsConfig.instagramPackage) {
+      // Instagram için genel sayfalayıcı sayacı yerine güven skorlu Reels
+      // gözlemi çalışır; aynı kaydırma iki kez sayılmaz.
+      if (now - foregroundSinceMs >= PAGE_POLL_GRACE_MS) {
+        observeInstagramReels(now, force = false)
+      }
+      return
+    }
+    if (!SocialStatsStore.isSocialApp(pkg)) return
     if (now - foregroundSinceMs < PAGE_POLL_GRACE_MS) return
     if (currentPagePkg != pkg) {
       currentPagePkg = pkg
@@ -387,6 +449,134 @@ class GuardianAccessibilityService : AccessibilityService() {
     return null
   }
 
+  /**
+   * Instagram ön plandayken yapısal ağacı yüksek güvenle analiz eder. Tarama
+   * yalnızca görünüm kimliği/sınıf/seçili durum okur; metin veya içerik
+   * saklanmaz. Ağaç okunamazsa motor bayat bağlamla sayım yapmaz.
+   */
+  private fun observeInstagramReels(nowMs: Long, force: Boolean) {
+    if (!isScreenOn()) return
+    val pkg = currentForegroundPkg ?: return
+    if (pkg != reelsConfig.instagramPackage) return
+    val settings = ReelsSettingsStore.load(this)
+    if (!settings.trackingEnabled) {
+      if (reelsEngine.diagnostics(nowMs).packageName != null) {
+        reelsEngine.reset()
+        runCatching { ReelsCounter.endSession(this, nowMs) }
+        lastReelsInState = false
+      }
+      return
+    }
+    if (!force && nowMs - lastReelsObserveAtMs < reelsConfig.observeThrottleMs) return
+    lastReelsObserveAtMs = nowMs
+    reelsEngine.onForeground(pkg, nowMs)
+    val signals = runCatching { reelsAnalyzer.analyze(rootInActiveWindow) }.getOrNull()
+      ?: ReelsDetectionEngine.ScreenSignals(confidence = 0.0)
+    val outcome = reelsEngine.onObservation(signals, nowMs)
+    handleReelsOutcome(outcome, nowMs)
+  }
+
+  /** Ham kaydırma yalnızca indeks yokken yüksek güvenli yedek olarak sayılır. */
+  private fun handleInstagramScroll(event: AccessibilityEvent, pkg: String) {
+    if (!ReelsSettingsStore.load(this).trackingEnabled) return
+    val now = System.currentTimeMillis()
+    reelsEngine.onForeground(pkg, now)
+    val outcome = reelsEngine.onScroll(
+      deltaX = event.scrollDeltaX,
+      deltaY = event.scrollDeltaY,
+      fromIndex = event.fromIndex,
+      toIndex = event.toIndex,
+      screenHeightPx = screenHeightPx,
+      nowMs = now,
+    )
+    handleReelsOutcome(outcome, now)
+  }
+
+  /**
+   * Motorun ürettiği tek kararı sayaç/oturum/olay katmanına uygular. Yalnızca
+   * motor `counted=true` dediğinde yazım yapılır; her kaydırma sayılmaz.
+   */
+  private fun handleReelsOutcome(outcome: ReelsDetectionEngine.Outcome, nowMs: Long) {
+    if (outcome.counted) {
+      val stats = runCatching {
+        ReelsCounter.recordConfirmedReel(
+          context = this,
+          nowMs = nowMs,
+          confidence = outcome.confidence,
+          reason = outcome.reason,
+        )
+      }.getOrNull()
+      if (stats != null) {
+        runCatching {
+          LimitEnforcementService.maybeEnforce(
+            context = this,
+            packageName = reelsConfig.instagramPackage,
+            displayName = AppLabels.resolve(this, reelsConfig.instagramPackage),
+            nowMs = nowMs,
+          )
+        }
+      }
+    }
+
+    val diag = reelsEngine.diagnostics(nowMs)
+    val changed = lastReelsInState != diag.inReels
+    if (changed) {
+      val entered = diag.inReels
+      lastReelsInState = entered
+      ReelsTrackingEvents.emitTrackingState(entered, diag.screenConfidence)
+      ReelsRepository.log(
+        this,
+        if (entered) "enter" else "exit",
+        diag.screenConfidence,
+        outcome.reason,
+        nowMs,
+      )
+    }
+    runCatching { ReelsCounter.tickSession(this, diag.inReels, nowMs) }
+  }
+
+  /** İki saniyelik servis döngüsü: bağlamı tazeler, bayat gözlemi kapatır. */
+  private fun tickReels(nowMs: Long) {
+    val pkg = currentForegroundPkg
+    val diag = reelsEngine.diagnostics(nowMs)
+    if (pkg != reelsConfig.instagramPackage) {
+      if (diag.packageName != null) {
+        reelsEngine.onBackground(pkg)
+        runCatching { ReelsCounter.endSession(this, nowMs) }
+        if (lastReelsInState != false) {
+          lastReelsInState = false
+          ReelsTrackingEvents.emitTrackingState(false, 0.0)
+        }
+      }
+      return
+    }
+    val settings = ReelsSettingsStore.load(this)
+    if (!settings.trackingEnabled) {
+      if (diag.packageName != null) {
+        reelsEngine.reset()
+        runCatching { ReelsCounter.endSession(this, nowMs) }
+        lastReelsInState = false
+      }
+      return
+    }
+    reelsEngine.onForeground(pkg, nowMs)
+    handleReelsOutcome(reelsEngine.onTick(nowMs), nowMs)
+  }
+
+  private fun maybeEnforceReels(pkg: String, nowMs: Long) {
+    if (pkg != reelsConfig.instagramPackage) return
+    val settings = ReelsSettingsStore.load(this)
+    if (!settings.trackingEnabled || !settings.enforcementEnabled) return
+    runCatching {
+      LimitEnforcementService.maybeEnforce(
+        context = this,
+        packageName = pkg,
+        displayName = AppLabels.resolve(this, pkg),
+        nowMs = nowMs,
+      )
+    }
+  }
+
   /** Her saniye ve her pencere değişiminde çalışır: sayaçları işler, gerekirse kilit ekranını açar. */
   private fun enforce() {
     val now = System.currentTimeMillis()
@@ -425,7 +615,10 @@ class GuardianAccessibilityService : AccessibilityService() {
         limits = limits,
         todayUsageSecondsByPackage = usageMap,
       )
-      if (!decision.blocked) return
+      if (!decision.blocked) {
+        maybeEnforceReels(pkg, now)
+        return
+      }
       decisionReason = decision.reason?.name ?: ""
       if (decision.reason == LimitEvaluator.BlockReason.FOCUS) endMs = focus.endEpochMs
     }
@@ -507,6 +700,12 @@ class GuardianAccessibilityService : AccessibilityService() {
       val targetCycle = target?.let { p -> cycles.firstOrNull { it.pkg == p } }
       val targetInFocus = target != null && focus.active && target in focus.blockedApps
       val targetHasLimit = target != null && limits0.any { it.enabled && it.appIdentifier == target }
+      val reelsSettings = ReelsSettingsStore.load(this)
+      val reelsDaily = if (target == reelsConfig.instagramPackage && reelsSettings.trackingEnabled) {
+        runCatching { ReelsCounter.daily(this, now) }.getOrNull()
+      } else {
+        null
+      }
 
       when {
         target != null && targetCycle != null && targetCycle.lockedUntilMs > now ->
@@ -525,6 +724,16 @@ class GuardianAccessibilityService : AccessibilityService() {
 
       if (focusLeft != null && !targetInFocus) {
         lines += "Odak kilidi · kalan ${fmtClock(focusLeft / 1000L)}"
+      }
+
+      if (reelsDaily != null) {
+        val limit = reelsSettings.limitForWeekday(ReelsDate.isoWeekday(now))
+        lines += if (reelsSettings.enforcementEnabled && limit > 0) {
+          val remaining = (limit - reelsDaily.totalReels).coerceAtLeast(0)
+          "Instagram Reels · bugün ${reelsDaily.totalReels} · kalan $remaining"
+        } else {
+          "Instagram Reels · bugün ${reelsDaily.totalReels} (limit kapalı)"
+        }
       }
 
       cycles
@@ -556,10 +765,13 @@ class GuardianAccessibilityService : AccessibilityService() {
       val lockActive = cycles.any { it.lockedUntilMs > now } || focusLeft != null
 
       val pkgSocial = target?.let { p -> social.byApp.firstOrNull { it.packageName == p } }
-      val socialLine = if (pkgSocial != null) {
-        "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} açılış"
-      } else {
-        "Sosyal medya bugün: ~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} açılış"
+      val socialLine = when {
+        reelsDaily != null ->
+          "Instagram Reels: bugün ${reelsDaily.totalReels} geçiş · ${fmtDuration(reelsDaily.reelsDurationMs / 1000L)} Reels süresi"
+        pkgSocial != null ->
+          "${pkgSocial.displayName}: ~${pkgSocial.scrolls} kaydırma/video · ${pkgSocial.transitions} açılış"
+        else ->
+          "Sosyal medya bugün: ~${social.totalScrolls} kaydırma/video · ${social.totalTransitions} açılış"
       }
 
       TopPeekOverlay.CardData(
@@ -632,5 +844,38 @@ class GuardianAccessibilityService : AccessibilityService() {
     fun refreshShakeState() {
       instance?.syncShakeState()
     }
+
+    /** Erişilebilirlik servisi hem süreç hem sistem ayarı olarak etkin mi? */
+    fun isEnabled(context: Context): Boolean {
+      if (isRunning()) return true
+      val component = android.content.ComponentName(context, GuardianAccessibilityService::class.java)
+      val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE)
+        as? android.view.accessibility.AccessibilityManager
+      val listed = am?.getEnabledAccessibilityServiceList(
+        android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
+      )?.any { info ->
+        val svc = info.resolveInfo?.serviceInfo ?: return@any false
+        svc.packageName == context.packageName &&
+          (svc.name == GuardianAccessibilityService::class.java.name ||
+            svc.name.endsWith(".GuardianAccessibilityService"))
+      }
+      if (listed == true) return true
+      val expectedFull = component.flattenToString()
+      val expectedShort = component.flattenToShortString()
+      val enabled = android.provider.Settings.Secure.getString(
+        context.contentResolver,
+        android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+      ) ?: return false
+      return enabled.split(':').any { entry ->
+        entry.equals(expectedFull, ignoreCase = true) ||
+          entry.equals(expectedShort, ignoreCase = true) ||
+          (entry.contains(context.packageName, ignoreCase = true) &&
+            entry.contains("GuardianAccessibilityService", ignoreCase = true))
+      }
+    }
+
+    /** Reels motorunun canlı tanılaması; servis kapalıysa null. */
+    fun reelsDiagnostics(): ReelsDetectionEngine.Diagnostics? =
+      instance?.reelsEngine?.diagnostics()
   }
 }

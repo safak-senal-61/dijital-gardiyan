@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="guardian_accessibility_description">Dijital Gardiyan yalnızca ön plandaki uygulamanın paket adını kontrol ederek belirlediğiniz günlük sınırları, programlı kilitleri ve odak oturumu engellerini uygular. Ekran metnini okumaz; yalnızca uygulama geçişlerini ve sosyal medyadaki kaydırma sayılarını sayar.</string>
+  <string name="guardian_accessibility_description">Dijital Gardiyan ön plandaki uygulamayı ve belirlediğiniz günlük sınırları, programlı kilitleri, odak oturumunu denetler. Instagram Reels geçişlerini sayarken yalnızca görünüm kimliği, sınıf adı, kaydırılabilirlik ve seçili durum gibi yapısal sinyalleri kullanır; ekran metnini, mesajları veya video içeriğini okumaz ve saklamaz.</string>
 </resources>

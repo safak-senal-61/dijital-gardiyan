@@ -113,6 +113,22 @@ export default function LimitsScreen() {
       <View style={{ height: 0 }}>
       </View>
 
+      <SketchCard tone="lavender" padding={14} seed={189} rotate={-0.2} style={{ marginTop: 8 }}>
+        <View style={styles.rowBetween}>
+          <View style={{ flex: 1 }}>
+            <Text style={[design.type.heading, { color: design.colors.ink, fontSize: 18 }]}>{t('reels.open')}</Text>
+            <Text style={[design.type.caption, { color: design.colors.inkSoft, marginTop: 2 }]}>{t('reels.openBody')}</Text>
+          </View>
+          <SketchBadge label="Reels" tone="butter" icon="flame" />
+        </View>
+        <SketchButton
+          label={t('reels.openCta')}
+          size="sm"
+          onPress={() => router.push('/reels')}
+          style={{ marginTop: 10 }}
+        />
+      </SketchCard>
+
       {limits.length > 0 ? (
         <>
           <SectionTitle>{t('limits.active')}</SectionTitle>

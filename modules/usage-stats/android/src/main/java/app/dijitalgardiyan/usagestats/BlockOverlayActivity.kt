@@ -48,14 +48,26 @@ class BlockOverlayActivity : Activity() {
   private fun renderContent(intent: Intent) {
     val displayName = intent.getStringExtra(EXTRA_DISPLAY_NAME).orEmpty().ifBlank { "Uygulama" }
     val reason = intent.getStringExtra(EXTRA_REASON).orEmpty()
+    val isReels = reason == REASON_REELS_LIMIT
+    val reelsCount = intent.getIntExtra(EXTRA_REELS_COUNT, 0)
+    val reelsLimit = intent.getIntExtra(EXTRA_REELS_LIMIT, 0)
+    val breakMinutes = intent.getIntExtra(EXTRA_BREAK_MINUTES, 0)
 
-    val reasonText = when (reason) {
-      LimitEvaluator.BlockReason.FOCUS.name ->
+    val reasonText = when {
+      isReels -> buildString {
+        append("Bugün ")
+        append(if (reelsLimit > 0) "$reelsCount/$reelsLimit Reels izledin." else "$reelsCount Reels izledin.")
+        append(" Günlük Reels limitine ulaştın.")
+        if (breakMinutes > 0) append(" Şimdi $breakMinutes dakikalık zorunlu bir mola.")
+        append(" Mola bitince Instagram'a dönebilirsin.")
+      }
+      reason == LimitEvaluator.BlockReason.FOCUS.name ->
         "Odak oturumun şu anda aktif. Oturum bitene kadar bu uygulama kilitli."
-      LimitEvaluator.BlockReason.SCHEDULE.name ->
+      reason == LimitEvaluator.BlockReason.SCHEDULE.name ->
         "Bu uygulama için belirlediğin zamanlanmış kilit penceresi şu anda aktif."
-      "CYCLE" -> "Belirlediğin kullanım süresi doldu. Kilit süresi bitince uygulama kendiliğinden açılacak."
-      LimitEvaluator.BlockReason.DAILY_LIMIT.name ->
+      reason == "CYCLE" ->
+        "Belirlediğin kullanım süresi doldu. Kilit süresi bitince uygulama kendiliğinden açılacak."
+      reason == LimitEvaluator.BlockReason.DAILY_LIMIT.name ->
         "Bugün için belirlediğin günlük kullanım sınırına ulaştın."
       else ->
         "Bu uygulama Dijital Gardiyan tarafından geçici olarak kilitlendi."
@@ -78,7 +90,7 @@ class BlockOverlayActivity : Activity() {
     }
 
     val title = TextView(this).apply {
-      text = "$displayName Kilitli"
+      text = if (isReels) "Instagram Reels molası" else "$displayName Kilitli"
       textSize = 28f
       setTypeface(typeface, Typeface.BOLD)
       setTextColor(Color.parseColor("#241F1B"))
@@ -151,7 +163,7 @@ class BlockOverlayActivity : Activity() {
     }
 
     val pkgName = intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
-    if (GuardianPolicyStore.hasPin(this) && pkgName.isNotBlank()) {
+    if (!isReels && GuardianPolicyStore.hasPin(this) && pkgName.isNotBlank()) {
       val pinInput = EditText(this).apply {
         hint = "Ebeveyn şifresi"
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
@@ -217,5 +229,9 @@ class BlockOverlayActivity : Activity() {
     const val EXTRA_DISPLAY_NAME = "extra_display_name"
     const val EXTRA_REASON = "extra_reason"
     const val EXTRA_END_MS = "extra_end_ms"
+    const val EXTRA_REELS_COUNT = "extra_reels_count"
+    const val EXTRA_REELS_LIMIT = "extra_reels_limit"
+    const val EXTRA_BREAK_MINUTES = "extra_break_minutes"
+    const val REASON_REELS_LIMIT = "REELS_LIMIT"
   }
 }
