@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dijital Gardiyan",
     "slug": "dijital-gardiyan",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "scheme": "gardiyan",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -23,11 +23,11 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FAF4E9",
-          "image": "./assets/splash-blank.png",
+          "image": "./assets/splash-mark.png",
           "resizeMode": "contain",
           "dark": {
             "backgroundColor": "#0B1020",
-            "image": "./assets/splash-blank.png",
+            "image": "./assets/splash-mark.png",
             "resizeMode": "contain"
           }
         }
@@ -52,7 +52,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 7
+      "versionCode": 101
     },
     "web": {
       "favicon": "./assets/favicon.png",

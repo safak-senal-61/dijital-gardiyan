@@ -54,6 +54,11 @@ class GuardianAccessibilityService : AccessibilityService() {
   private var lastReelsObserveAtMs = 0L
   private var lastReelsInState: Boolean? = null
   private val reelsConfig = ReelsDetectionConfig()
+  /** Kaydırma sonrası ağacı bir kez tazelemek için; her olayda tarama yapılmaz. */
+  private val reelsScrollObservation = Runnable {
+    val now = System.currentTimeMillis()
+    runCatching { observeInstagramReels(now, force = true) }
+  }
 
   private val tick = object : Runnable {
     override fun run() {
@@ -87,6 +92,7 @@ class GuardianAccessibilityService : AccessibilityService() {
           shakeDetector.stop()
           overlay.dismiss()
           handler.removeCallbacks(tick)
+          handler.removeCallbacks(reelsScrollObservation)
           ticking = false
           reelsEngine.onBackground()
           runCatching { ReelsCounter.endSession(this@GuardianAccessibilityService) }
@@ -137,6 +143,7 @@ class GuardianAccessibilityService : AccessibilityService() {
     if (instance === this) instance = null
     handler.removeCallbacks(tick)
     handler.removeCallbacks(pagePoller)
+    handler.removeCallbacks(reelsScrollObservation)
     runCatching { unregisterReceiver(screenReceiver) }
     if (::shakeDetector.isInitialized) shakeDetector.stop()
     if (::overlay.isInitialized) overlay.dismiss()
@@ -471,8 +478,9 @@ class GuardianAccessibilityService : AccessibilityService() {
     if (!force && nowMs - lastReelsObserveAtMs < reelsConfig.observeThrottleMs) return
     lastReelsObserveAtMs = nowMs
     reelsEngine.onForeground(pkg, nowMs)
-    val signals = runCatching { reelsAnalyzer.analyze(rootInActiveWindow) }.getOrNull()
-      ?: ReelsDetectionEngine.ScreenSignals(confidence = 0.0)
+    val signals = runCatching {
+      reelsAnalyzer.analyze(rootInActiveWindow, screenHeightPx = screenHeightPx)
+    }.getOrNull() ?: ReelsDetectionEngine.ScreenSignals(confidence = 0.0)
     val outcome = reelsEngine.onObservation(signals, nowMs)
     handleReelsOutcome(outcome, nowMs)
   }
@@ -482,6 +490,11 @@ class GuardianAccessibilityService : AccessibilityService() {
     if (!ReelsSettingsStore.load(this).trackingEnabled) return
     val now = System.currentTimeMillis()
     reelsEngine.onForeground(pkg, now)
+    // Kaydırma olayı geldikten sonra ağaç eski sayfayı gösterebilir. Kısa bir
+    // gecikmeyle yeni sayfayı bir kez oku; aksi halde indeks hiç güncellenmez
+    // ve Reels sayacı sessizce sıfırda kalır.
+    handler.removeCallbacks(reelsScrollObservation)
+    handler.postDelayed(reelsScrollObservation, reelsConfig.scrollObserveDelayMs)
     val outcome = reelsEngine.onScroll(
       deltaX = event.scrollDeltaX,
       deltaY = event.scrollDeltaY,
@@ -561,6 +574,12 @@ class GuardianAccessibilityService : AccessibilityService() {
       return
     }
     reelsEngine.onForeground(pkg, nowMs)
+    // İki saniyelik servis döngüsünde de yapısal gözlem tazelenir. Sayfa
+    // yoklayıcısı ayrı çalışsa bile bu, uzun içerik değişikliklerinde indeksin
+    // bayat kalmasını önler.
+    if (nowMs - lastReelsObserveAtMs >= reelsConfig.observeThrottleMs) {
+      observeInstagramReels(nowMs, force = false)
+    }
     handleReelsOutcome(reelsEngine.onTick(nowMs), nowMs)
   }
 
@@ -707,6 +726,12 @@ class GuardianAccessibilityService : AccessibilityService() {
       } else {
         null
       }
+      val reelsBreak = if (target == reelsConfig.instagramPackage && reelsSettings.trackingEnabled) {
+        runCatching { LimitEnforcementService.snapshot(this, now) }.getOrNull()
+          ?.takeIf { it.blocked && it.breakEndMs > now }
+      } else {
+        null
+      }
 
       when {
         target != null && targetCycle != null && targetCycle.lockedUntilMs > now ->
@@ -725,6 +750,13 @@ class GuardianAccessibilityService : AccessibilityService() {
 
       if (focusLeft != null && !targetInFocus) {
         lines += "Odak kilidi · kalan ${fmtClock(focusLeft / 1000L)}"
+      }
+
+      // Reels molası normal döngü kilidi değildir; ayrı satırda canlı kalan
+      // süreyi göster. `TopPeekOverlay` her saniye provider'ı yeniden çağırır.
+      if (reelsBreak != null) {
+        val leftSec = ((reelsBreak.breakEndMs - now) / 1000L).coerceAtLeast(0L)
+        lines += "Instagram Reels molası · kalan ${fmtClock(leftSec)}"
       }
 
       if (reelsDaily != null) {
@@ -763,7 +795,7 @@ class GuardianAccessibilityService : AccessibilityService() {
       }
 
       val lockLine = lines.joinToString("\n")
-      val lockActive = cycles.any { it.lockedUntilMs > now } || focusLeft != null
+      val lockActive = cycles.any { it.lockedUntilMs > now } || focusLeft != null || reelsBreak != null
 
       val pkgSocial = target?.let { p -> social.byApp.firstOrNull { it.packageName == p } }
       val socialLine = when {

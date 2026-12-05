@@ -18,7 +18,14 @@ const appJson = JSON.parse(readFileSync(APP_JSON, 'utf8'));
 const version = String(appJson?.expo?.version ?? '0.1.0');
 
 const runNumber = Number.parseInt(process.env.GITHUB_RUN_NUMBER ?? '', 10);
-const versionCode = Number.isFinite(runNumber) && runNumber > 0 ? runNumber : 1;
+const configuredCode = Number(appJson?.expo?.android?.versionCode ?? 0);
+// EAS'in uzak versionCode'su GitHub çalıştırma numarasından büyük olabilir.
+// app.json'daki taban değerin altına düşmeyerek APK'nın cihaz üstüne
+// kurulabilmesini koru.
+const versionCode = Math.max(
+  Number.isFinite(configuredCode) ? configuredCode : 0,
+  Number.isFinite(runNumber) && runNumber > 0 ? runNumber : 1,
+);
 
 let gradle = readFileSync(GRADLE, 'utf8');
 const before = gradle;

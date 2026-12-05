@@ -32,6 +32,13 @@ class ReelsDetectionEngine(
     val feed: Boolean = false,
     val reelsHints: Int = 0,
     val scannedNodes: Int = 0,
+    /** Tam ekranı kaplayan sayfalayıcı/liste: Reels ile akışı ayıran güçlü yapısal iz. */
+    val fullScreenPager: Boolean = false,
+    /** Tam ekran sayfalayıcının aynı anda tuttuğu çocuk sayısı (Reels'te genelde 1-3). */
+    val pagerChildCount: Int = 0,
+    /** Koleksiyon bilgisi varsa dikey sayfalayıcı işareti. */
+    val verticalPager: Boolean = false,
+    val horizontalPager: Boolean = false,
   )
 
   data class Outcome(
@@ -67,6 +74,8 @@ class ReelsDetectionEngine(
   private var lowConfidenceStreak = 0
   private var lastObservationAtMs = 0L
   private var lastPagerIndex: Int? = null
+  private var indexStaticStreak = 0
+  private var indexSuppressUntilMs = 0L
   private var lastCountedIndex = -1
   private var lastCountAtMs = 0L
   private var lastReason = ""
@@ -74,6 +83,7 @@ class ReelsDetectionEngine(
 
   private var gestureMovePx = 0.0
   private var gestureCounted = false
+  private var gestureVerticalPx = 0.0
   private var lastScrollAtMs = 0L
 
   private var pendingIndex: Int? = null
@@ -110,9 +120,12 @@ class ReelsDetectionEngine(
     screenConfidence = 0.0
     lowConfidenceStreak = 0
     lastPagerIndex = null
+    indexStaticStreak = 0
+    indexSuppressUntilMs = 0L
     lastCountedIndex = -1
     lastCountAtMs = 0L
     gestureMovePx = 0.0
+    gestureVerticalPx = 0.0
     gestureCounted = false
     lastScrollAtMs = 0L
     pendingIndex = null
@@ -152,6 +165,8 @@ class ReelsDetectionEngine(
         enteredReelsAtMs = nowMs
         lowConfidenceStreak = 0
         lastPagerIndex = signals.pagerIndex
+        indexStaticStreak = 0
+        indexSuppressUntilMs = 0L
         lastCountedIndex = -1
         pendingIndex = null
         lastState = "reels"
@@ -204,6 +219,7 @@ class ReelsDetectionEngine(
 
     if (lastPagerIndex == null) {
       lastPagerIndex = idx
+      indexStaticStreak = 0
       lastState = "index_baseline"
       return outcome("index_baseline", confidence = screenConfidence, index = idx)
     }
@@ -211,9 +227,16 @@ class ReelsDetectionEngine(
     val previous = lastPagerIndex!!
     lastPagerIndex = idx
     if (idx == previous) {
+      // Seçili sayfa hiç değişmiyorsa Instagram çoğu sürümde ViewPager2
+      // indeksini dışa aktarmıyor olabilir. Bu durumu "indeks var" diye
+      // yorumlayıp jest yedeğini sonsuza kadar kapatmak sayacın sıfırda
+      // kalmasına yol açıyordu. İki gözlem sonrası yedeğe izin ver.
+      indexStaticStreak++
       lastState = "reels"
       return outcome("index_same", confidence = screenConfidence, index = idx)
     }
+
+    indexStaticStreak = 0
 
     // Yalnızca ileri geçiş sayılır. Geri kaydırma veya listenin yeniden
     // yüklenmesi sayacı şişirmez.
@@ -225,6 +248,13 @@ class ReelsDetectionEngine(
     if (idx == lastCountedIndex) {
       lastState = "duplicate"
       return outcome("index_duplicate", confidence = screenConfidence, index = idx)
+    }
+
+    // Jest yedeği saydıysa aynı kaydırma için indeks değişimi ikinci kez
+    // sayılmaz. İndeks yine de güncellenir; sonraki geçişler normal sayılır.
+    if (nowMs < indexSuppressUntilMs) {
+      lastState = "index_suppressed"
+      return outcome("index_suppressed", confidence = screenConfidence, index = idx)
     }
 
     if (nowMs - enteredReelsAtMs < config.foregroundGraceMs) {
@@ -275,10 +305,12 @@ class ReelsDetectionEngine(
     val gap = if (lastScrollAtMs == 0L) Long.MAX_VALUE else nowMs - lastScrollAtMs
     if (gap > config.gestureIdleMs) {
       gestureMovePx = 0.0
+      gestureVerticalPx = 0.0
       gestureCounted = false
     }
     lastScrollAtMs = nowMs
 
+    val verticalPx = abs(deltaY).toDouble()
     var moved = (abs(deltaX) + abs(deltaY)).toDouble()
     if (fromIndex >= 0 && toIndex > fromIndex) {
       moved = maxOf(moved, (toIndex - fromIndex).toDouble() * pagePx(screenHeightPx))
@@ -286,11 +318,13 @@ class ReelsDetectionEngine(
     if (moved <= 0.0) return outcome("zero_delta")
 
     gestureMovePx += moved
+    gestureVerticalPx += verticalPx
     if (gestureCounted) return outcome("gesture_already_counted")
 
-    // İndeks varsa geçişi `onObservation` sayar. Jest burada ikinci kez
-    // sayılmaz; aksi halde tek kaydırma iki Reels yazar.
-    if (lastPagerIndex != null) {
+    // İndeks gerçekten değişiyorsa geçişi `onObservation` sayar. İndeks sabit
+    // kalıyorsa (çoğu Instagram sürümünde olduğu gibi) jest yedeği devreye
+    // girer; aksi halde sayaç hiç artmazdı.
+    if (lastPagerIndex != null && indexStaticStreak < config.indexStaticObservations) {
       return outcome("index_primary")
     }
 
@@ -298,13 +332,22 @@ class ReelsDetectionEngine(
       return outcome("gesture_partial")
     }
 
-    if (screenConfidence < config.highConfidence) {
+    // Hikâye/keşfet gibi yatay sayfalayıcılar Reels sayılmaz. Reels dikey
+    // kaydırmadır; delta bildirilmese bile dikey hareket görülmüş olmalı.
+    if (gestureVerticalPx < pagePx(screenHeightPx) * 0.22) {
+      return outcome("gesture_not_vertical", confidence = screenConfidence)
+    }
+
+    if (screenConfidence < config.gestureFallbackConfidence) {
       return outcome("gesture_low_confidence", confidence = screenConfidence)
     }
 
     gestureCounted = true
-    return count(-1, nowMs, "gesture_fallback_high", screenConfidence)
-      ?: outcome("count_throttled", confidence = screenConfidence)
+    val counted = count(-1, nowMs, "gesture_fallback_high", screenConfidence)
+    if (counted?.counted == true) {
+      indexSuppressUntilMs = nowMs + config.indexDoubleCountGuardMs
+    }
+    return counted ?: outcome("count_throttled", confidence = screenConfidence)
   }
 
   /**
@@ -339,6 +382,7 @@ class ReelsDetectionEngine(
     }
     if (lastScrollAtMs > 0L && nowMs - lastScrollAtMs > config.gestureIdleMs + 120L) {
       gestureMovePx = 0.0
+      gestureVerticalPx = 0.0
       gestureCounted = false
       lastScrollAtMs = 0L
     }
@@ -381,12 +425,15 @@ class ReelsDetectionEngine(
     screenConfidence = 0.0
     lowConfidenceStreak = 0
     lastPagerIndex = null
+    indexStaticStreak = 0
+    indexSuppressUntilMs = 0L
     lastCountedIndex = -1
     pendingIndex = null
     pendingAtMs = 0L
     pendingConfidence = 0.0
     enteredReelsAtMs = 0L
     gestureMovePx = 0.0
+    gestureVerticalPx = 0.0
     gestureCounted = false
     lastScrollAtMs = 0L
     lastState = "left"

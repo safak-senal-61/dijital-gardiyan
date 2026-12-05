@@ -15,6 +15,7 @@ import { fontAssets } from '@/design-system/fonts';
 import { DesignProvider, useDesign } from '@/design-system/theme';
 import { useSession } from '@/features/cloud/useSession';
 import { GuestPrompt } from '@/features/auth/GuestPrompt';
+import { GuardianSplash } from '@/components/splash/GuardianSplash';
 import { NotificationNudge } from '@/features/notifications/NotificationNudge';
 import { syncNotificationPlan } from '@/features/notifications/plan';
 import { identifyPushUser, initOneSignal } from '@/features/notifications/push';
@@ -161,6 +162,7 @@ export default function RootLayout() {
   // İlk yerleşim tamamlanmadan splash kapatılmaz; aksi halde gri/tema
   // değiştiren bir kare görünüyordu.
   const [laidOut, setLaidOut] = useState(false);
+  const [splashVisible, setSplashVisible] = useState(true);
 
   useEffect(() => {
     const id = setTimeout(() => setSplashFallback(true), 2_600);
@@ -176,9 +178,21 @@ export default function RootLayout() {
 
   const ready = (loaded || !!error || splashFallback) && hydrated;
 
+  // Yerel splash yalnızca ilk yerleşim tamamlanınca kapanır. Kapanıştan sonra
+  // Reanimated açılış katmanı devralır; böylece gri/boş bir kare görünmez.
   useEffect(() => {
-    if (ready && laidOut) void SplashScreen.hideAsync();
-  }, [laidOut, ready]);
+    if (laidOut) void SplashScreen.hideAsync();
+  }, [laidOut]);
+
+  // Uygulama hazır değilken açılış katmanı ekranda kalır; hazır olduğunda
+  // kendi kapanış animasyonunu oynatıp `onFinish` ile kaldırılır. Güvenlik
+  // zamanlayıcısı, beklenmedik bir animasyon takılmasında katmanı kalıcı
+  // olarak ekranda bırakmaz.
+  useEffect(() => {
+    if (!splashVisible) return undefined;
+    const id = setTimeout(() => setSplashVisible(false), 6_000);
+    return () => clearTimeout(id);
+  }, [splashVisible]);
 
   return (
     <GestureHandlerRootView
@@ -189,6 +203,9 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <DesignProvider mode={themeMode}>
             <RootStack />
+            {splashVisible ? (
+              <GuardianSplash ready={ready} onFinish={() => setSplashVisible(false)} />
+            ) : null}
             <GuestPrompt />
             <NotificationNudge />
           </DesignProvider>
