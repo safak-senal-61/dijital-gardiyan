@@ -6,11 +6,14 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
-const GRADLE = 'android/app/build.gradle';
+const GRADLE_CANDIDATES = ['android/app/build.gradle', 'android/app/build.gradle.kts'];
+const GRADLE = GRADLE_CANDIDATES.find((path) => existsSync(path));
 const APP_JSON = 'app.json';
 
-if (!existsSync(GRADLE)) {
-  console.error(`${GRADLE} yok; önce "npx expo prebuild" çalıştırılmalı.`);
+if (!GRADLE) {
+  console.error(
+    `${GRADLE_CANDIDATES.join(' veya ')} yok; önce "npx expo prebuild" çalıştırılmalı.`,
+  );
   process.exit(1);
 }
 
@@ -28,15 +31,24 @@ const versionCode = Math.max(
 );
 
 let gradle = readFileSync(GRADLE, 'utf8');
-const before = gradle;
 
-gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
-gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${version}"`);
-
-if (gradle === before) {
-  console.error('Sürüm satırları bulunamadı; build.gradle biçimi değişmiş olabilir.');
+// Prebuild app.json değerlerini zaten yazmış olabilir. Bu yüzden "dosya
+// değişmedi" başarısızlık değildir; asıl kontrol sürüm satırlarının varlığıdır.
+const codePattern = /versionCode(?:\s*=\s*|\s+)\d+/;
+const namePattern = /versionName(?:\s*=\s*|\s+)"[^"]*"/;
+if (!codePattern.test(gradle) || !namePattern.test(gradle)) {
+  console.error(`Sürüm satırları bulunamadı (${GRADLE}); biçim değişmiş olabilir.`);
   process.exit(1);
 }
 
+gradle = gradle.replace(codePattern, (matched) => {
+  const separator = matched.includes('=') ? ' = ' : ' ';
+  return `versionCode${separator}${versionCode}`;
+});
+gradle = gradle.replace(namePattern, (matched) => {
+  const separator = matched.includes('=') ? ' = ' : ' ';
+  return `versionName${separator}"${version}"`;
+});
+
 writeFileSync(GRADLE, gradle);
-console.log(`versionCode ${versionCode} · versionName ${version}`);
+console.log(`${GRADLE}: versionCode ${versionCode} · versionName ${version}`);
