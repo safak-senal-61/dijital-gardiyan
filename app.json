@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dijital Gardiyan",
     "slug": "dijital-gardiyan",
-    "version": "0.2.5",
+    "version": "0.2.6",
     "scheme": "gardiyan",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
